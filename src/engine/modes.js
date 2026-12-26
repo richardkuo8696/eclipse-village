@@ -78,12 +78,24 @@ const VIGIL = decks({
   12: 'werewolf*3 hushwolf minion seer thief alchemist insomniac hunter rooster mayor villager twins*2',
 });
 
+// 多夜玩法：每人一張牌，沒有月石。人數和勝率用電腦對局調過。
+const LONG = decks({
+  6: 'werewolf*2 seer hunter villager*2',
+  7: 'werewolf*2 seer hunter villager*3',
+  8: 'werewolf*3 seer witch hunter villager*2',
+  9: 'werewolf*3 seer witch hunter villager*3',
+  10: 'werewolf*3 seer witch hunter guard villager*3',
+  11: 'werewolf*4 seer witch hunter guard villager*3',
+  12: 'werewolf*4 seer witch hunter guard villager*4',
+});
+
 const EVEN_MOONS = { calm: 2, bright: 2, mirror: 2, swift: 1, blood: 2, twinfires: 2 };
 
-// dayScale 調整討論時間；coop 表示真人一開始一定不會拿到狼；simple 表示夜晚只用技能或猜狼。
+// dayScale 調整討論時間；long 表示好幾個夜晚的玩法，規則在 long.js；coop 表示真人一開始一定不會拿到狼；simple 表示夜晚只用技能或猜狼。
 export const DEFAULT_MODE = 'first';
 export const MODES = {
   first: { id: 'first', name: '初月夜', line: '第一次玩，從這裡開始', minPlayers: 3, maxPlayers: 12, decks: FIRST, moons: { calm: 1 }, dayScale: 1, simple: true },
+  long: { id: 'long', name: '狼人殺', line: '好幾個夜晚，每晚少一人', minPlayers: 6, maxPlayers: 12, decks: LONG, moons: { calm: 1 }, dayScale: 1, long: true },
   eclipse: { id: 'eclipse', name: '月蝕夜', line: '全新角色，每晚月相都不同', minPlayers: 3, maxPlayers: 12, decks: ECLIPSE, moons: EVEN_MOONS, dayScale: 1 },
   classic: { id: 'classic', name: '經典夜', line: '最純粹的一夜推理', minPlayers: 3, maxPlayers: 12, decks: CLASSIC, moons: { calm: 1 }, dayScale: 1 },
   blitz: { id: 'blitz', name: '閃電夜', line: '一分鐘決勝負', minPlayers: 3, maxPlayers: 12, decks: CLASSIC, moons: { calm: 1, bright: 1 }, dayScale: 0.4 },
@@ -118,6 +130,25 @@ export function phaseTimes(modeId, moonId, n, pace, talk = null) {
   };
 }
 
+// 多夜玩法。alive 是還在場的人數，人越少討論越短
+export function longTimes(alive, pace, talk = null) {
+  const hold = pace === 'wait' ? 0 : 1;
+  return {
+    deal: 45 * SECOND,
+    open: 20 * SECOND,
+    tap: 30 * SECOND,
+    tapMin: 4 * SECOND * hold,
+    vision: 15 * SECOND,
+    dawn: 15 * SECOND,
+    shot: 20 * SECOND, // 獵人開槍
+    day: (talk ?? 45 + 12 * alive) * SECOND,
+    dayMin: 10 * SECOND * hold,
+    vote: 25 * SECOND,
+    voteSettle: 3 * SECOND * hold,
+    verdict: 15 * SECOND,
+  };
+}
+
 export function deckFor(modeId, n) {
   const deck = MODES[modeId]?.decks[n];
   if (!deck) throw new Error(`模式 ${modeId} 不支援 ${n} 人`);
@@ -139,7 +170,8 @@ export function modesFor(n) {
 // 真人少時建議補到幾人：至少 5 人才有足夠的懷疑對象。
 export function suggestedSize(humans, modeId = DEFAULT_MODE) {
   const mode = MODES[modeId];
-  const target = Math.max(humans + (mode.minBots ?? 0), humans < 5 ? 5 : humans);
+  const least = mode.long ? 8 : 5; // 多夜玩法 8 人才有女巫
+  const target = Math.max(humans + (mode.minBots ?? 0), least);
   return Math.min(mode.maxPlayers, Math.max(mode.minPlayers, target));
 }
 

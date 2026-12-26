@@ -7,12 +7,12 @@ import {
   checkDeck, deckFor, DEFAULT_MODE, lessonDeck, MAX_PLAYERS, MIN_PLAYERS, MODES, MOON_CARDS, moonsFor, phaseTimes,
 } from './modes.js';
 import { makeRng } from './rng.js';
+import { cleanClaim, cleanText, logFor, system, write } from './log.js';
+import { createLong, restoreLong } from './long.js';
 import { claimText, nameOf } from './speech.js';
 import { nextBotTime, planBots, runBots, botsHeard } from './bots.js';
 
 const VERSION = 1;
-const TEXT_MAX = 200;
-const LOG_MAX = 400;
 const POOL = ['c:0', 'c:1', 'c:2'];
 const WIN_POINTS = { village: 2, wolf: 3, scapegoat: 4 };
 const TALK = ['day', 'vote', 'result'];
@@ -28,6 +28,7 @@ const idOf = (target) => target.slice(2);
 export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {}, pace = 'timed', talk = null, lesson = null }) {
   if (lesson !== null) { mode = DEFAULT_MODE; moon = 'calm'; }
   if (!Object.hasOwn(MODES, mode)) throw new Error(`沒有這個模式：${mode}`);
+  if (MODES[mode].long) return createLong({ players, mode, seed, deck, scores, pace, talk });
   const n = players.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`需要 ${MIN_PLAYERS} 到 ${MAX_PLAYERS} 人`);
   if (new Set(players.map((p) => p.id)).size !== n) throw new Error('玩家代號重複');
@@ -52,6 +53,7 @@ export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed
 export function restoreGame(json) {
   const s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json);
   if (s?.v !== VERSION) throw new Error('存檔版本不符');
+  if (s.long) return restoreLong(s);
   // 舊版存檔沒有這些欄位，照當時的規則繼續
   return wrap({ pace: 'timed', talk: null, lesson: null, simple: false, beats: 3, ...s });
 }
@@ -349,19 +351,10 @@ function audienceOf(s, id, now) {
   return s.players.filter((p) => p.id !== id && fireOf(s, p.id, now) === fire).map((p) => p.id);
 }
 
-function write(s, now, entry, hears) {
-  s.log.push({ id: s.nextLog++, at: now, ...entry, ...(hears ? { hears } : {}) });
-  if (s.log.length > LOG_MAX) s.log.shift();
-  return s.log[s.log.length - 1];
-}
-const system = (s, now, text) => write(s, now, { from: null, kind: 'system', text });
-
 // 雙營火時記下誰聽得到，其他時候所有人都聽得到
 function hearsNow(s, id, now) {
   return fireOf(s, id, now) === null ? null : [id, ...audienceOf(s, id, now)];
 }
-
-const cleanText = (text) => (typeof text === 'string' ? text.trim().slice(0, TEXT_MAX) : '');
 
 // ---- 玩家動作 ----
 
@@ -427,7 +420,7 @@ const ACTIONS = {
   },
   claim(s, id, action, now, rng) {
     if (!canTalk(s, id, now)) return no('silenced');
-    const claim = cleanClaim(s, action);
+    const claim = cleanClaim(s, action, POOL);
     if (!claim) return no('bad-claim');
     const entry = write(s, now, { from: id, kind: 'claim', ...claim, text: claimText(claim, s.players) }, hearsNow(s, id, now));
     botsHeard(s, rng, entry, now);
@@ -459,19 +452,6 @@ const ACTIONS = {
     return yes;
   },
 };
-
-// 宣稱只檢查格式，內容可以說謊
-function cleanClaim(s, { role, target, targets = target ? [target] : [], result }) {
-  if (!s.deck.includes(role)) return null;
-  const valid = [...s.players.map((p) => slot(p.id)), ...POOL];
-  if (!Array.isArray(targets) || targets.length > 2 || targets.some((t) => !valid.includes(t))) return null;
-  const okRole = (r) => typeof r === 'string' && Object.hasOwn(ROLES, r);
-  const okResult = result === undefined || result === null || result === 'same' || result === 'different'
-    || okRole(result) || (Number.isInteger(result) && result >= 0 && result <= s.players.length)
-    || (Array.isArray(result) && result.length > 0 && result.length <= 2 && result.every(okRole));
-  if (!okResult) return null;
-  return { role, targets: [...targets], ...(targets.length ? { target: targets[0] } : {}), ...(result != null ? { result } : {}) };
-}
 
 // ---- 結算 ----
 
@@ -567,21 +547,6 @@ function truthFor(s, id) {
   else if (role === 'alchemist') { const r = find1('compare'); if (r) { truth.targets = r.targets; truth.result = r.value; } }
   if (truth.result === undefined) delete truth.result;
   return truth;
-}
-
-function logFor(s, id) {
-  const out = [];
-  for (const { hears, ...entry } of s.log) {
-    if (hears && !hears.includes(id)) {
-      // 悄悄話的「誰傳給誰」是公開的，其他對話隔著營火聽不到
-      if (!entry.to) continue;
-    }
-    if (entry.to && entry.to !== id && entry.from !== id) {
-      const { text, clipId, ms, ...rest } = entry;
-      out.push(rest);
-    } else out.push(entry);
-  }
-  return out;
 }
 
 export function viewFor(s, id, now) {

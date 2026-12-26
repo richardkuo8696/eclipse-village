@@ -30,6 +30,8 @@ const TAPS = {
   alchemist: ['compare', 'compare'],
   rooster: ['crow', 'suspect'],
   mayor: ['suspect', 'omen'],
+  witch: ['suspect', 'omen'], // 女巫和守衛的能力只在多夜玩法有用，見 long.js
+  guard: ['suspect', 'omen'],
 };
 
 const LANTERN_BEAT = 2;

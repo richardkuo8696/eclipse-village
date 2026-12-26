@@ -17,7 +17,15 @@ export function claimText({ role, targets = [], result }, players) {
   const known = roleNames.length > 0 && roleNames.every(Boolean);
   switch (role) {
     case 'seer':
+      if (names.length && (result === 'wolf' || result === 'good')) return `${me}，${names[0]}是${result === 'wolf' ? ROLES.werewolf.name : '好人'}。`;
       if (names.length && known) return `${me}，${names.map((n, i) => `${n}是${roleNames[i] ?? roleNames[0]}`).join('，')}。`;
+      break;
+    case 'witch':
+      if (names.length && result === 'heal') return `${me}，昨晚我救了${names[0]}。`;
+      if (names.length && result === 'poison') return `${me}，昨晚我毒了${names[0]}。`;
+      break;
+    case 'guard':
+      if (names.length) return `${me}，昨晚我守了${names[0]}。`;
       break;
     case 'thief':
       if (names.length && known) return `${me}，我偷了${names[0]}，拿到${roleNames[0]}。`;

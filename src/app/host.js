@@ -82,7 +82,7 @@ export function commsFrom(host, players) {
   for (const { id } of players) {
     const view = host.viewFor(id);
     if (!view) continue;
-    const talking = view.phase === 'day' || view.phase === 'result';
+    const talking = ['day', 'verdict', 'result'].includes(view.phase);
     if (!talking) talkingTime = false;
     if (talking && !view.comms.canVoice) silenced.push(id);
     const fire = view.players.find((p) => p.id === id)?.fire;

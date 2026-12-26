@@ -22,3 +22,18 @@ while (game.nextWake() < Infinity) {
   samples[view.step ? `night-${view.step.kind}-${view.step.index + 1}` : view.phase] = view;
 }
 writeFileSync(new URL('./samples.json', import.meta.url), `${JSON.stringify(samples, null, 1)}\n`);
+
+// 多夜玩法：電腦自己玩一局，每種時段各留一個 view，優先留有事情發生的那一次
+const long = {};
+const table = createGame({ players: names.concat('阿燈', '鈴鐺', '栗子', '霧霧').map((name, i) => ({ id: `x${i}`, name, isBot: true })), mode: 'long', seed: 12 });
+table.start(0);
+for (let at = 0; at < Infinity; at = table.nextWake()) {
+  table.tick(at);
+  for (const { id } of table.viewFor('x0', at).players) {
+    const view = table.viewFor(id, at);
+    const { step, phase, me } = view;
+    const key = [me.out && phase !== 'result' ? 'out' : '', phase, step?.kind, step?.kind === 'tap' || phase === 'dawn' || phase === 'verdict' ? view.prompt.ability : step?.kind === 'vision' ? view.reveals.at(-1).kind : ''].filter(Boolean).join('-');
+    long[key] ??= view;
+  }
+}
+writeFileSync(new URL('./samples-long.json', import.meta.url), `${JSON.stringify(long)}\n`);

@@ -23,6 +23,8 @@ export const ROLES = {
   bellringer: { name: '聽鐘人', team: 'village',   line: '聽出幾個身分被換過' },
   alchemist:  { name: '煉金師', team: 'village',   line: '驗兩人是否同陣營' },
   rooster:    { name: '報曉雞', team: 'village',   line: '天亮時揭開一張底牌' },
+  witch:      { name: '女巫',   team: 'village',   line: '一瓶救人，一瓶毒人' },
+  guard:      { name: '守衛',   team: 'village',   line: '每晚守住一個人' },
   mayor:      { name: '鎮長',   team: 'village',   line: '你的票算兩票' },
 };
 

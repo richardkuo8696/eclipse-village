@@ -8,11 +8,10 @@ import * as net from '../net/index.js';
 import { createAudio } from '../audio/index.js';
 import { watchForUpdate } from './update.js';
 import { createStore } from '../shared/emitter.js';
-import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
+import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS, suggestedSize } from '../engine/index.js';
 import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
 import { createHost, commsFrom } from './host.js';
 
-const SOLO_BOTS = 4;
 const SOLO_MINUTES = [3, 5]; // 自己玩可選的討論時間，預設 5 分鐘
 const BOT_NAMES = ['阿柴', '小鹿', '麥子', '石頭', '杏仁', '阿燈', '鈴鐺', '栗子', '霧霧', '豆豆', '松果', '青苔'];
 const SETTINGS_KEY = 'eclipse-village:profile';
@@ -114,7 +113,7 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  const pacing = solo ? { pace: 'wait', talk: soloMinutes() * 60, lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
+  const pacing = solo ? { pace: 'wait', talk: soloMinutes() * 60, lesson: lessonDone() || setup.mode !== DEFAULT_MODE ? undefined : solo[0].id } : { pace: 'timed' };
   host.start({ players, mode: setup.mode, moon: setup.moon, ...pacing });
 }
 
@@ -138,7 +137,7 @@ function startSolo() {
   leave();
   const name = store.get().profile.name || '你';
   solo = [{ id: 'me', name, isBot: false }];
-  for (let i = 0; i < SOLO_BOTS; i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true });
+  for (let i = 1; i < suggestedSize(1, setup.mode); i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true });
   makeHost(() => Date.now());
   refreshRoom();
   begin();

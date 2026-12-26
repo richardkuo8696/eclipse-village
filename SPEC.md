@@ -47,9 +47,9 @@
 
 角色與名稱、能力短句在 [`src/shared/roles.js`](src/shared/roles.js)，月相在 [`src/shared/moons.js`](src/shared/moons.js)。畫面上的名稱一律從這裡讀，不要各自寫死。
 
-命名原則：經典角色的名稱依 Richard 指定，必須和《一夜終極狼人》繁體中文版一模一樣：狼人、爪牙（`minion`）、預言家（`seer`）、強盜（`thief`）、搗蛋鬼（`trickster`）、酒鬼（`drunk`）、失眠者（`insomniac`）、守夜人（`twins`）、獵人、村民、皮匠（`scapegoat`）。噤聲狼、聽鐘人、煉金師、報曉雞、鎮長是我們新增的角色。
+命名原則：經典角色的名稱依 Richard 指定，必須和《一夜終極狼人》繁體中文版一模一樣：狼人、爪牙（`minion`）、預言家（`seer`）、強盜（`thief`）、搗蛋鬼（`trickster`）、酒鬼（`drunk`）、失眠者（`insomniac`）、守夜人（`twins`）、獵人、村民、皮匠（`scapegoat`）。噤聲狼、聽鐘人、煉金師、報曉雞、鎮長是我們新增的角色。女巫和守衛是一般狼人殺的角色，只用在多夜玩法。
 
-- 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor`
+- 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor witch guard`（最後兩個只在多夜玩法出現）
 - 陣營：`village wolf scapegoat`
 - 月相：`calm bright mirror swift blood twinfires`
 - 階段：`deal → night → dawn → day → vote → result`
@@ -93,6 +93,50 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。預言家點一顆月石會看到兩顆。
 
 實際輸出的 view 範例：[`src/engine/samples.json`](src/engine/samples.json)。`prompt.ability` 是 `look` 時 `max` 為 0，代表按住看牌；夜晚能力代號見 `src/engine/abilities.js`。`result.winners` 可能是空陣列（沒有人贏）。
+
+### 多夜玩法（`mode: 'long'`，名稱「狼人殺」）
+
+`MODES.long.long === true`。6 到 12 人，每人一張牌，不換牌、沒有月石、沒有月相。規則在 `src/engine/long.js`，動作和 view 沿用上面的格式。範例：[`src/engine/samples-long.json`](src/engine/samples-long.json)。
+
+規則：
+- 角色：狼人、預言家、獵人、村民；8 人起有女巫（`witch`），10 人起有守衛（`guard`）。
+- 第一晚是平安夜，不會有人出局。預言家可以查人，查到的是「好人」或「狼人」，不是確切角色。
+- 第二晚起，狼人每晚咬一個人（多數決，同票時真人優先）。守衛守一個人，不能連續守同一人。女巫知道誰被咬：點他就是用解藥，點別人就是下毒，兩瓶各一次，一晚最多用一瓶。守衛和女巫都不能選自己。
+- 白天投票，最高票出局；同票或「不投人」一樣多就沒有人出局。
+- 出局立刻翻牌公開身分。獵人出局可以帶走一人，被毒則不行。
+- 狼人全部出局，村民贏；狼人的人數追上其他人，狼人贏。
+
+階段：`deal → night → dawn → day → vote → verdict → night → … → result`。勝負可能在 `dawn` 或 `verdict` 之後出現。
+- `night` 只有第一晚有 `open`。每晚一或兩拍，看 `step.total`；第二拍是女巫用藥的時間，其他人猜誰會被投出去。
+- `verdict` 是新階段：公布投票結果和出局的人。
+- `dawn` 和 `verdict` 時，若獵人出局，會接著 `step: { kind: 'shot', by }`（獵人的 `prompt.ability` 是 `shoot`，其他人等待，`view.next` 是 `null`），再到 `step: { kind: 'after' }`（`long.news` 是被帶走的人）。平常 `step` 是 `null`。
+
+多出來的 view 欄位：
+
+```js
+long: {
+  round,                    // 第幾夜、第幾天，從 1 開始
+  left,                     // 還在場幾人
+  news: [playerId],         // 剛剛出局的人，dawn 和 verdict 用
+  vote: null | { round, votes: { id: target }, tally, peace, out }, // verdict 和 result 才有
+  canRush, rush,            // 真人都出局時可以送 { type: 'rush' } 直接看結局
+  potions: null | { heal, poison }, // 只有女巫看得到還剩哪瓶
+},
+me.out, players[].out: null | { round, by: 'night' | 'vote' | 'shot', role },
+me.told,                    // 今天已經宣稱過
+players[].side: null | 'good' | 'wolf',  // 預言家私下查到的
+prompt.mates: { wolfId: target },        // ability 'bite'：同伴目前點了誰，屬於秘密
+prompt.victim, prompt.heal, prompt.poison, // ability 'potion'：誰被咬、哪瓶能用
+comms.ghost                 // true：出局的人說話，只有其他出局的人看得到
+```
+
+- 新的能力代號：`bite`（咬）、`guard`（守）、`potion`（用藥）、`shoot`（開槍）。女巫下毒後不能反悔，畫面要清楚寫「點誰就是毒誰」，並提供不用藥的按鈕（`skip`）。
+- 新的 reveal：`bite`、`victim`、`potion`（`value: 'heal' | 'poison'`）。`see` 的 `value` 是 `'good' | 'wolf'`，沒有 `roles`。
+- `view.pool` 是空陣列，`lanterns`、`fire` 是 `null`。
+- 宣稱的 `result`：預言家 `'good' | 'wolf'`，女巫 `'heal' | 'poison'`。
+- `result` 多了 `round`、`last`（最後一刻出局的人）、`history: [{ round, night: [id], vote, shot }]`；`out` 是整局所有出局的人；最後不是投票結束時 `votes` 是空物件。
+
+出局的人：`players[].known` 看得到所有人的身分，每晚第一拍可以猜誰會被投出去，並和其他出局的人打字。沒有人會等他們。同桌時，這些身分一樣要按住才看得到。
 
 ### action
 

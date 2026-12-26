@@ -137,7 +137,7 @@ test('勝負判定', () => {
 });
 
 test('同桌遊玩：每一刻所有人的操作份量都相同', () => {
-  for (const mode of Object.keys(MODES)) {
+  for (const mode of Object.keys(MODES).filter((id) => !MODES[id].long)) { // 多夜玩法的檢查在 long.test.js
     for (const n of [Math.max(3, MODES[mode].minPlayers), 9, 12]) {
       const game = Object.assign(createGame({ players: people(n), mode, seed: n }), { ids: ['x0'] });
       game.start(0);
@@ -230,7 +230,7 @@ test('存檔後接續，結果和沒中斷時相同', () => {
 
 test('各模式、各人數、各月相都能由電腦玩到結束', () => {
   let round = 0;
-  for (const mode of Object.values(MODES)) {
+  for (const mode of Object.values(MODES).filter((m) => !m.long)) {
     for (let n = mode.minPlayers; n <= mode.maxPlayers; n++) {
       const moon = Object.keys(MOONS)[round++ % 6];
       const game = createGame({ players: people(n, true), mode: mode.id, moon, seed: round });
