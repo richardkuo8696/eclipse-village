@@ -56,8 +56,11 @@ export async function startHarness({ app = false } = {}) {
   };
   const stopPeer = async () => { peerProcess.kill('SIGKILL'); await once(peerProcess, 'exit'); };
   const peerPort = await startPeer();
+  // LIVE_URL=https://… 時改測正式網址和公用配對服務。
+  const live = process.env.LIVE_URL;
+  const proxy = live && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1' } : undefined;
   const browser = await chromium.launch({
-    executablePath,
+    executablePath, proxy,
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required',
       '--disable-features=WebRtcHideLocalIpsWithMdns'],
   });
@@ -65,7 +68,7 @@ export async function startHarness({ app = false } = {}) {
   const opts = { host: '127.0.0.1', port: peerPort, path: '/', secure: false, config: { iceServers: [] } };
 
   return {
-    origin, opts, browser, gamePath: `game/?debug&quality=low&peer=127.0.0.1:${peerPort}`,
+    origin, opts, browser, gameUrl: live ? `${live}?debug&quality=low` : `${origin}/game/?debug&quality=low&peer=127.0.0.1:${peerPort}`,
     /** 每位玩家一個獨立的瀏覽器環境，等於各自一台裝置。 */
     async device({ permissions = ['microphone', 'camera'], path = '', tone = 440, speech = '', viewport = { width: 390, height: 844 } } = {}) {
       const context = await browser.newContext({ permissions, viewport });
@@ -74,7 +77,7 @@ export async function startHarness({ app = false } = {}) {
       await context.addInitScript(({ tone: hz, speech: file }) => {
         // 測試可以把時鐘往前撥，不用真的等完一整局。
         // 沒有顯示卡時畫 3D 很慢，一秒畫四張就夠測試用。
-        if (location.pathname.startsWith('/game/')) {
+        if (/^\/(game|eclipse-village)\//.test(location.pathname)) {
           window.requestAnimationFrame = (fn) => setTimeout(() => fn(performance.now()), 250);
           window.cancelAnimationFrame = clearTimeout.bind(window);
         }

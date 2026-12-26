@@ -10,7 +10,7 @@ const isWolf = (id) => ROLES[id]?.team === 'wolf' && id !== 'minion';
 /** 等人的時候 */
 export function lobbyLine(room) {
   const n = room.players.length;
-  if (n < 3) return ['人還不夠，最少 3 人', '邀請朋友，或按「加電腦」補人'];
+  if (n < 3) return ['人還不夠，最少 3 人', room.hostId === room.me ? '邀請朋友，或按「加電腦」補人' : '邀請朋友，或請房主加電腦'];
   return room.hostId === room.me ? ['人到齊了就按「開始」', `現在 ${n} 人，最多 12 人`] : ['等房主按開始', '點地上可以到處走走'];
 }
 

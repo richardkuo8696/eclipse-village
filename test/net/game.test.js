@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { listen, startHarness, until } from './harness.js';
 
 let h;
-before(async () => { h = await startHarness({ app: true }); });
+before(async () => { h = await startHarness({ app: !process.env.LIVE_URL }); });
 after(() => h?.close());
 
 const TONES = [500, 800, 1100, 1400];
@@ -19,7 +19,7 @@ async function village(n, options = {}) {
     if (!options.speech) await noAi(p);
     pages.push(p);
   }
-  await pages[0].goto(`${h.origin}/${h.gamePath}`);
+  await pages[0].goto(h.gameUrl);
   await pages[0].fill('[aria-label="你的名字"]', 'P0');
   await press(pages[0], 'create');
   const code = await pages[0].textContent('button.code');
@@ -28,7 +28,7 @@ async function village(n, options = {}) {
   return { pages, code };
 }
 async function enter(p, code, name) {
-  await p.goto(`${h.origin}/${h.gamePath}#${code}`);
+  await p.goto(`${h.gameUrl}#${code}`);
   await p.fill('[aria-label="你的名字"]', name);
   await press(p, 'join');
   await p.waitForSelector('.dock [data-guide=mic], .side [data-guide=mic]');
@@ -196,8 +196,8 @@ test('大廳文字、遊戲中的悄悄話與語音訊息', async () => {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () { this.addEventListener('ended', () => { window.__heard = this.duration; }); return play.call(this); };
   });
-  await c.click('.log .clip');
-  await until(c, () => window.__heard > 0.8).catch(async (e) => { console.log(await c.evaluate(() => ({ n: document.querySelectorAll('.log .clip').length, h: String(window.__heard), log: __game.store.get().view.log.filter((l) => l.kind === 'clip'), err: __game.store.get().net }))); throw e; });
+  await c.click('.log button.clip');
+  await until(c, () => window.__heard > 0.8);
 
   // 快按一下：不能留下一支一直在錄的麥克風。
   await rec.dispatchEvent('pointerdown', { pointerId: 1 });
@@ -244,5 +244,31 @@ test('拒絕麥克風和鏡頭時有說明，仍聽得到別人', async () => {
   await b.waitForSelector('.toast >> text=鏡頭沒有取得授權');
   await press(a, 'mic');
   await hears(b, [0]);
+  await Promise.all(pages.map((p) => p.context().close()));
+});
+
+test('真的人聲經過 AI 去雜音後，對方仍聽得清楚', async () => {
+  const { pages } = await village(2, { speech: 'assets/audio/say-dawn-lamp.mp3' });
+  const [a, b] = pages;
+  await press(a, 'mic');
+  const loud = await b.evaluate(async () => {
+    const end = performance.now() + 15000;
+    let el;
+    while (!(el = document.querySelector('audio')?.srcObject) && performance.now() < end) await new Promise((r) => setTimeout(r, 100));
+    const ctx = new AudioContext();
+    const node = ctx.createAnalyser();
+    ctx.createMediaStreamSource(el).connect(node);
+    const x = new Float32Array(node.fftSize);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < 120; i++) {
+      node.getFloatTimeDomainData(x);
+      for (const v of x) { sum += v * v; n++; }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return Math.sqrt(sum / n);
+  });
+  console.log('對方收到的平均音量', loud.toFixed(3));
+  assert.ok(loud > 0.01);
   await Promise.all(pages.map((p) => p.context().close()));
 });
