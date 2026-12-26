@@ -30,8 +30,11 @@ const sfx = (name, at = 0) => ({ type: 'sfx', name, at });
 const say = (name, at = 0) => ({ type: 'say', name, at });
 const music = (name, at = 0) => ({ type: 'music', name, at });
 
+/** 過場大字開始落下的秒數，見 src/ui 的過場動畫。玩家可能提早跳過，所以旁白不等過場播完 */
+const TITLE = 0.12;
+
 const NIGHT = {
-  open: () => [sfx('nightfall'), say('open', 0.9)],
+  open: () => [sfx('nightfall'), sfx('title', TITLE), say('open', 0.9)],
   tap: ({ index, total }) => [sfx('beat'), say(total === 3 && index === 2 ? 'tap-lamp' : index ? 'tap-more' : 'tap', 0.35)],
   vision: () => [sfx('vision'), say('look', 0.7)],
 };
@@ -45,7 +48,7 @@ function resultCues({ winners, out, swaps }) {
   const list = [sfx('reveal'), say('result', 0.1)];
   if (out) list.push(sfx('out', REVEAL.out));
   for (let i = 1; i <= swaps; i++) list.push(sfx('swap', REVEAL.swaps + i * REVEAL.swap));
-  return [...list, sfx(`win-${winners[0] ?? 'none'}`, end), say(who, end + 1.2), music('village', end + 7)];
+  return [...list, sfx(`win-${winners[0] ?? 'none'}`, end + TITLE), say(who, end + 1.2), music('village', end + 7)];
 }
 
 /** 從 prev 走到 next 時要播的聲音，at 是幾秒後。剛打開或中途加入時不補播 */
@@ -58,11 +61,11 @@ export function cuesFor(prev, next) {
   const late = prev.phase === 'home' && !['lobby', 'deal'].includes(next.phase);
   if (late) return next.phase === 'result' ? [music('village', 1)] : [];
   switch (next.phase) {
-    case 'deal': return [sfx('deal'), say('deal', 0.9)];
+    case 'deal': return [sfx('deal'), sfx('title', TITLE), say('deal', 2.2)];
     case 'night': return NIGHT[next.step?.kind]?.(next.step) ?? [];
-    case 'dawn': return [sfx('dawn'), say(next.lamps ? 'dawn-lamp' : 'dawn', 1.6)];
+    case 'dawn': return [sfx('dawn'), sfx('title', TITLE), say(next.lamps ? 'dawn-lamp' : 'dawn', 1.6)];
     case 'day': return [say('day', 0.3)];
-    case 'vote': return [sfx('vote-open'), say('vote', 1)];
+    case 'vote': return [sfx('vote-open', TITLE), say('vote', 1)];
     case 'result': return resultCues(next.result);
     default: return [];
   }
