@@ -1,6 +1,6 @@
 # 月蝕村共用規格
 
-原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，遊戲名稱、美術、說明文字、音效全部自己做，不使用任何市售桌遊的插圖或規則書文字。經典角色的名稱依 Richard 指定，和《一夜終極狼人》繁體中文版相同。
+原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，名稱、角色、美術、文字、音效全部自己做，不使用任何市售桌遊的名稱、插圖或規則書文字。
 
 產品原則（來自 Richard）：
 - 像走進一座真實有立體感的 3D 卡通村莊，不是坐在牌桌前看牌。不要方塊積木感。
@@ -46,29 +46,10 @@
 
 角色與名稱、能力短句在 [`src/shared/roles.js`](src/shared/roles.js)，月相在 [`src/shared/moons.js`](src/shared/moons.js)。畫面上的名稱一律從這裡讀，不要各自寫死。
 
+命名原則：狼人、村民、獵人、預言家、盜賊是這個類型通用的詞，直接使用，讓玩過的人一看就懂。其餘角色用我們自己的名字，不整套照搬任何市售桌遊的角色名單。
+
 - 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor`
-- 角色名稱對照（代號不變，只有顯示名稱不同）：
-
-| 代號 | 名稱 | 來源 |
-| --- | --- | --- |
-| `werewolf` | 狼人 | 經典角色 |
-| `hushwolf` | 噤聲狼 | 月蝕村新角色 |
-| `minion` | 爪牙 | 經典角色 |
-| `seer` | 預言家 | 經典角色 |
-| `thief` | 強盜 | 經典角色 |
-| `trickster` | 搗蛋鬼 | 經典角色 |
-| `drunk` | 酒鬼 | 經典角色 |
-| `insomniac` | 失眠者 | 經典角色 |
-| `twins` | 守夜人 | 經典角色 |
-| `hunter` | 獵人 | 經典角色 |
-| `villager` | 村民 | 經典角色 |
-| `scapegoat` | 皮匠 | 經典角色 |
-| `bellringer` | 聽鐘人 | 月蝕村新角色 |
-| `alchemist` | 煉金師 | 月蝕村新角色 |
-| `rooster` | 報曉雞 | 月蝕村新角色 |
-| `mayor` | 鎮長 | 月蝕村新角色 |
-
-- 陣營：`village wolf scapegoat`（畫面上是村民、狼人、皮匠）
+- 陣營：`village wolf scapegoat`
 - 月相：`calm bright mirror swift blood twinfires`
 - 階段：`deal → night → dawn → day → vote → result`
 - 目標代號：玩家 `p:<玩家 id>`，底牌（畫面上叫月石）`c:0` `c:1` `c:2`

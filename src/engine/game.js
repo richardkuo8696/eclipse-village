@@ -7,7 +7,7 @@ import {
   checkDeck, deckFor, DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS, MODES, MOON_CARDS, moonsFor, phaseTimes,
 } from './modes.js';
 import { makeRng } from './rng.js';
-import { claimText, nameOf } from './speech.js';
+import { claimText, mergeNames, nameOf } from './speech.js';
 import { nextBotTime, planBots, runBots, botsHeard } from './bots.js';
 
 const VERSION = 1;
@@ -21,7 +21,7 @@ const yes = { ok: true };
 const slot = (id) => `p:${id}`;
 const idOf = (target) => target.slice(2);
 
-export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {} }) {
+export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {}, roleNames }) {
   if (!Object.hasOwn(MODES, mode)) throw new Error(`沒有這個模式：${mode}`);
   const n = players.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`需要 ${MIN_PLAYERS} 到 ${MAX_PLAYERS} 人`);
@@ -31,7 +31,7 @@ export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed
   if (problem) throw new Error(problem);
   if (moon !== 'random' && !Object.hasOwn(MOONS, moon)) throw new Error(`沒有這個月相：${moon}`);
 
-  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, phase: 'lobby' };
+  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, roleNames: mergeNames(roleNames), phase: 'lobby' };
   const rng = makeRng(s);
   // 指定的月相若人數不夠，就改成平靜月
   if (moon === 'random') s.moon = rng.weighted(moonsFor(mode, n));
@@ -238,7 +238,7 @@ function closeTap(s, rng, beat) {
     const tap = tapOf(s, id);
     const target = s.taps[id][beat];
     const look = (targets) => Object.fromEntries(targets.map((t) => [t, s.dealt[t]]));
-    if (tap === 'sink' && !target) s.taps[id][beat] = rng.pick(POOL); // 酒鬼一定會換
+    if (tap === 'sink' && !target) s.taps[id][beat] = rng.pick(POOL); // 醉漢一定會換
     if (tap === 'lantern' && target) s.lanterns[idOf(target)] = (s.lanterns[idOf(target)] ?? 0) + 1;
 
     if (target && tap === 'see') {
@@ -285,7 +285,7 @@ function openDawn(s, rng, now) {
     if (s.shown[target]) return;
     s.shown[target] = s.now[target];
     for (const { id } of s.players) reveal(s, id, { kind: 'crow', targets: [target], roles: { [target]: s.now[target] } });
-    system(s, now, `${nameOf(target, s.players)}亮了：${ROLES[s.now[target]].name}`);
+    system(s, now, `${nameOf(target, s.players)}亮了：${s.roleNames[s.now[target]]}`);
   };
   for (const id of holders(s, 'rooster')) if (s.taps[id][0]) open(s.taps[id][0]);
   if (s.moon === 'bright') open(rng.pick(POOL.filter((t) => !s.shown[t])));
@@ -393,7 +393,7 @@ const ACTIONS = {
     if (!canTalk(s, id, now)) return no('silenced');
     const claim = cleanClaim(s, action);
     if (!claim) return no('bad-claim');
-    const entry = write(s, now, { from: id, kind: 'claim', ...claim, text: claimText(claim, s.players) }, hearsNow(s, id, now));
+    const entry = write(s, now, { from: id, kind: 'claim', ...claim, text: claimText(claim, s.players, s.roleNames) }, hearsNow(s, id, now));
     botsHeard(s, rng, entry, now);
     return yes;
   },
@@ -559,7 +559,7 @@ export function viewFor(s, id, now) {
       id, role: s.role[id], initial: s.dealt[slot(id)], team: teamOf(s.role[id]),
       truth: dayOn ? truthFor(s, id) : null,
     },
-    deck: s.deck,
+    deck: s.deck, roleNames: s.roleNames,
     players: s.players.map((p) => ({
       id: p.id, name: p.name, isBot: p.isBot,
       known: known[slot(p.id)] ?? null, claim: claims[p.id] ?? null,
