@@ -187,9 +187,6 @@ export function createUI({ root, dispatch }) {
   const coach = createCoach({ layer: touch, anchorOf });
   const guide = createCoach({ layer: over, anchorOf }); // 指著按鈕的手，要畫在按鈕上面
 
-  /** 女巫的光圈上放藥水圖示：點被咬的人是解藥，點別人是毒藥 */
-  const potions = (q) => (q?.ability === 'potion' ? Object.fromEntries(q.targets.map((t) => [t, t === q.victim && q.heal ? 'heal' : 'poison'])) : null);
-
   const nameOf = (t) => {
     if (t === 'peace') return '今天不投任何人';
     if (t?.startsWith('c:')) return `月石 ${+t.slice(2) + 1}`;
@@ -244,10 +241,11 @@ export function createUI({ root, dispatch }) {
 
   const visit = (map) => scene.setVisits(Object.fromEntries(Object.entries(map).map(([id, to]) => [id, to && to !== 'peace' ? to.replace(/^p:/, '') : null])));
 
-  function results(v) {
+  function results(v, late) {
     actTimers.forEach(clearTimeout);
     actTimers = [];
-    act = 0;
+    act = late ? 3 : 0;
+    if (late) return;
     const times = revealTimes(v.result);
     const at = (s, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) sync(); if (n === 3) { scene.setStones(false); play('win'); for (const p of v.players) if (won(p.id)) flair(p.id, 'win', 0.3); } people(); draw(); }, s * 1000));
     // 大家同時走到自己投的人身邊，之前不會看到誰投誰
@@ -267,6 +265,8 @@ export function createUI({ root, dispatch }) {
     // 獵人開槍和它的結果，跟前一段是同一個階段，但要重新演
     const stage = `${phase}:${['shot', 'after'].includes(v?.step?.kind) ? v.step.kind : ''}`;
     const joining = !prev.phase || prev.phase === 'home';
+    // 重新整理或中途加入：房間會比遊戲畫面早一點到，所以看的是有沒有從發牌開始玩
+    const late = joining || (!!v && !prev.view && phase !== 'deal');
     for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) {
       const old = changed && !prev.phase;
       seen.set(l.id, old ? 0 : performance.now());
@@ -292,10 +292,10 @@ export function createUI({ root, dispatch }) {
       kick = null;
       if (phase !== 'result') scene.setVisits({});
       // 中途加入或重新整理時不補播
-      if (v && CINE_MS[phase] && (phase === 'deal' || !joining) && !v.long?.rush) play(phase); else endCineQuietly();
-      if (phase === 'result') results(v); else { actTimers.forEach(clearTimeout); act = 0; }
+      if (v && CINE_MS[phase] && (phase === 'deal' || !late) && !v.long?.rush) play(phase); else endCineQuietly();
+      if (phase === 'result') results(v, late); else { actTimers.forEach(clearTimeout); act = 0; }
     }
-    if (stage !== prev.stage && v?.long && !joining) longStage(v);
+    if (stage !== prev.stage && v?.long && !late) longStage(v);
     // 出局的人這一次沒有選人，就沒有結果可看，直接往下
     if (!cine && v?.long && v.me.out && v.step?.kind === 'vision' && !v.prompt?.picked?.length && closed !== card) {
       closed = card;
@@ -322,7 +322,7 @@ export function createUI({ root, dispatch }) {
     // 同桌時每個人看到的光圈都一樣，旁人從光圈位置猜不出角色。遠端和自己玩只亮真的能點的
     const decoys = prompt && phase === 'night' && room.together
       ? [...list.filter((p) => p.id !== v.me.id && !p.out).map((p) => `p:${p.id}`), ...(v.long ? [] : ['c:0', 'c:1', 'c:2'])].filter((t) => !prompt.targets.includes(t)) : [];
-    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys, icons: room?.together ? null : potions(prompt) });
+    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
     // 同桌玩時也可以按住自己看身分，每個人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
@@ -331,11 +331,11 @@ export function createUI({ root, dispatch }) {
     touch.hidden = cardOpen();
 
     if (cine || cardOpen()) coach.clear();
-    else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
+    else if (prompt && !prompt.done) coach.hint('pick', (prompt.heal && !room.together ? [prompt.victim] : [...prompt.targets, ...decoys]).filter((t) => t !== 'peace').sort(), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
     root.classList.toggle('has-card', cardOpen());
-    prev = { phase, stage, step: turn, card, voted, ids: list.map((p) => p.id) };
+    prev = { phase, stage, view: !!v, step: turn, card, voted, ids: list.map((p) => p.id) };
   }
 
   function draw() {

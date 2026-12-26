@@ -194,6 +194,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .fx-when { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .fx-when button { min-height: 44px; border-radius: 99px; border: 2px solid var(--ev-line); background: transparent; color: inherit; font: inherit; font-size: 16px; } .fx-when .on { background: var(--ev-line); color: #141a45; }
 .dressing :is(.top, .guide-line, .side, .dock, .snd, .tags, .talk-to) { visibility: hidden; } .sheet.fx { gap: 12px; padding-top: 18px; } .fx h3 { margin-right: 44px; } .shade:has(+ .fx) { background: none; }
 .mark.dead { background: #2a2433; color: #f3c9c4; font-size: 13px; height: 24px; } .mark.know { font-size: 14px; height: 26px; border: 1.5px dashed currentColor; }
+.tag.heal .nm { background: #0d7f63; box-shadow: 0 0 0 2.5px #baffe6; font-size: 17px; --ev-cut: #0d7f63; } .tag.heal .ic { font-size: 20px; color: #fff; }
 .tag.gone .nm { opacity: .75; filter: grayscale(.8); }
 .top.away { visibility: hidden; } @media (max-width: 360px) { .roster .when { font-size: 9px !important; } } .roster .when { white-space: nowrap; color: var(--ev-silver); font-size: 11px; }
 .tag.far { opacity: .3; } .tag.lost { filter: grayscale(1); opacity: .6; }
@@ -344,6 +345,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
   .why { bottom: calc(var(--safe-b) + 112px); padding: 8px 16px; } .why b { font-size: 16px; } .why small { font-size: 13px; } [data-phase="result"] .rb.xl { --d: 78px; } }
 /* 直式又很矮（鍵盤打開）：只留最重要的東西 */
 @media (max-height: 560px) and (orientation: portrait) { .talk-to { bottom: calc(var(--safe-b) + 118px); } .side, .snd, .guide-line small, .tagline { display: none; } .me-key { bottom: auto; top: calc(var(--safe-t) + 64px); } .chip-me span small { display: none; } .guide-line { top: calc(var(--safe-t) + 98px); padding: 5px 16px; } .guide-line b { font-size: 16px; } .rb.xl { --d: 72px; } .rb { --d: 58px; } .clock, .clock svg { width: 64px; } .clock svg { height: 64px; } .clock b { top: 16px; font-size: 24px; } .why { bottom: calc(var(--safe-b) + 98px); } }
+@media (max-height: 700px) and (orientation: portrait) { .side.ghost { left: auto; right: 10px; bottom: var(--safe-b); gap: 10px; } .side.ghost .rb-label { font-size: 12px; } }
+@media (max-height: 700px) { .ev-ui .side.ghost .rb-label { display: block; } .has-card .clock .now { visibility: hidden; } }
 @media (min-width: 1000px) and (min-height: 700px) { .snd { top: calc(var(--safe-t) + 104px); } .rb { --d: 78px; } .rb.sm { --d: 58px; } .rb.lg { --d: 88px; } .rb.xl { --d: 114px; } .rb-label { font-size: 19px; } .ev-ui { --pad: 24px; } .dock { gap: 48px; } }
 @media (min-width: 1000px) and (min-height: 520px) { .feed { right: auto; width: 330px; bottom: calc(var(--safe-b) + 24px); font-size: 15px !important; } [data-phase="day"] .me-key { bottom: calc(var(--safe-b) + 142px); } }
 @media (prefers-reduced-motion: reduce) { .ev-ui *, .ev-ui *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }

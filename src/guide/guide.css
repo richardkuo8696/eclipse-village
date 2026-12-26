@@ -31,7 +31,6 @@
 .ev-target .halo { fill: var(--ev-accent); opacity: .14; }
 .ev-target .rim { fill: none; stroke: var(--ev-accent); stroke-width: 3; stroke-dasharray: 5 7; stroke-linecap: round; opacity: .9; }
 .ev-target .fill { fill: none; stroke: var(--ev-accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 50% 50%; }
-.ev-target .badge { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; color: #ffe9ae; background: #141a45; box-shadow: 0 0 0 2px var(--ev-accent); --ev-cut: #141a45; }
 .ev-target .spark { position: absolute; inset: 0; border: 3px solid currentColor; border-radius: 50%; pointer-events: none; animation: ev-spark .7s ease-out forwards; }
 @keyframes ev-spark { to { transform: scale(1.7); opacity: 0 } }
 .ev-target.shake svg { animation: ev-shake .3s; }
@@ -46,7 +45,7 @@
 /* 一句說明：所有步驟共用 */
 .ev-say { flex: 0 0 100%; width: fit-content; margin: 0 auto; padding: 0; text-align: center; font: 700 20px/1.35 var(--ev-font); color: var(--ev-ink); }
 .ev-say { text-shadow: 0 0 6px var(--ev-bg), 0 0 6px var(--ev-bg), 0 1px 2px var(--ev-bg); }
-.ev-tag { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; padding: 3px 12px; border-radius: 99px; white-space: nowrap; font: 700 16px/1.4 var(--ev-font); color: var(--ev-ink); background: var(--ev-surface); pointer-events: none; }
+.ev-tag { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; padding: 3px 12px; border-radius: 99px; white-space: nowrap; font: 700 16px/1.4 var(--ev-font); color: var(--ev-ink); background: var(--ev-surface); pointer-events: none; }
 .ev-target[aria-pressed="true"] .ev-tag { opacity: 0; }
 .ev-dock .ev-btn[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--ev-accent); }
 
