@@ -294,7 +294,8 @@ function Game(p) {
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
-    ${phase !== 'result' && html`<${Line} text=${lineFor(v)} />`}
+    ${phase !== 'result' && html`<${Line} text=${lineFor(v, p.looked)} />`}
+    ${phase === 'deal' ? html`<div class="dock"><${Who} hold=${p.hold} big seen=${p.looked} /></div>` : phase !== 'result' && html`<div class="me-key"><${Who} hold=${p.hold} /></div>`}
     ${phase === 'day' && html`<div class="dock">
       <${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
       ${state.room.code
@@ -368,15 +369,33 @@ function Peek({ v, nameOf, scene }) {
   const task = kind === 'tap' && TASK[v.prompt?.ability];
   const news = v.reveals?.findLast?.((r) => r.kind !== 'crow');
   const known = v.players.filter((p) => p.known && p.id !== v.me.id).slice(0, 5);
-  let body;
-  if (task) body = html`<${Icon} name=${task[0]} /><b>${task[1]}</b><small>${task[2]}</small>`;
-  else if (news && news.kind !== 'calm' && (kind || v.phase === 'dawn')) body = html`<${News} r=${news} nameOf=${nameOf} scene=${scene} />`;
-  else if (kind === 'vision' || v.phase === 'dawn') body = html`<${Icon} name="calm" /><b>一夜無事</b><small>${CALM}</small>`;
+  const told = !task && (kind || v.phase === 'dawn') && v.phase !== 'deal';
+  // 最上面一定是「你是誰」，接著才是這一刻要做的事或剛看到的消息
   return html`<div class="peek">
-    ${body ? html`<div class="news">${body}</div>` : html`<${Face} role=${role} full class="hero" />
-      <div class="peek-side"><b>${roleName(role)}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small><small class="side-of">${ROLES[role].team === 'scapegoat' ? '自己一邊' : `${TEAMS[ROLES[role].team].name}這邊`}</small></div>`}
-    ${!body && known.length > 0 && html`<div class="known"><small>你知道他們的身分</small>${known.map((p) => html`<span>${chip(`p:${p.id}`, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
+    <div class="id"><${Face} role=${role} full class="hero" />
+      <div class="peek-side"><small>你是</small><b>${roleName(role)}</b><span>${ROLES[role].line}</span><small class="side-of">${ROLES[role].team === 'scapegoat' ? '自己一邊' : `${TEAMS[ROLES[role].team].name}這邊`}</small></div></div>
+    ${task ? html`<h4>現在要做</h4><div class="todo"><${Icon} name=${task[0]} /><span><b>${task[1]}</b><small>${task[2]}</small></span></div>`
+      : told ? html`<h4>剛才看到</h4>${news && news.kind !== 'calm' ? html`<div class="news"><${News} r=${news} nameOf=${nameOf} scene=${scene} /></div>`
+        : html`<div class="todo"><${Icon} name="calm" /><span><b>一夜無事</b><small>${CALM}</small></span></div>`}`
+      : html`<h4>你會做的事</h4><${Demo} role=${role} />`}
+    ${known.length > 0 && !told && html`<div class="known"><small>你知道他們的身分</small>${known.map((p) => html`<span>${chip(`p:${p.id}`, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
   </div>`;
+}
+
+/** 按住看自己是誰。整局都在同一個位置，每個人的畫面都一樣 */
+function Who({ hold, big, seen }) {
+  const down = useRef(false);
+  const set = (on) => { if (down.current !== on) { down.current = on; hold(on); } };
+  useEffect(() => {
+    const off = () => set(false);
+    addEventListener('blur', off);
+    document.addEventListener('visibilitychange', off);
+    return () => { removeEventListener('blur', off); document.removeEventListener('visibilitychange', off); off(); };
+  }, []);
+  const key = (e) => e.key === ' ' || e.key === 'Enter';
+  return html`<${Btn} name="eye" label=${big ? (seen ? '按住，再看一次' : '按住，看你是誰') : '我是誰'} show size=${big ? 'xl' : 'sm'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
+    onPointerDown=${(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); set(true); }} onPointerUp=${() => set(false)} onPointerCancel=${() => set(false)} onLostPointerCapture=${() => set(false)}
+    onKeyDown=${(e) => { if (key(e)) { e.preventDefault(); set(true); } }} onKeyUp=${(e) => key(e) && set(false)} onContextMenu=${(e) => e.preventDefault()} />`;
 }
 
 function News({ r, nameOf, scene }) {

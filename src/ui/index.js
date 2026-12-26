@@ -35,10 +35,22 @@ export function createUI({ root, dispatch }) {
     },
     onChange(ids) { picked = ids; people(); },
   });
+  let looked = false; // 這一局看過自己的身分了沒
+  function openCard() { peeking = true; peeked = prev.step; draw(); }
+  function closeCard(ms) {
+    peeking = false;
+    if (ms > 350) {
+      coach.done('peek'); coach.done('task');
+      if (state?.view?.phase === 'deal' && !looked) { looked = true; send({ type: 'seen' }); sync(); }
+    }
+    draw();
+  }
+  let heldAt = 0;
+  const hold = (on) => { if (on) { heldAt = performance.now(); openCard(); } else if (peeking) closeCard(performance.now() - heldAt); };
   const peek = createPeek({
     layer: touch, anchorOf,
-    onOpen() { peeking = true; peeked = prev.step; draw(); },
-    onClose(ms) { peeking = false; if (ms > 350) { coach.done('peek'); coach.done('task'); } draw(); },
+    onOpen: openCard,
+    onClose: closeCard,
   });
   const coach = createCoach({ layer: touch, anchorOf });
 
@@ -108,6 +120,7 @@ export function createUI({ root, dispatch }) {
 
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
+      if (phase === 'deal') looked = false;
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       scene.setWalkable(phase === 'lobby' || phase === 'day');
@@ -123,7 +136,7 @@ export function createUI({ root, dispatch }) {
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
     const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : 208;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150 : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150 : phase === 'deal' ? 190 : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
     scene.setStones(phase === 'night' || phase === 'result');
@@ -152,7 +165,7 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} />`, hud);
   }
 
   // 文字說完後嘴巴要停，定時補一次

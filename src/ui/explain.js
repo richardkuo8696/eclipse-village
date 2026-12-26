@@ -16,16 +16,20 @@ export function lobbyLine(room) {
 }
 
 /** [要做什麼, 補充說明] */
-export function lineFor(v) {
+export function lineFor(v, looked = false) {
   const kind = v.step?.kind;
-  if (v.phase === 'deal') return ['按住自己，看你是誰', moonLine(v) ?? '只給自己看，放開就蓋住'];
+  if (v.phase === 'deal') {
+    if (!looked) return ['先看你是誰', '按住下面的大按鈕，別讓旁邊的人看到'];
+    const ready = v.players.filter((p) => p.seen).length;
+    return ['記住你的角色', v.players[0]?.seen === undefined ? moonLine(v) ?? '天快黑了' : `等大家看完 ${ready}/${v.players.length}`];
+  }
   if (v.phase === 'night') {
-    if (kind === 'open') return ['天黑了，按住自己看看', '有些人會認出同伴'];
-    if (kind === 'vision') return ['按住自己，看結果', '你剛才點的人，答案在這裡'];
+    if (kind === 'open') return ['天黑了，按住「我是誰」', moonLine(v) ?? '有些人會認出同伴'];
+    if (kind === 'vision') return ['按住「我是誰」，看結果', '你剛才點的人，答案在這裡'];
     if (v.prompt?.done) return ['選好了，等大家', '每個人都在做自己的事'];
     return v.step.index === v.step.total - 1
       ? ['點一個人，送他一盞燈', '送給你相信的人，不會說是誰送的']
-      : ['按住自己看任務，再點人', '任務只有你知道，不想選就按跳過'];
+      : ['先按住「我是誰」，再點人', '裡面寫著你現在要做什麼'];
   }
   if (v.phase === 'dawn') return ['天亮了，看誰收到燈', '燈越多，越多人相信他'];
   if (v.phase === 'day') {

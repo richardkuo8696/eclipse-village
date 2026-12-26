@@ -9,11 +9,11 @@ const nameOf = (t) => t.replace('p:', '').toUpperCase();
 const result = (final, out, more = {}) => ({ final, out, winners: decideWinners(final, out).teams, winnerIds: decideWinners(final, out).winners, ...more });
 
 test('公開的一句話不會因為角色而不同', () => {
-  for (const phase of ['deal', 'night', 'dawn', 'day', 'vote']) for (const kind of ['open', 'tap', 'vision']) for (const index of [0, 1, 2]) {
+  for (const phase of ['deal', 'night', 'dawn', 'day', 'vote']) for (const looked of [false, true]) for (const kind of ['open', 'tap', 'vision']) for (const index of [0, 1, 2]) {
     const seen = new Set(ROLE_IDS.map((role) => JSON.stringify(lineFor({
       phase, step: phase === 'night' ? { index, total: 3, kind } : null, moon: 'calm', players: [{ id: 'a' }], me: { id: 'a', role },
       prompt: { ability: index < 2 ? tapFor(role, index, true) : 'lantern', done: false }, reveals: [{ kind: 'calm' }],
-    }))));
+    }, looked))));
     assert.equal(seen.size, 1);
   }
 });
