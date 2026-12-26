@@ -69,7 +69,7 @@ const refreshRoom = () => store.set({ room: describeRoom() });
 function onHostChange() {
   if (!host) return;
   if (solo) { store.set({ view: host.viewFor(solo[0].id) }); return; }
-  const comms = JSON.stringify(commsFrom(host, room.players));
+  const comms = JSON.stringify(commsFrom(host, room.players, setup));
   if (host.running && comms !== lastComms) { lastComms = comms; room.setComms(JSON.parse(comms)); }
   room.pushViews();
 }
@@ -151,7 +151,11 @@ const handlers = {
     room?.addBot({ name: nextBotName() });
   },
   removeBot: ({ id }) => room?.removePlayer(id),
-  settings({ type, ...patch }) { Object.assign(setup, patch); refreshRoom(); },
+  settings({ type, ...patch }) { 
+    Object.assign(setup, patch);
+    if (room?.isHost) room.setComms({ voice: !setup.together, chat: true, whisper: true, silenced: [], groups: [] });
+    refreshRoom();
+   },
   start: begin,
   again: () => {
     if (!host) return;

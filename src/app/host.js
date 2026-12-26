@@ -41,10 +41,10 @@ export function createHost({ now, onChange, seed = () => Math.floor(Math.random(
 }
 
 // 由目前的畫面推出誰可以說話、誰聽得到誰。
-export function commsFrom(host, players) {
+export function commsFrom(host, players, { together = false } = {}) {
   const silenced = [];
   const fires = [[], []];
-  let voice = true;
+  let voice = !together; // 同桌時整局關閉通話，避免回音
   let split = false;
   for (const { id } of players) {
     const view = host.viewFor(id);

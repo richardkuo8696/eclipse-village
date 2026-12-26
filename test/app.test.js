@@ -19,3 +19,7 @@ test('雙營火時分組', () => {
   const c = commsFrom(fake({ a: view('a', 'day', { fire: 0 }), b: view('b', 'day', { fire: 1 }) }), ids);
   assert.deepEqual(c.groups, [['a'], ['b']]);
 });
+test('同桌時白天也不開語音', () => {
+  const c = commsFrom(fake({ a: view('a', 'day'), b: view('b', 'day') }), ids, { together: true });
+  assert.equal(c.voice, false);
+});
