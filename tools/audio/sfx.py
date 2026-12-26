@@ -63,6 +63,10 @@ def message():
 
 
 # ── 公開的流程提示 ──
+def title():
+    """過場大字落下的重音：低沉的一擊，帶一點金屬光澤"""
+    s = band(17); s.add('timp', 0, 'D2', 1.2, 104); chord(s, 'pizz', 0, 'D3 A3', 0.5, 84); run(s, 'glock', 0.02, 'A6 D7', 0.07, 1, 46)
+    return s.render(1.6), 0.3
 def deal():
     s = band(2); run(s, 'harp', 0, 'D4 F4 A4 D5 F5 A5 D6 F6', 0.055, 1.6, 62, 4); s.add('glock', 0.5, 'A6', 1.5, 60)
     return s.render(2.4), 0.35
@@ -144,9 +148,9 @@ def win_none():
 
 
 SOUNDS = {f.__name__.replace('_', '-'): f for f in (
-    tap, confirm, cancel, click, join, leave, message, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
+    tap, confirm, cancel, click, join, leave, message, title, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
     reveal, out, swap, win_village, win_wolf, win_scapegoat, win_none)}
-QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'vision': -7, 'swap': -6}
+QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6}
 
 
 def make(name):
