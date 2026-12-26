@@ -24,7 +24,7 @@ export function sample(phase, n, patch = {}) {
     me: { id: 'u0', role: 'seer', team: 'village', truth: { role: 'seer' } }, deck,
     players: ids.map((id, i) => ({ id, name: NAMES[i], isBot: i > 4, known: null, claim: day && i === 2 ? 'hunter' : null, lanterns: day ? [0, 2, 0, 1][i] ?? 0 : 0, point: day && i === 1 ? 'u3' : null, silenced: day && i === 4, ready: day && i === 3, voted: phase === 'vote' && i % 2 === 1, fire: null })),
     pool: [0, 1, 2].map((i) => ({ target: `c:${i}`, known: null })),
-    prompt: phase === 'night' && kind === 'tap' ? { ability: 'seer', targets: [...targets, 'c:0', 'c:1', 'c:2'], min: 1, max: 1, canSkip: true, done: false } : phase === 'vote' ? { ability: 'vote', targets: [...targets, 'peace'], min: 1, max: 1, canSkip: false, done: false } : null,
+    prompt: phase === 'night' && kind === 'tap' ? { ability: 'see', targets: [...targets, 'c:0', 'c:1', 'c:2'], min: 1, max: 1, canSkip: true, done: false } : phase === 'vote' ? { ability: 'vote', targets: [...targets, 'peace'], min: 1, max: 1, canSkip: false, done: false } : null,
     reveals: [{ step: 1, kind: 'see', targets: ['p:u2'], roles: { 'p:u2': 'werewolf' }, role: 'werewolf' }],
     comms: { canText: true, canVoice: true, audience: ids, whispersLeft: 1 },
     log: day ? [{ id: 1, at: now, from: 'u2', kind: 'claim', role: 'hunter' }, { id: 2, at: now, from: 'u1', kind: 'say', text: '麥子昨晚怪怪的' }, { id: 3, at: now, from: 'u5', kind: 'say', text: '我是好人！' }] : [],

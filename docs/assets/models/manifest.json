@@ -1,0 +1,34 @@
+{
+ "avatars": [
+  "avatar-0.glb",
+  "avatar-1.glb",
+  "avatar-2.glb",
+  "avatar-3.glb",
+  "avatar-4.glb",
+  "avatar-5.glb",
+  "avatar-6.glb",
+  "avatar-7.glb",
+  "avatar-8.glb",
+  "avatar-9.glb",
+  "avatar-10.glb",
+  "avatar-11.glb"
+ ],
+ "roles": {
+  "alchemist": "role-alchemist.glb",
+  "bellringer": "role-bellringer.glb",
+  "drunk": "role-drunk.glb",
+  "hunter": "role-hunter.glb",
+  "hushwolf": "role-hushwolf.glb",
+  "insomniac": "role-insomniac.glb",
+  "mayor": "role-mayor.glb",
+  "minion": "role-minion.glb",
+  "rooster": "role-rooster.glb",
+  "scapegoat": "role-scapegoat.glb",
+  "seer": "role-seer.glb",
+  "thief": "role-thief.glb",
+  "trickster": "role-trickster.glb",
+  "twins": "role-twins.glb",
+  "villager": "role-villager.glb",
+  "werewolf": "role-werewolf.glb"
+ }
+}

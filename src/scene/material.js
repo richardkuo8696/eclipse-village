@@ -11,6 +11,7 @@ export const shared = {
   uFlat: { value: 1 },
 };
 
+let ramp;
 /** cuts：[開始位置, 亮度]。soft 越小，明暗交界越俐落 */
 function rampTexture({ cuts, soft }) {
   const n = 256;
@@ -53,10 +54,11 @@ export function inkMaterial(theme, scale = 1) {
   return m;
 }
 
-export function clayMaterial(theme, { instancedTint = false } = {}) {
+/** 給 map 就是角色模型用的（顏色來自貼圖），不給就是頂點上色的村莊零件 */
+export function clayMaterial(theme, model = null) {
   shared.uRim.value = theme.material.rim;
   shared.uMottle.value = theme.material.mottle;
-  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampTexture(theme.material) });
+  const m = new THREE.MeshToonMaterial({ vertexColors: !model, gradientMap: (ramp ??= rampTexture(theme.material)), ...model });
   // 個別物件的高亮（被選中、正在說話）
   m.userData.uPop = { value: 0 };
   m.userData.uPopColor = { value: new THREE.Color(theme.accent) };

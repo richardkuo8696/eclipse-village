@@ -7,8 +7,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { theme as defaultTheme } from './theme.js';
 import { clayMaterial, inkMaterial, shared } from './material.js';
 import { buildVillage, groundHeight, pathX } from './village.js';
-import { createSky, createClouds, createFire, createSmoke } from './sky.js';
+import { createSky, createClouds, createFire, createSmoke, createMotes } from './sky.js';
 import { createVillager } from './villager.js';
+import { createModels } from './models.js';
 import { ball, turn, paint, merge } from './shapes.js';
 
 const { damp, clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -29,13 +30,15 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 160);
   const mat = clayMaterial(theme);
   const ink = theme.material.outline > 0 ? inkMaterial(theme) : null;
+  const models = createModels(theme, { base: theme.models, material: (o) => clayMaterial(theme, o), ink: ink && ((k) => inkMaterial(theme, k)) });
   const { group: village, smoke } = buildVillage(theme, mat, { lite, ink });
   scene.add(village);
   const sky = createSky();
   const clouds = createClouds(mat);
   const fire = createFire(theme);
   const puffs = createSmoke(smoke);
-  scene.add(sky.mesh, clouds, fire.group, puffs.mesh);
+  const motes = createMotes(theme, lite ? 60 : 150);
+  scene.add(sky.mesh, clouds, fire.group, puffs.mesh, motes.mesh);
 
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   const sun = new THREE.DirectionalLight('#fff', 2);
@@ -139,7 +142,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     probe.updateProjectionMatrix();
     const pitch = portrait ? 0.55 : 0.47;
     const pts = [];
-    for (const id of order) { const s = people.get(id).seat; for (const dx of [-0.6, 0.6]) pts.push(V(s.x + dx, 0, s.z), V(s.x + dx, 2.1, s.z)); }
+    for (const id of order) { const s = people.get(id).seat; for (const dx of [-0.6, 0.6]) pts.push(V(s.x + dx, 0, s.z), V(s.x + dx, 2.3, s.z)); }
     if (!pts.length) pts.push(V(-2, 0, 0), V(2, 2, 0));
     const top = 1 - inset.top * 2;
     const bot = -1 + inset.bottom * 2;
@@ -349,13 +352,14 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     sun.position.copy(env.sunDir).multiplyScalar(34).add(c);
     shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uFlat.value = 0.72 + 0.28 * (1 - env.stars); shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
     puffs.u.uTime.value = t; puffs.u.c.value.copy(env.horizon).lerp(env.sky, 0.4); puffs.u.px.value = (h * pr) / 900;
+    motes.u.uTime.value = t; motes.u.px.value = (h * pr) / 900; motes.u.k.value = 0.25 + 0.75 * env.stars;
     fire.update(t, env, (h * pr) / 900, composer ? 0.45 : 1);
     clouds.rotation.y = t * 0.006;
 
     for (const s of stones) {
       s.up = damp(s.up, stonesOn ? 1 : 0, 3.2, dt);
       s.g.visible = s.up > 0.02;
-      s.g.position.set((s.i - 1) * 1.02, -0.8 + s.up * 2.3 + Math.sin(t * 1.6 + s.i * 1.3) * 0.05 * s.up, 1.35);
+      s.g.position.set((s.i - 1) * 1.02, -0.8 + s.up * 2.62 + Math.sin(t * 1.6 + s.i * 1.3) * 0.05 * s.up, 0.6);
       s.g.rotation.y = Math.sin(t * 0.8 + s.i) * 0.22;
     }
     stepPeople(t, dt);
@@ -392,7 +396,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   function headOf(id) {
     if (id.startsWith('c:')) { const a = stones[+id.slice(2)]; return a.up > 0.4 ? project(tmp2.copy(a.g.position).setY(a.g.position.y + 0.42), 0.5) : null; }
     const p = people.get(idOf(id));
-    return p && shot !== 'home' ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + (p.v.goal.out ? 0.9 : 1.98)), 0.5) : null;
+    return p && shot !== 'home' ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + (p.v.goal.out ? 0.9 : p.v.height + (p.v.height > 1.98 ? 0.06 : 0))), 0.5) : null;
   }
   function targetAt(x, y) {
     let best = null;
@@ -484,7 +488,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
         let n = 0;
         while (used.has(n)) n++;
         used.add(n);
-        const v = createVillager(theme, () => clayMaterial(theme), n, ink);
+        const v = createVillager(theme, () => clayMaterial(theme), n, ink, models);
         const p = { v, n, seat: V(), goTo: V(), fresh: true };
         people.set(id, p);
         scene.add(v.root);
@@ -500,6 +504,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const p = people.get(idOf(id));
       if (p) p.v.lookAt(targetId ? people.get(idOf(targetId))?.v.root.position ?? null : null);
     },
+    preloadRoles(ids) { return models.preload(ids); },
     setRole(id, roleId, team) { people.get(idOf(id))?.v.setRole(roleId, team); },
     destroy() {
       cancelAnimationFrame(raf);
