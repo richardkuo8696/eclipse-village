@@ -213,7 +213,7 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 100 : list.length > 8 ? 92 : 44) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 290 : short ? 226 : 292) : wide ? 262 : short ? (phase === 'night' ? 238 : 214) : 228;
+    const top = flat ? (phase === 'result' ? 100 : list.length > 8 || phase === 'lobby' ? 92 : 44) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 290 : short ? 226 : 292) : wide ? 262 : short ? (phase === 'night' ? 238 : 214) : 228;
     let foot = flat ? (phase === 'result' ? 150 : 74) : tiny ? 128 : phase === 'night' || phase === 'vote' ? (short ? 104 : 126)  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
     // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
     if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);

@@ -248,7 +248,7 @@ function closeTap(s, rng, beat) {
       reveal(s, id, { kind: 'see', targets: [target], value });
     } else if (ability === 'bite' && s.victim) reveal(s, id, { kind: 'bite', targets: [s.victim] });
     // 女巫這時知道誰被咬。解藥用掉後就不再知道
-    else if (beat === 0 && id === witch && s.victim && s.potions.heal) reveal(s, id, { kind: 'victim', targets: [s.victim] });
+    else if (beat === 0 && id === witch && !isOut(s, id) && s.victim && s.potions.heal) reveal(s, id, { kind: 'victim', targets: [s.victim] });
     else reveal(s, id, { kind: 'calm' });
   }
 }
