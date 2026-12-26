@@ -8,9 +8,9 @@ from scipy.signal import resample_poly
 from synth import filt, reverb, save, stereo
 
 LINES = {
-    'deal': '按住自己，看看你的身分。', 'open': '天黑了，按住自己看看。',
-    'tap-0': '按住自己看任務，再點一個。', 'tap-1': '再來一次，點一個。', 'tap-2': '點一個人，送他一盞燈。',
-    'look': '按住自己，看結果。', 'dawn': '天亮了，看誰收到燈。', 'day': '誰是狼？大家開始討論。', 'hurry': '剩下三十秒。',
+    'deal': '看看你是誰。', 'open': '天黑了，夜晚開始。',
+    'tap': '大家一起，點一下。', 'tap-more': '再來一次，點一下。', 'tap-lamp': '點一個人，送他一盞燈。',
+    'look': '看看結果。', 'dawn': '天亮了。', 'dawn-lamp': '天亮了，看誰收到燈。', 'day': '誰是狼？大家開始討論。', 'hurry': '剩下三十秒。',
     'vote': '投票了，點一個人。', 'result': '投票結束，真相揭曉。',
     'village': '村民贏了！', 'wolf': '狼人贏了！', 'scapegoat': '騙過全村的人，贏了！', 'none': '沒有人贏。', 'many': '不只一邊贏了！',
 }

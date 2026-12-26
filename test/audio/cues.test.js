@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createGame } from '../../src/engine/index.js';
-import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, stageOf } from '../../src/audio/cues.js';
+import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, REVEAL, stageOf } from '../../src/audio/cues.js';
 import { LINES, LOOPS, PERSONAL, PUBLIC } from '../../src/audio/sounds.js';
 
 const DIR = new URL('../../docs/assets/audio/', import.meta.url);
@@ -50,7 +50,7 @@ test('一局會用到每一種夜晚提示，且都有檔案', () => {
   const { a } = listen(['a']);
   const cues = a.flatMap(([, , c, d]) => [...c, ...d]);
   const names = new Set(cues.map((c) => `${c.type}:${c.name}`));
-  for (const n of ['sfx:nightfall', 'say:open', 'say:tap-0', 'say:tap-1', 'say:tap-2', 'say:look', 'say:dawn', 'say:vote', 'say:result', 'sfx:tick']) assert.ok(names.has(n), n);
+  for (const n of ['sfx:nightfall', 'say:open', 'say:tap', 'say:tap-more', 'say:tap-lamp', 'say:look', 'say:dawn-lamp', 'say:vote', 'say:result', 'sfx:tick']) assert.ok(names.has(n), n);
   for (const c of cues) assert.ok({ sfx: PUBLIC, say: LINES, music: Object.keys(LOOPS) }[c.type].includes(c.name), c.name);
 });
 test('清單和檔案一一對應，總量不超過 3 MB', () => {
@@ -60,7 +60,7 @@ test('清單和檔案一一對應，總量不超過 3 MB', () => {
   assert.ok(listed.reduce((n, f) => n + statSync(new URL(f, DIR)).size, 0) < 3e6);
 });
 test('中途加入或重新整理時不補播提示', () => {
-  const now = publicPart({ room: { players, me: 'b', hostId: 'a' }, view: { phase: 'day', now: 0, endsAt: 60000 } });
+  const now = publicPart({ room: { players, me: 'b', hostId: 'a' }, view: { phase: 'day', now: 0, endsAt: 60000, players: [] } });
   assert.deepEqual(cuesFor(null, now), []);
   assert.deepEqual(cuesFor(publicPart({ room: null, view: null }), now), []);
 });
@@ -68,4 +68,19 @@ test('有人說話時壓低音樂，錄音時安靜', () => {
   assert.equal(duckFor({}, false), 1);
   assert.ok(duckFor({ voice: { levels: { a: 0.5 } } }, false) < 0.3);
   assert.equal(duckFor({ recording: true }, false), 0);
+});
+test('新手玩法不提到燈', () => {
+  for (const seed of [1, 2, 3]) {
+    const said = listen(['a'], { mode: 'first', seed }).a.flatMap(([, , cues]) => cues.map((c) => c.name));
+    assert.ok(said.includes('dawn') && !said.some((n) => n.endsWith('-lamp')));
+  }
+});
+test('沒有倒數時不排倒數提示', () => {
+  assert.deepEqual(countdownFor(publicPart({ room: null, view: { phase: 'day', now: 0, endsAt: null, players: [] } })), []);
+});
+test('揭曉的時間和介面一致，旁白不會搶先說出誰贏', () => {
+  const read = (f) => readFileSync(new URL(`../../src/ui/${f}`, import.meta.url), 'utf8');
+  const [out, swaps, done] = [...read('index.js').matchAll(/\bat\((\d+)/g)].map((m) => m[1] / 1000);
+  const swap = read('app.js').match(/SWAP_MS = (\d+)/)[1] / 1000;
+  assert.deepEqual({ out, swaps, done, swap }, REVEAL);
 });

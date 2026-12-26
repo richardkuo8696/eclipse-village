@@ -17,5 +17,5 @@ export const PUBLIC = ['join', 'leave', 'deal', 'nightfall', 'beat', 'vision', '
   'reveal', 'out', 'swap', 'win-village', 'win-wolf', 'win-scapegoat', 'win-none'];
 
 /** 旁白。台詞在 tools/audio/narrate.py，對所有人都一樣 */
-export const LINES = ['deal', 'open', 'tap-0', 'tap-1', 'tap-2', 'look', 'dawn', 'day', 'hurry', 'vote', 'result',
+export const LINES = ['deal', 'open', 'tap', 'tap-more', 'tap-lamp', 'look', 'dawn', 'dawn-lamp', 'day', 'hurry', 'vote', 'result',
   'village', 'wolf', 'scapegoat', 'none', 'many'];
