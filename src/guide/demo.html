@@ -11,24 +11,19 @@
   h1 { font-size: 24px; margin: 0; }
   #themes { display: flex; gap: 10px; }
   #themes button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--ev-ink); cursor: pointer; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px 16px; margin: 24px 0 40px; }
-  figure { margin: 0; } .ev-demo { outline: 1px solid color-mix(in srgb, var(--ev-ink) 18%, transparent); }
-  figcaption { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 16px; }
-  .icons { display: flex; flex-wrap: wrap; gap: 20px; font-size: 40px; }
+  /* 試玩頁把說明書直接攤開 */
+  #book .ev-book { position: static; overflow: visible; } #book .ev-close { display: none; } #book .ev-book-in { padding: 0; }
   #go { display: flex; justify-content: center; margin: 24px 0; }
   #play { position: fixed; inset: 0; z-index: 9; } #play:empty { display: none; }
 </style>
 <main>
   <header><h1>月蝕村：操作與引導</h1><div id="themes"></div></header>
-  <div id="go"><button class="ev-btn primary" aria-label="開始教學"></button></div>
-  <div class="grid"></div>
-  <div class="icons"></div>
+  <div id="go"><button class="ev-btn primary"></button></div>
+  <div id="book"></div>
 </main>
 <div id="play"></div>
 <script type="module">
-  import { icon, iconNames, createRoleDemo, startPractice } from './index.js';
-  import { ROLES, ROLE_IDS } from '../shared/roles.js';
-  const params = new URLSearchParams(location.search);
+  import { icon, openBook, startPractice } from './index.js';
   const $ = (q) => document.querySelector(q);
   // 只是示範顏色可以整組替換，不是美術風格提案
   const themes = [
@@ -43,14 +38,8 @@
     b.onclick = () => keys.forEach((k) => (t[k] ? document.documentElement.style.setProperty(`--ev-${k}`, t[k]) : document.documentElement.style.removeProperty(`--ev-${k}`)));
     $('#themes').append(b);
   });
-  for (const id of ROLE_IDS) {
-    const f = document.createElement('figure');
-    f.append(createRoleDemo(id, { discreet: params.has('discreet') }).el);
-    f.insertAdjacentHTML('beforeend', `<figcaption style="color:var(--ev-${ROLES[id].team})">${icon(id, { size: 26 })}${ROLES[id].name}</figcaption>`);
-    $('.grid').append(f);
-  }
-  $('.icons').innerHTML = iconNames().map((n) => `<span title="${n}">${icon(n)}</span>`).join('');
-  $('#go button').innerHTML = icon('play');
+  openBook({ mount: $('#book') });
+  $('#go button').innerHTML = `${icon('play')}<small>試玩教學</small>`;
   $('#go button').onclick = () => startPractice({ mount: $('#play'), onDone: (r) => { document.title = `done:${r.finished}`; } });
 </script>
 </html>
