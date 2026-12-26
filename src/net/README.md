@@ -12,7 +12,9 @@ const room = await restoreRoom();                   // 重新整理後呼叫；�
 
 ## 狀態
 
-`status` 事件是 `{ status, error }`：`connected`、`reconnecting`（自動重連中）、`lost`（試了兩分鐘，請玩家按重試，呼叫 `room.retry()`）、`closed`。
+`status` 事件的值是字串，錯誤代碼在 `room.error`：`connected`、`reconnecting`（自動重連中）、`lost`（試了兩分鐘，請玩家按重試，呼叫 `room.retry()`）、`closed`。
+
+`closed` 事件的值是原因代碼，可查 `ERROR_TEXT`；自己按離開時是 `null`。
 
 ## 房主
 
@@ -25,6 +27,8 @@ const room = await restoreRoom();                   // 重新整理後呼叫；�
 ## 語音與視訊
 
 - `voice.join()`、`video.start()`、`video.flip()` 要在點擊事件裡呼叫。
+- 失敗時不丟例外，而是回傳 `{ ok: false, error }`。沒有麥克風權限時是 `{ ok: true, mic: false, error }`，仍可收聽。
+- `speaking` 事件的值是所有人目前的音量 `{ id: 0..1 }`。錄音不到半秒時 `stop()` 回傳 `null`。
 - `voice` 的 `blocked` 事件代表瀏覽器擋住聲音，下一次點擊時呼叫 `voice.resume()`。
 - 噤聲、分組和靜音會把送出的音軌換成無聲音軌，收聽端也會靜音。
 - 回音由瀏覽器內建的消除器處理，設定為連遊戲旁白和音效一起消除。雜音由 RNNoise 模型在玩家裝置上處理；模型檔案在 `docs/assets/voice/`，載不到時改用瀏覽器內建的去雜音。

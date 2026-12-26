@@ -141,7 +141,7 @@ test('移除玩家後不能再進來', async () => {
   const [a, b] = await Promise.all([h.device(), h.device()]);
   const code = await host(a, h.opts);
   const id = await join(b, h.opts, code);
-  const reason = b.evaluate(() => new Promise((r) => room.on('closed', (e) => r(e.reason))));
+  const reason = b.evaluate(() => new Promise((r) => room.on('closed', r)));
   await a.evaluate((id) => room.removePlayer(id), id);
   assert.equal(await reason, 'removed');
   assert.equal(await a.evaluate(() => room.players.length), 1);

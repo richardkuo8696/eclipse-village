@@ -331,6 +331,6 @@ export class Voice extends Emitter {
     const next = talking ? Math.max(0.05, Math.round(level * 100) / 100) : 0;
     if (before === next) return;
     this.levels = { ...this.levels, [id]: next };
-    this.emit('speaking', { id, level: next, speaking: next > 0 });
+    this.emit('speaking', this.levels);
   }
 }

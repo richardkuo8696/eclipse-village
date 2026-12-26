@@ -77,6 +77,7 @@ class Room extends Emitter {
   messages = [];
   clips = new Map();
   status = 'connecting';
+  error = null;
   #ticker; #lastTick = Date.now(); #wakeLock;
 
   constructor() {
@@ -103,7 +104,8 @@ class Room extends Emitter {
   setStatus(status, error) {
     if (this.status === status || this.status === 'closed') return;
     this.status = status;
-    this.emit('status', { status, error });
+    this.error = error ?? null;
+    this.emit('status', status);
   }
 
   sendAction(action) { return this.request('action', action); }
@@ -160,7 +162,8 @@ class Room extends Emitter {
     this.#wakeLock?.release().catch(() => {});
     // 還原時若只是網路不通，保留存檔讓玩家再試一次。
     if (entered || FINAL.includes(reason)) writeStore('sessionStorage', SESSION_KEY, null);
-    this.emit('closed', { reason });
+    // 自己按離開不算出錯，不帶原因。
+    this.emit('closed', reason === 'left' ? null : reason);
     // 讓最後一則訊息有時間送出去。
     setTimeout(() => this.signal?.close(), 300);
   }
