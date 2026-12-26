@@ -10,6 +10,7 @@ import { buildVillage, groundHeight, pathX } from './village.js';
 import { createSky, createClouds, createFire, createSmoke, createMotes } from './sky.js';
 import { createVillager } from './villager.js';
 import { createBurst } from './death.js';
+import { createFx } from './fx.js';
 import { KILL } from '../shared/reveal.js';
 import { createModels } from './models.js';
 import { ball, turn, paint, merge } from './shapes.js';
@@ -41,8 +42,9 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const fire = createFire(theme);
   const puffs = createSmoke(smoke);
   const burst = createBurst();
+  const fx = createFx();
   const motes = createMotes(theme, lite ? 60 : 150);
-  scene.add(sky.mesh, clouds, fire.group, puffs.mesh, motes.mesh, burst.mesh);
+  scene.add(sky.mesh, clouds, fire.group, puffs.mesh, motes.mesh, burst.mesh, fx.group);
 
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   const sun = new THREE.DirectionalLight('#fff', 2);
@@ -231,12 +233,12 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     }
   }
 
-  function setShot(next) {
+  function setShot(next, { cut = false } = {}) {
     if (next === shot) return;
     const from = shot;
     shot = next;
     drag.yaw = drag.pitch = 0;
-    if (from === 'home' && next === 'ring') {
+    if (from === 'home' && next === 'ring' && !cut) {
       // 穿過拱門、沿小路走進廣場
       const g = { pos: V(), look: V() };
       goal(g);
@@ -465,6 +467,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     puffs.u.uTime.value = t; puffs.u.c.value.copy(env.horizon).lerp(env.sky, 0.4); puffs.u.px.value = (h * pr) / 900;
     motes.u.uTime.value = t; motes.u.px.value = (h * pr) / 900; motes.u.k.value = 0.25 + 0.75 * env.stars;
     burst.update(dt, (h * pr) / 900);
+    fx.update(dt, (h * pr) / 900);
     fire.update(t, env, (h * pr) / 900, composer ? 0.45 : 1);
     clouds.rotation.y = t * 0.006;
 
@@ -573,6 +576,10 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       if (instant) Object.assign(env, toEnv(theme.phases[name]));
     },
     setStones(v) { stonesOn = v; },
+    /** 畫面往左移，讓出右邊的面板。k 是畫面寬度的比例 */
+    setShift(k) { if (k) camera.setViewOffset(w, h, w * k, 0, w, h); else camera.clearViewOffset(); },
+    /** 個人特效。moment 見 src/shared/effects.js，wait 是幾秒後開始 */
+    fx(id, moment, effect, wait) { const p = people.get(idOf(id)); if (p) fx.play(idOf(id), p.v.root.position, moment, effect, wait); },
     /** 有面板蓋住場景時少畫幾格，省電也不發燙 */
     setCalm(v) { calm = v; },
     setPlayers(list, me) {

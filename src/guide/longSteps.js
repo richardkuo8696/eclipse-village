@@ -131,12 +131,13 @@ function reminder(v) {
 function obituary(v, title, lines, next, secret = reminder(v)) {
   const { news } = v.long;
   const { alive, wolves, over } = count(v);
+  const mayShoot = !v.step && news.some((id) => roleOf(v, id) === 'hunter'); // 接下來可能是獵人開槍，也可能不是
   const ended = over && !(news.some((id) => roleOf(v, id) === 'hunter') && !v.step);
   return [title, [
     ...lines,
     ...news.map((id) => `${namer(v)(slot(id))}是${roleName(roleOf(v, id))}`),
     ended ? '勝負已經分出來了' : `還有 ${alive} 個人，其中 ${wolves} 個是狼人`,
-  ], secretOf(secret), ended ? '看結局' : next];
+  ], secretOf(secret), ended ? '看結局' : mayShoot ? '繼續' : next];
 }
 
 /** 同桌、遠端、自己玩共用。見 steps.js 的 stepFor */

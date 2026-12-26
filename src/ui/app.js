@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import qrcode from 'qrcode-generator';
 import { openBook, identity, knownLines } from '../guide/index.js';
 import { SWAP as REVEAL_SWAP } from '../shared/reveal.js';
+import { EFFECTS, MOMENTS, cleanEffect } from '../shared/effects.js';
 import { DEFAULT_MODE, MIN_PLAYERS, MODES } from '../engine/index.js';
 import { claimText } from '../engine/speech.js';
 import { MOONS } from '../shared/moons.js';
@@ -15,17 +16,18 @@ export function App(p) {
   const [sheet, setSheet] = useState(null);
   const [to, setTo] = useState(null); // 悄悄話的對象
   useEffect(() => setSheet((s) => (s === 'roles' ? s : null)), [phase]);
-  useEffect(() => { p.scene.setCalm(!!sheet); p.onSheet(!!sheet); }, [sheet]);
+  useEffect(() => { p.scene.setCalm(!!sheet && sheet !== 'fx'); p.onSheet(!!sheet); p.dress(sheet === 'fx'); }, [sheet]);
   const votes = !!p.show?.votes && !p.killing; // 投票結果剛公布，還沒動手
   const x = { ...p, votes, phase, sheet, setSheet, to, setTo };
   return html`
     ${state.room && html`<${Tags} ...${x} />`}
-    ${phase === 'home' && html`<${Home} ...${x} />`}
+    ${phase === 'home' && sheet !== 'fx' && html`<${Home} ...${x} />`}
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
     ${p.cine && html`<${Cine} key=${p.cine.id} name=${p.cine.name} text=${cineText(p.cine.name, state.view)} skip=${p.skip} />`}
     ${p.killing && html`<${Kill} key=${p.killing.n} ...${p.killing} text=${killLine(p.killing, state.view, p.nameOf)} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
+    ${sheet === 'fx' && html`<${Effects} ...${x} close=${() => setSheet(null)} />`}
     ${state.sound && !p.card && !p.cine && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} at=${state.net.at} />`}
@@ -88,7 +90,7 @@ function Kill({ kind, text }) {
 }
 
 // ── 首頁 ───────────────────────────────────────────
-function Home({ state, dispatch }) {
+function Home({ state, dispatch, setSheet }) {
   const invited = state.inviteCode;
   const [name, setName] = useState(state.profile?.name ?? '');
   const [joining, setJoining] = useState(false);
@@ -118,6 +120,7 @@ function Home({ state, dispatch }) {
           </div>`}
     </div>
     <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+    ${!first && html`<${Btn} name="star" label="特效" show class="corner left" size="sm" onClick=${() => setSheet('fx')} />`}
     ${solo && html`<${Solo} state=${state} dispatch=${dispatch} name=${name.trim()} close=${() => setSolo(false)} />`}
   </div>`;
 }
@@ -183,6 +186,7 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
     <div class=${`side ${bot ? 'away' : ''}`}>
       ${host && html`<${Btn} name="chat" label="文字聊天" show size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
       ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" show />`}
+      <${Btn} name="star" label="特效" show size="sm" onClick=${() => setSheet('fx')} />
       <${Cam} state=${state} dispatch=${dispatch} />
     </div>
     ${sheet === 'invite' && html`<${Invite} room=${room} close=${() => setSheet(null)} />`}
@@ -215,6 +219,31 @@ function Sheet({ label, close, children, class: cls = '' }) {
     <section class=${`sheet ${cls}`} role="dialog" aria-label=${label}>
       <button type="button" class="mini x" aria-label="關閉" onClick=${close}><${Icon} name="close" /></button>${children}
     </section>`;
+}
+
+/** 每種特效的小圖，形狀和 src/scene/fx.js 一樣 */
+const FX_ART = {
+  moon: 'M30 5a19 19 0 1 0 13 30A17 17 0 0 1 30 5Z',
+  sakura: 'M24 44C10 34 8 18 17 6l7 6 7-6c9 12 7 28-7 38Z',
+  flame: 'M25 3c2 12 15 16 15 28a16 14 0 0 1-32 0c0-7 5-10 6-16 4 3 5 6 5 9 5-6 7-12 6-21Z',
+  bolt: 'M29 2 10 27h11l-4 19 21-27H26Z',
+  ice: 'M21 2h6v9l6-5 4 5-10 8v2l2-1 11-4 2 6-8 3 8 3-2 6-11-4-2-1v2l10 8-4 5-6-5v9h-6v-9l-6 5-4-5 10-8v-2l-2 1-11 4-2-6 8-3-8-3 2-6 11 4 2 1v-2l-10-8 4-5 6 5Z',
+  butterfly: 'M24 17C20 6 6 4 4 11s4 14 12 15c-8 2-9 14-2 17 6 2 9-6 10-11 1 5 4 13 10 11 7-3 6-15-2-17 8-1 14-8 12-15S28 6 24 17Z',
+  star: 'M24 2q3 19 22 22-19 3-22 22-3-19-22-22Q21 21 24 2Z',
+  feather: 'M41 4C18 4 8 18 11 34L5 44l3 2 6-10c16 1 27-9 27-32ZM15 33 32 14',
+};
+/** 挑自己的特效。點一種就換好，人物馬上演給你看 */
+function Effects({ state, dispatch, close, tryFx }) {
+  const mine = cleanEffect(state.profile?.fx);
+  const [moment, setMoment] = useState('arrive');
+  const show = (m) => { setMoment(m); tryFx(m); };
+  return html`<${Sheet} label="我的特效" close=${close} class="setup fx">
+    <h3>我的特效<small>大家都看得到，和身分無關</small></h3>
+    <div class="fx-list">${Object.entries(EFFECTS).map(([id, e]) => html`<button type="button" class=${`tile ${mine === id ? 'on' : ''}`} data-fx=${id} aria-pressed=${mine === id} onClick=${() => { dispatch({ type: 'effect', id }); setTimeout(() => tryFx(moment)); }}>
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d=${FX_ART[id]} fill=${e.colors[1]} stroke=${e.colors[0]} stroke-width="2.5" stroke-linejoin="round" /></svg><b>${e.name}</b></button>`)}</div>
+    <p class="tip">會在這些時候出現，點一下看看</p>
+    <div class="fx-when" role="group" aria-label="試看">${Object.entries(MOMENTS).map(([id, m]) => html`<button type="button" class=${moment === id ? 'on' : ''} aria-pressed=${moment === id} onClick=${() => show(id)}>${m.name}</button>`)}</div>
+  </${Sheet}>`;
 }
 
 /** 聲音設定，只影響這台裝置 */
@@ -681,7 +710,7 @@ function Chat({ state, dispatch, send, setSheet, scene, to, setTo }) {
       ${truth?.role && html`<button type="button" class="dk true" aria-label="說實話" onClick=${() => send({ ...truth, type: 'claim' })}><${Icon} name="chat" /><i class="cap">說實話</i></button>`}
       ${deck.map((id) => html`<button type="button" class="dk" aria-label=${`我是${roleName(id)}`} onClick=${() => send({ type: 'claim', role: id })}><${Face} role=${id} /><i class="cap">${roleName(id)}</i></button>`)}
     </div>`}
-    ${v && v.phase === 'day' && v.comms?.whispersLeft > 0 && html`<p class="tip">悄悄話：選一個人，一局只能說一次</p><div class="tos" role="group" aria-label="說悄悄話"><${Icon} name="whisper" />
+    ${v && v.phase === 'day' && v.comms?.whispersLeft > 0 && html`<p class="tip">悄悄話：選一個人，${v.long ? '一天' : '一局'}只能說一次</p><div class="tos" role="group" aria-label="說悄悄話"><${Icon} name="whisper" />
       ${list.filter((p) => p.id !== me && !p.out).map((p) => html`<button type="button" class=${`who ${to === p.id ? 'on' : ''}`} aria-pressed=${to === p.id} style=${`--c:${scene.colorOf(p.id)}`} onClick=${() => setTo(to === p.id ? null : p.id)}>${p.name}</button>`)}</div>`}
     <form class="say-in" onSubmit=${say}><input value=${text} onInput=${(e) => setText(e.target.value)} maxlength="120" aria-label="訊息" placeholder=${to ? `悄悄告訴${name(to)}` : v?.comms?.ghost ? '打給出局的人' : '打字給大家'} enterkeyhint="send" autocomplete="off" />
       <button class="mini go" aria-label="送出"><${Icon} name="send" /></button></form>

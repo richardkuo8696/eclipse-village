@@ -45,7 +45,7 @@
 /* 一句說明：所有步驟共用 */
 .ev-say { flex: 0 0 100%; width: fit-content; margin: 0 auto; padding: 0; text-align: center; font: 700 20px/1.35 var(--ev-font); color: var(--ev-ink); }
 .ev-say { text-shadow: 0 0 6px var(--ev-bg), 0 0 6px var(--ev-bg), 0 1px 2px var(--ev-bg); }
-.ev-tag { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; padding: 3px 12px; border-radius: 99px; white-space: nowrap; font: 700 16px/1.4 var(--ev-font); color: var(--ev-ink); background: var(--ev-surface); pointer-events: none; }
+.ev-tag { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; padding: 3px 12px; border-radius: 99px; white-space: nowrap; font: 700 16px/1.4 var(--ev-font); color: var(--ev-ink); background: var(--ev-surface); pointer-events: none; }
 .ev-target[aria-pressed="true"] .ev-tag { opacity: 0; }
 .ev-dock .ev-btn[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--ev-accent); }
 
