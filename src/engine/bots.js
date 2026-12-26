@@ -15,7 +15,7 @@ export function nextBotTime(s) {
 // 進入新階段時，替每個電腦玩家排好這個階段要做的事
 export function planBots(s, rng, now, only) {
   s.bots ??= {};
-  // 輪流開口，讓發言平均分散在整段討論裡
+  // 輪流開口的次序
   const order = s.phase === 'day' ? rng.shuffle(s.players.filter((p) => p.isBot)).map((p) => p.id) : [];
   for (const p of s.players) {
     if (only && !only.includes(p.id)) continue;
@@ -32,14 +32,17 @@ export function planBots(s, rng, now, only) {
       else add('tap', 1.5 * SECOND, Math.min(6 * SECOND, left * 0.6));
     }
     if (s.phase === 'day') {
-      const turn = (what, from, to) => {
-        const slice = (left * (to - from)) / order.length;
-        const start = left * from + slice * order.indexOf(p.id);
-        add(what, start, start + slice);
-      };
+      // 開場接力表態，之後輪流說想法直到快投票
+      const gap = Math.min(4 * SECOND, (left * 0.35) / order.length);
+      const seat = order.indexOf(p.id);
+      const opening = gap * order.length;
+      add('claim', SECOND + gap * seat, SECOND + gap * (seat + 0.25));
       const rounds = Math.max(2, Math.round(left / (60 * SECOND)));
-      turn('claim', 0.02, 0.4);
-      for (let i = 0; i < rounds; i++) turn('accuse', 0.42 + (0.52 * i) / rounds, 0.42 + (0.52 * (i + 1)) / rounds);
+      const slice = (left * 0.94 - opening - gap) / (rounds * order.length);
+      for (let i = 0; i < rounds; i++) {
+        const start = opening + gap + slice * (i * order.length + seat);
+        add('accuse', start, start + slice);
+      }
       if (rng.next() < 0.35) add('whisper', left * 0.4, left * 0.8);
     }
     if (s.phase === 'vote' && quick) add('vote', SECOND, 3 * SECOND);
@@ -64,22 +67,37 @@ export function runBots(s, rng, now, act, viewFor) {
   return busy;
 }
 
-// 被點名、被問、收到悄悄話時回應
+// 真人說話後：被點名的人回應，公開發言還會有一兩個人接話
 export function botsHeard(s, rng, entry, now) {
   if (s.phase !== 'day' || !entry.text) return;
   const speaker = s.players.find((p) => p.id === entry.from);
   if (!speaker || speaker.isBot) return;
   const { accuse, asked } = readText(entry.text, s.players, entry.from);
+  const limit = Math.max(3, Math.round(s.times.day / (45 * SECOND)));
+  const free = [];
+  const plan = (bot, item, delay) => {
+    bot.replies++;
+    bot.plan.push({ ...item, at: now + delay });
+    bot.plan.sort((a, b) => a.at - b.at);
+  };
+  let answered = false;
   for (const p of s.players) {
     if (!p.isBot || (entry.hears && !entry.hears.includes(p.id))) continue;
     if (entry.to && entry.to !== p.id) continue;
     const bot = s.bots[p.id];
+    if (bot.replies >= limit) continue;
     const kind = accuse === p.id ? 'defend' : asked.includes(p.id) || entry.to === p.id ? 'answer' : null;
-    if (!kind || bot.replies >= Math.max(3, Math.round(s.times.day / (45 * SECOND)))) continue;
-    bot.replies++;
-    bot.plan.push({ what: 'reply', kind, to: entry.to ? entry.from : null, at: now + between(rng, 2, 5) * SECOND });
-    bot.plan.sort((a, b) => a.at - b.at);
+    if (!kind) { free.push(bot); continue; }
+    answered = true;
+    plan(bot, { what: 'reply', kind, to: entry.to ? entry.from : null }, between(rng, 2, 4) * SECOND);
   }
+  if (entry.to) return;
+  // 表態或指控要有人接話；其他閒聊只要一個人回就好
+  const weighty = entry.kind === 'claim' || accuse;
+  const count = weighty ? 2 : answered ? 0 : 1;
+  rng.shuffle(free).slice(0, count).forEach((bot, i) => {
+    plan(bot, { what: 'react', about: entry.from, accuse }, (between(rng, 2, 3) + i * 1.5) * SECOND);
+  });
 }
 
 const others = (view) => view.players.filter((p) => p.id !== view.me.id);
@@ -150,6 +168,22 @@ const DO = {
       DO.claim({ view, rng, bot, do: act });
       bot.plan = bot.plan.filter((p) => p.what !== 'claim');
     } else act({ type: 'say', text: line(detail.kind, rng) });
+  },
+
+  // 對真人剛說的話表態：信、懷疑，或再想想
+  react({ view, rng, detail, do: act }) {
+    if (!view.comms.canText) return;
+    const mind = infer(view, rng);
+    const wolfish = (id) => mind.wolf[id] ?? 0;
+    const { about, accuse } = detail;
+    const used = view.log.map((e) => e.text);
+    const say = (kind, id) => act({ type: 'say', text: line(kind, rng, nameIn(view, id), used) });
+    // 狼會順著指控好人的話，替同伴擋
+    const helpful = goalOf(view, mind) === 'wolf' ? (id) => 1 - wolfish(id) : wolfish;
+    if (accuse && accuse !== view.me.id && helpful(accuse) > 0.5) say('agree', accuse);
+    else if (helpful(about) > 0.5) say('doubt', about);
+    else if (accuse) say('listen', accuse);
+    else say('trust', about);
   },
 
   vote({ view, rng, do: act }) {

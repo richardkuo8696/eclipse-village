@@ -391,6 +391,37 @@ test('自己玩指定討論時間：只有討論會倒數，電腦的發言分�
   }
 });
 
+test('自己玩：電腦馬上接力表態，玩家說話後兩到四秒內有人回應', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const players = people(5).map((p, i) => ({ ...p, isBot: i > 0 }));
+    const game = createGame({ players, pace: 'wait', talk: 300, lesson: 'x0', seed });
+    game.start(0);
+    let at = 0;
+    const until = (time) => { for (; at < time; at += 250) game.tick(at); game.tick(at); };
+    while (game.viewFor('x0', at).phase !== 'day') {
+      game.act('x0', game.viewFor('x0', at).next ? { type: 'next' } : { type: 'skip' }, at);
+      until(at + 250);
+    }
+    const talk = () => game.viewFor('x0', at).log.filter((e) => e.from && e.from !== 'x0');
+    const start = at;
+    until(start + 2250);
+    assert.ok(talk().length >= 1, '兩秒內有人開口');
+    until(start + 20e3);
+    assert.equal(new Set(talk().filter((e) => e.kind === 'claim').map((e) => e.from)).size, 4);
+    const told = at;
+    game.act('x0', { type: 'claim', role: 'seer', targets: ['p:x2'], result: 'werewolf' }, at);
+    until(told + 5e3);
+    const after = talk().filter((e) => e.at > told);
+    assert.ok(after.some((e) => e.from === 'x2'), '被指控的人會回應');
+    assert.ok(new Set(after.map((e) => e.from)).size >= 2, '其他人也會表態');
+    until(told + 30e3);
+    game.act('x0', { type: 'say', text: '大家覺得呢' }, at);
+    const asked = at;
+    until(asked + 4e3);
+    assert.ok(talk().some((e) => e.at > asked), '閒聊也有人回');
+  }
+});
+
 test('第一課：一定是預言家、電腦裡一定有狼、夜晚只有一拍', () => {
   for (let seed = 0; seed < 100; seed++) {
     const { game, seen } = playSolo({ lesson: 'me', mode: 'eclipse', moon: 'bright', seed });
