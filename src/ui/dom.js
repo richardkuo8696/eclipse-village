@@ -8,6 +8,9 @@ import { ROLES } from '../shared/roles.js';
 
 export const html = htm.bind(h);
 
+// 每次繪製時才讀，房主自訂稱呼後會立刻更新
+export const roleName = (id) => ROLES[id]?.name ?? '';
+
 const EXTRA = {
   voice: '<path d="M12 27v10M22 18v28M32 11v42M42 20v24M52 27v10" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>',
   bot: '<rect x="14" y="22" width="36" height="28" rx="12" fill="currentColor"/><path d="M32 22v-9" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="11" r="5" fill="currentColor"/><circle cx="25" cy="35" r="4.5" fill="var(--ev-cut)"/><circle cx="39" cy="35" r="4.5" fill="var(--ev-cut)"/>',
@@ -42,7 +45,7 @@ export function Face({ role, full = false, class: cls = '' }) {
   const [bad, setBad] = useState({});
   if (!role) return html`<span class=${`face unknown ${cls}`}>?</span>`;
   const src = full ? theme.roleImage(role) : theme.roleFace(role);
-  return html`<span class=${`face ${full ? 'full' : ''} ${cls}`} title=${ROLES[role]?.name}>
-    ${bad[src] ? html`<${Icon} name=${role} />` : html`<img src=${src} alt=${ROLES[role]?.name ?? ''} draggable="false" onError=${() => setBad((b) => ({ ...b, [src]: true }))} />`}
+  return html`<span class=${`face ${full ? 'full' : ''} ${cls}`} title=${roleName(role)}>
+    ${bad[src] ? html`<${Icon} name=${role} />` : html`<img src=${src} alt=${roleName(role)} draggable="false" onError=${() => setBad((b) => ({ ...b, [src]: true }))} />`}
   </span>`;
 }

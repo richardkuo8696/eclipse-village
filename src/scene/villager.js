@@ -280,10 +280,10 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
       bodyG.scale.set((2 - sy) * 0.5 + 0.5 * Math.min(1, j * 3), Math.max(0.001, sy), (2 - sy) * 0.5 + 0.5 * Math.min(1, j * 3));
       const hop = s.walk > 0.01 ? Math.abs(Math.sin(t * 9)) * 0.1 * s.walk : 0;
       bodyG.position.y = hop + s.pop * Math.abs(Math.sin(t * 5)) * 0.05;
-      bodyG.rotation.z = Math.sin(t * 9) * 0.07 * s.walk + Math.sin(t * 0.9 + o) * 0.02;
-      // 出局：往後躺
-      bodyG.rotation.x = -s.out * 1.35 + s.walk * 0.1;
-      bodyG.position.z = -s.out * 0.2;
+      bodyG.rotation.z = Math.sin(t * 9) * 0.07 * s.walk + Math.sin(t * 0.9 + o) * 0.02 + s.out * 1.45 * (seat % 2 ? 1 : -1);
+      // 出局時往旁邊躺下，不會倒向鏡頭
+      bodyG.rotation.x = s.walk * 0.1;
+      bodyG.position.y += s.out * 0.3;
       let ry = Math.sin(t * 0.5 + o * 2) * 0.22;
       if (look) {
         const a = Math.atan2(look.x - root.position.x, look.z - root.position.z) - root.rotation.y;
