@@ -313,6 +313,7 @@ const handlers = {
   playClip({ clipId }) { const clip = (room?.clips ?? clips).get(clipId); if (clip) net.createClipRecorder().play(clip); },
   sound: ({ type, ...patch }) => audio.set(patch),
   sfx: ({ name }) => audio.play(name),
+  demo: ({ name }) => audio.demo?.(name), // 教學動畫的旁白與音效
   guide: () => startPractice({ mount: document.getElementById('guide'), onDone() {} }),
 };
 

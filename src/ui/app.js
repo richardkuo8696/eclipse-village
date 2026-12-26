@@ -25,10 +25,11 @@ export function App(p) {
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
     ${p.cine && html`<${Cine} key=${p.cine.id} name=${p.cine.name} text=${cineText(p.cine.name, state.view)} skip=${p.skip} />`}
-    ${p.killing && html`<${Kill} key=${p.killing.n} ...${p.killing} text=${killLine(p.killing, state.view, p.nameOf)} />`}
+    ${p.killing && html`<${Kill} key=${p.killing.n} ...${p.killing} text=${p.killing.text ?? killLine(p.killing, state.view, p.nameOf)} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
     ${sheet === 'fx' && html`<${Effects} ...${x} close=${() => setSheet(null)} />`}
     ${state.sound && !p.card && !p.cine && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
+    ${sheet === 'help' && html`<${Help} ...${x} close=${() => setSheet(null)} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} at=${state.net.at} />`}
     ${state.room && ['reconnecting', 'lost'].includes(state.net?.status) && html`<div class="offline" role="status">
@@ -119,7 +120,7 @@ function Home({ state, dispatch, setSheet }) {
                 <${Btn} name="door" label="加入" sub="輸入房號" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
           </div>`}
     </div>
-    <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+    <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => setSheet('help')} />
     ${!first && html`<${Btn} name="star" label="特效" show class="corner left" size="sm" onClick=${() => setSheet('fx')} />`}
     ${solo && html`<${Solo} state=${state} dispatch=${dispatch} name=${name.trim()} close=${() => setSolo(false)} />`}
   </div>`;
@@ -243,6 +244,20 @@ function Effects({ state, dispatch, close, tryFx }) {
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d=${FX_ART[id]} fill=${e.colors[1]} stroke=${e.colors[0]} stroke-width="2.5" stroke-linejoin="round" /></svg><b>${e.name}</b></button>`)}</div>
     <p class="tip">會在這些時候出現，點一下看看</p>
     <div class="fx-when" role="group" aria-label="試看">${Object.entries(MOMENTS).map(([id, m]) => html`<button type="button" class=${moment === id ? 'on' : ''} aria-pressed=${moment === id} onClick=${() => show(id)}>${m.name}</button>`)}</div>
+  </${Sheet}>`;
+}
+
+/** 怎麼玩：兩段動畫、動手練習、圖示說明 */
+const LESSONS = [
+  ['calm', '看動畫', '只有一夜的玩法', (p) => p.dispatch({ type: 'intro', mode: 'short' })],
+  ['werewolf', '看動畫', `${MODES.long.name}，玩好幾夜`, (p) => p.dispatch({ type: 'intro', mode: 'long' })],
+  ['tap', '動手練習', '跟著手指點一次', (p) => p.dispatch({ type: 'guide' })],
+  ['help', '圖示說明', '角色和按鈕的意思', (p) => openBook({ mount: p.over })],
+];
+function Help(p) {
+  return html`<${Sheet} label="怎麼玩" close=${p.close} class="setup">
+    <h3>怎麼玩</h3>
+    <div class="tiles">${LESSONS.map(([pic, title, line, open]) => html`<button type="button" class="tile" onClick=${() => { p.close(); open(p); }}><${Icon} name=${pic} /><b>${title}</b><small>${line}</small></button>`)}</div>
   </${Sheet}>`;
 }
 

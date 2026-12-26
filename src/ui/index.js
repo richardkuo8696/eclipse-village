@@ -1,7 +1,8 @@
 // 介面進入點。把狀態變成 3D 場景的樣子與畫面上的按鈕，不存遊戲狀態、不寫角色規則。
 import { render as mount } from 'preact';
 import { createScene } from '../scene/index.js';
-import { createPicker, createPeek, createCoach, stepFor, trackPick } from '../guide/index.js';
+import { createPicker, createPeek, createCoach, createIntro, stepFor, trackPick } from '../guide/index.js';
+import { MODES } from '../engine/modes.js';
 import { ROLES } from '../shared/roles.js';
 import { KILL, killPlan, longPlan, revealTimes } from '../shared/reveal.js';
 import { cleanEffect, MOMENTS } from '../shared/effects.js';
@@ -14,13 +15,24 @@ const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vot
 /** 每段過場的長度，毫秒。結果階段的節奏另外寫在 results() */
 const CINE_MS = { deal: 2600, night: 3000, dawn: 3000, vote: 1500, result: 1900, win: 2300 };
 
-export function createUI({ root, dispatch }) {
+/** 這台裝置看過哪一段教學動畫 */
+const INTRO_KEY = 'eclipse-village:intro-seen';
+const introsSeen = () => { try { return JSON.parse(localStorage.getItem(INTRO_KEY)) ?? []; } catch { return []; } };
+
+export function createUI({ root, dispatch: emit }) {
   root.classList.add('ev-ui');
   root.innerHTML = '<div class="hud"></div><div class="touch"></div><div class="over"></div>';
   const [hud, touch, over] = root.children;
   const canvas = document.getElementById('scene') ?? document.body.insertBefore(document.createElement('canvas'), root);
   const params = new URLSearchParams(location.search);
   const scene = createScene({ canvas, quality: params.get('quality') ?? 'auto' });
+
+  const dispatch = (e) => {
+    if (e.type === 'intro') { playIntro(e.mode); return; }
+    // 第一次玩狼人殺，先看它的教學動畫
+    if (e.type === 'solo' && MODES[e.mode]?.long && !introsSeen().includes('long')) { playIntro('long', () => emit(e)); return; }
+    emit(e);
+  };
 
   // 按鈕的聲音對所有角色都一樣，能不能播由 audio 決定
   const sfx = (name) => dispatch({ type: 'sfx', name });
@@ -141,6 +153,48 @@ export function createUI({ root, dispatch }) {
   /** 已經出局，而且演出開始了 */
   const down = (p) => !!p.out && !(show?.news.has(p.id) && !dying.has(p.id));
   function stopKills() { killTimers.forEach(clearTimeout); killTimers = []; killing = null; dying.clear(); }
+
+  /** 教學動畫借用首頁的村莊，演完把首頁還原，再做 after */
+  let intro = null;
+  let greeted = false; // 開啟網頁後，要不要自動播已經決定過了
+  function playIntro(mode, after = () => {}) {
+    if (intro || state.room) return;
+    root.classList.add('showing');
+    frameIntro();
+    intro = createIntro({
+      layer: over, scene, mode,
+      kill(id, kind, text) {
+        const n = (killing?.n ?? 0) + 1;
+        scene.kill(id, kind);
+        killing = { kind, n, text };
+        killTimers.push(setTimeout(() => { killing = null; draw(); }, KILL.end * 1000));
+        draw();
+      },
+      stopKill() { stopKills(); draw(); },
+      sound: (name) => emit({ type: 'demo', name }),
+      onEnd() {
+        intro = null;
+        try { localStorage.setItem(INTRO_KEY, JSON.stringify([...new Set([...introsSeen(), mode])])); } catch { /* 無痕模式：下次開啟會再播 */ }
+        root.classList.remove('showing');
+        if (!state.room) {
+          scene.endCine();
+          scene.setVisits({});
+          scene.setPlayers([], null);
+          scene.setSky(SKY.deal);
+          scene.setShot('home');
+          after();
+        }
+        sync(); draw();
+      },
+    });
+    draw();
+  }
+  /** 鏡頭避開上面的跳過和下面的字幕 */
+  function frameIntro() {
+    const H = innerHeight;
+    const flat = H <= 500 && innerWidth > H;
+    scene.setInset({ top: (flat ? 96 : 190) / H, bottom: (flat ? 84 : 190) / H, side: 0.05 });
+  }
 
   let kick = null; // 大廳裡房主點到的電腦玩家
   const setKick = (id) => { kick = id; draw(); };
@@ -313,7 +367,7 @@ export function createUI({ root, dispatch }) {
     // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
     if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);
     scene.setShift(dressing && flat ? 0.24 : 0);
-    scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
+    if (intro) frameIntro(); else scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(!v?.long && (phase === 'night' || (phase === 'result' && act < 3)));
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
@@ -352,7 +406,14 @@ export function createUI({ root, dispatch }) {
   const beat = setInterval(() => { if (state) people(); }, 250);
 
   return {
-    render(next) { state = next; sync(); people(); draw(); },
+    render(next) {
+      state = next;
+      if (intro && state.room) intro.close(); // 重新整理後回到了原本的房間
+      sync(); people(); draw();
+      if (greeted || state.net?.status === 'connecting') return;
+      greeted = true;
+      if (!state.room && !introsSeen().includes('short')) playIntro('short');
+    },
     anchorOf,
     setHighlight(ids) { picked = ids; people(); },
     scene,
@@ -361,6 +422,7 @@ export function createUI({ root, dispatch }) {
       clearTimeout(cineTimer);
       actTimers.forEach(clearTimeout);
       stopKills(); stopShow(); clearTimeout(trialTimer);
+      intro?.close();
       picker.destroy(); peek.destroy(); coach.destroy(); guide.destroy();
       mount(null, hud);
       scene.destroy();
