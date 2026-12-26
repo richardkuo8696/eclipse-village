@@ -22,15 +22,21 @@ export function planBots(s, rng, now, only) {
     if (s.phase === 'deal') { bot.replies = 0; bot.story = null; }
     bot.plan = [];
     const add = (what, a, b) => bot.plan.push({ what, at: now + between(rng, a, b) });
-    const left = s.endsAt === null ? 0 : s.endsAt - now;
-    if (s.phase === 'night' && s.step.kind === 'tap') add('tap', 1.5 * SECOND, Math.min(6 * SECOND, left * 0.6));
+    // 沒有倒數時照原本的長度安排，說完就安靜等真人
+    const left = s.endsAt === null ? s.times[s.phase] ?? 0 : s.endsAt - now;
+    const quick = s.pace === 'wait';
+    if (s.phase === 'night' && s.step.kind === 'tap') {
+      if (quick) add('tap', 0.3 * SECOND, SECOND);
+      else add('tap', 1.5 * SECOND, Math.min(6 * SECOND, left * 0.6));
+    }
     if (s.phase === 'day') {
       add('claim', left * 0.05, left * 0.4);
       add('accuse', left * 0.45, left * 0.7);
       add('accuse', left * 0.75, left * 0.92);
       if (rng.next() < 0.35) add('whisper', left * 0.4, left * 0.8);
     }
-    if (s.phase === 'vote') add('vote', 2 * SECOND, Math.min(12 * SECOND, left * 0.7));
+    if (s.phase === 'vote' && quick) add('vote', SECOND, 3 * SECOND);
+    else if (s.phase === 'vote') add('vote', 2 * SECOND, Math.min(12 * SECOND, left * 0.7));
     bot.plan.sort((a, b) => a.at - b.at);
   }
 }

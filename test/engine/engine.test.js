@@ -306,6 +306,98 @@ test('電腦玩家聽得懂房主自訂的稱呼，也用它說話', () => {
   assert.equal(readText('我是守夜人', people(3), 'x0').claim, 'twins');
 });
 
+// 沒有倒數的一局：真人按下一步、點選、準備、投票，直到結果
+function playSolo(options) {
+  const players = [{ id: 'me', name: '你', isBot: false }, ...people(4, true)];
+  const game = createGame({ players, pace: 'wait', ...options });
+  let at = 0;
+  const seen = [];
+  game.start(at);
+  for (let guard = 0; guard < 5000; guard++) {
+    const view = game.viewFor('me', at);
+    seen.push(view);
+    if (view.phase === 'result') return { game, seen, view };
+    assert.equal(view.endsAt, null);
+    const { prompt } = view;
+    if (view.next && !view.next.done) assert.equal(game.act('me', { type: 'next' }, at).ok, true);
+    else if (view.phase === 'day' && game.nextWake() === Infinity && !view.players[0].ready) game.act('me', { type: 'ready' }, at);
+    else if (['night', 'vote'].includes(view.phase) && prompt.max && !prompt.done) game.act('me', { type: 'pick', targets: [prompt.targets[0]] }, at);
+    at += 250;
+    game.tick(at);
+  }
+  throw new Error('卡住了');
+}
+
+test('自己玩沒有倒數：不動就一直等，照著按就能玩完，電腦白天都會表態', () => {
+  for (const mode of ['first', 'eclipse', 'chaos']) {
+    for (let seed = 0; seed < 20; seed++) {
+      const { game, view } = playSolo({ mode, seed });
+      const told = new Set(view.log.filter((e) => e.kind === 'claim').map((e) => e.from));
+      assert.equal(told.size, 4);
+      assert.equal(game.viewFor('me', 1e9).phase, 'result');
+    }
+  }
+  const idle = createGame({ players: people(3).map((p, i) => ({ ...p, isBot: i > 0 })), pace: 'wait' });
+  idle.start(0);
+  idle.tick(1e9);
+  assert.equal(idle.viewFor('x0', 1e9).phase, 'deal');
+  assert.deepEqual(idle.viewFor('x0', 1e9).next, { done: false, waiting: 1 });
+});
+
+test('第一課：一定是預言家、電腦裡一定有狼、夜晚只有一拍', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const { game, seen } = playSolo({ lesson: 'me', mode: 'eclipse', moon: 'bright', seed });
+    const { dealt } = JSON.parse(game.serialize());
+    assert.equal(seen[0].me.role, 'seer');
+    assert.equal(seen[0].moon, 'calm');
+    assert.equal(seen[0].lesson, true);
+    assert.ok(['x0', 'x1', 'x2', 'x3'].some((id) => dealt[`p:${id}`] === 'werewolf'));
+    const steps = seen.filter((v) => v.step);
+    assert.ok(steps.every((v) => v.step.total === 1 && v.step.index === 0));
+    assert.deepEqual([...new Set(steps.map((v) => v.prompt.ability))], ['look', 'see']);
+  }
+  const big = createGame({ players: people(8), lesson: 'x3', pace: 'wait' });
+  big.start(0);
+  assert.equal(big.viewFor('x3', 0).me.role, 'seer');
+  assert.ok(!big.viewFor('x3', 0).deck.includes('trickster'));
+});
+
+test('新手玩法：只有技能和猜狼，沒有送燈；有搗蛋鬼才有第二拍', () => {
+  for (const n of [3, 5, 6, 12]) {
+    const game = Object.assign(createGame({ players: people(n), mode: 'first', seed: n }), { ids: ['x0'] });
+    game.start(0);
+    const used = new Set();
+    for (let at = 0; ; at = next(game)) {
+      const views = people(n).map((p) => game.viewFor(p.id, at));
+      if (views[0].step) assert.equal(views[0].step.total, n >= 6 ? 2 : 1);
+      if (views[0].step?.kind === 'tap') views.forEach((v) => used.add(v.prompt.ability));
+      assert.ok(views.every((v) => v.players.every((p) => p.lanterns === null)));
+      if (views[0].phase === 'result') break;
+    }
+    for (const kind of ['lantern', 'omen', 'sniff']) assert.ok(!used.has(kind), kind);
+  }
+});
+
+test('看牌和看結果：真人都按下一步就提早往下，電腦和斷線的人不用等', () => {
+  const game = rig(FIVE);
+  game.setBot('x4', true, 0);
+  for (const id of ['x0', 'x1', 'x2']) assert.equal(game.act(id, { type: 'next' }, 100).ok, true);
+  game.tick(100);
+  assert.equal(game.viewFor('x0', 100).phase, 'deal');
+  assert.deepEqual(game.viewFor('x0', 100).next, { done: true, waiting: 1 });
+  assert.deepEqual(game.viewFor('x3', 100).next, { done: false, waiting: 1 });
+  game.act('x3', { type: 'next' }, 200);
+  game.tick(200);
+  assert.equal(game.viewFor('x0', 200).step.kind, 'open');
+  const at = next(game);
+  assert.equal(game.viewFor('x0', at).next, null);
+  assert.equal(game.act('x0', { type: 'next' }, at).ok, false);
+  game.act('x1', { type: 'pick', targets: ['p:x3'] }, at);
+  const vision = next(game);
+  const { prompt } = game.viewFor('x1', vision);
+  assert.deepEqual([prompt.ability, prompt.did, prompt.picked], ['look', 'see', ['p:x3']]);
+});
+
 test('角色、玩法、月相的名稱互不重複', () => {
   const all = [...Object.values(ROLES), ...Object.values(MODES), ...Object.values(MOONS)].map((x) => x.name);
   assert.equal(new Set(all).size, all.length);

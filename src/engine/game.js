@@ -1,10 +1,10 @@
 // 《月蝕村》規則引擎。純邏輯：時間與亂數種子都由外部給，狀態可以整包存檔。
 import { MOONS } from '../shared/moons.js';
 import { ROLES } from '../shared/roles.js';
-import { BEATS, EYES, isWolf, tapFor, teamOf, zonesOf } from './abilities.js';
+import { beatsFor, EYES, isWolf, tapFor, teamOf, zonesOf } from './abilities.js';
 import { countVotes, decideWinners, PEACE } from './judge.js';
 import {
-  checkDeck, deckFor, DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS, MODES, MOON_CARDS, moonsFor, phaseTimes,
+  checkDeck, deckFor, DEFAULT_MODE, lessonDeck, MAX_PLAYERS, MIN_PLAYERS, MODES, MOON_CARDS, moonsFor, phaseTimes,
 } from './modes.js';
 import { makeRng } from './rng.js';
 import { claimText, nameOf } from './speech.js';
@@ -16,22 +16,29 @@ const LOG_MAX = 400;
 const POOL = ['c:0', 'c:1', 'c:2'];
 const WIN_POINTS = { village: 2, wolf: 3, scapegoat: 4 };
 const TALK = ['day', 'vote', 'result'];
+const PACES = ['timed', 'wait'];
 const no = (error) => ({ ok: false, error });
 const yes = { ok: true };
 const slot = (id) => `p:${id}`;
 const idOf = (target) => target.slice(2);
 
-export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {} }) {
+// pace：'timed' 有倒數；'wait' 沒有倒數，等真人做完才往下。
+// lesson：正在上第一課的玩家代號。固定用新手玩法，他一定是預言家，其他人之中一定有狼。
+export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {}, pace = 'timed', lesson = null }) {
+  if (lesson !== null) { mode = DEFAULT_MODE; moon = 'calm'; }
   if (!Object.hasOwn(MODES, mode)) throw new Error(`沒有這個模式：${mode}`);
   const n = players.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`需要 ${MIN_PLAYERS} 到 ${MAX_PLAYERS} 人`);
   if (new Set(players.map((p) => p.id)).size !== n) throw new Error('玩家代號重複');
-  const list = deck ? [...deck] : deckFor(mode, n);
+  if (!PACES.includes(pace)) throw new Error(`沒有這種節奏：${pace}`);
+  if (lesson !== null && !players.some((p) => p.id === lesson)) throw new Error('上課的玩家不在名單裡');
+  const list = lesson !== null ? lessonDeck(n) : deck ? [...deck] : deckFor(mode, n);
   const problem = checkDeck(list, n);
   if (problem) throw new Error(problem);
   if (moon !== 'random' && !Object.hasOwn(MOONS, moon)) throw new Error(`沒有這個月相：${moon}`);
 
-  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, phase: 'lobby' };
+  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, phase: 'lobby', pace, lesson, simple: !!MODES[mode].simple };
+  s.beats = beatsFor(list, s.simple);
   const rng = makeRng(s);
   // 指定的月相若人數不夠，就改成平靜月
   if (moon === 'random') s.moon = rng.weighted(moonsFor(mode, n));
@@ -43,7 +50,8 @@ export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed
 export function restoreGame(json) {
   const s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json);
   if (s?.v !== VERSION) throw new Error('存檔版本不符');
-  return wrap(s);
+  // 舊版存檔沒有這些欄位，照當時的規則繼續
+  return wrap({ pace: 'timed', lesson: null, simple: false, beats: 3, ...s });
 }
 
 function wrap(s) {
@@ -89,13 +97,13 @@ function enter(s, rng, phase, now, length, step = null) {
   s.phase = phase;
   s.step = step;
   s.since = now;
-  s.endsAt = length === null ? null : now + length;
+  s.endsAt = length === null || s.pace === 'wait' ? null : now + length;
   s.done = {};
   planBots(s, rng, now);
 }
 
 function deal(s, rng, now) {
-  s.times = phaseTimes(s.mode, s.moon, s.players.length);
+  s.times = phaseTimes(s.mode, s.moon, s.players.length, s.pace);
   const cards = dealCards(s, rng);
   s.dealt = cards;
   s.now = structuredClone(cards);
@@ -121,8 +129,19 @@ function deal(s, rng, now) {
 function dealCards(s, rng) {
   const slots = [...s.players.map((p) => slot(p.id)), ...POOL];
   let order = rng.shuffle(s.deck);
-  if (MODES[s.mode].coop && s.players.some((p) => p.isBot)) order = coopOrder(s, rng);
+  if (s.lesson !== null) order = lessonOrder(s, rng);
+  else if (MODES[s.mode].coop && s.players.some((p) => p.isBot)) order = coopOrder(s, rng);
   return Object.fromEntries(slots.map((key, i) => [key, order[i]]));
+}
+
+// 第一課：學的人拿預言家，其他人之中至少有一隻狼
+function lessonOrder(s, rng) {
+  const rest = rng.shuffle(s.deck);
+  const take = (test) => rest.splice(rest.findIndex(test), 1)[0];
+  const seer = take((r) => r === 'seer');
+  const wolf = take(isWolf);
+  const others = rng.shuffle([wolf, ...rest.splice(0, s.players.length - 2)]);
+  return [...s.players.map((p) => (p.id === s.lesson ? seer : others.pop())), ...rest];
 }
 
 // 合作模式：真人一開始都是村民陣營，而且電腦之中一定有狼
@@ -142,13 +161,13 @@ function coopOrder(s, rng) {
 function advance(s, rng, now) {
   if (s.phase === 'lobby' || s.phase === 'result') return false;
   if (!finished(s, now)) return false;
-  const at = Math.min(now, s.endsAt);
+  const at = Math.min(now, s.endsAt ?? now);
   const t = s.times;
   const step = s.step;
   switch (s.phase) {
     case 'deal':
       openNight(s);
-      enter(s, rng, 'night', at, t.open, { index: 0, total: BEATS, kind: 'open' });
+      enter(s, rng, 'night', at, t.open, { index: 0, total: s.beats, kind: 'open' });
       break;
     case 'night':
       if (step.kind === 'tap') {
@@ -156,7 +175,7 @@ function advance(s, rng, now) {
         enter(s, rng, 'night', at, t.vision, { ...step, kind: 'vision' });
       } else {
         const index = step.kind === 'open' ? 0 : step.index + 1;
-        if (index < BEATS) enter(s, rng, 'night', at, t.tap, { index, total: BEATS, kind: 'tap' });
+        if (index < s.beats) enter(s, rng, 'night', at, t.tap, { index, total: s.beats, kind: 'tap' });
         else { openDawn(s, rng, at); enter(s, rng, 'dawn', at, t.dawn); }
       }
       break;
@@ -178,13 +197,19 @@ function advance(s, rng, now) {
   return true;
 }
 
+const humansOf = (s) => s.players.filter((p) => !p.isBot);
+// 只需要看、不需要選的時段，看完按「下一步」
+const isLook = (s) => ['deal', 'dawn'].includes(s.phase) || (s.phase === 'night' && s.step.kind !== 'tap');
+
 function finished(s, now) {
-  if (now >= s.endsAt) return true;
+  if (s.endsAt !== null && now >= s.endsAt) return true;
+  const humans = humansOf(s);
+  // 全是電腦時照時間走；沒有倒數就直接往下
+  if (isLook(s)) return humans.length ? humans.every((p) => p.id in s.done) : s.endsAt === null;
   const all = (map) => s.players.every((p) => p.id in map);
   if (s.phase === 'night' && s.step.kind === 'tap') return all(s.done) && now >= s.since + s.times.tapMin;
   if (s.phase === 'vote') return all(s.done) && now >= s.touched + s.times.voteSettle;
   if (s.phase === 'day') {
-    const humans = s.players.filter((p) => !p.isBot);
     return humans.length > 0 && humans.every((p) => s.ready[p.id]) && now >= s.since + s.times.dayMin;
   }
   return false;
@@ -196,7 +221,7 @@ const wolvesOf = (s) => s.players.filter((p) => isWolf(s.dealt[slot(p.id)])).map
 const isLone = (s, id) => { const w = wolvesOf(s); return w.length === 1 && w[0] === id; };
 
 function reveal(s, id, entry) {
-  const step = s.step?.kind === 'tap' ? s.step.index + 1 : s.phase === 'night' ? BEATS + 1 : 0;
+  const step = s.step?.kind === 'tap' ? s.step.index + 1 : s.phase === 'night' ? s.beats + 1 : 0;
   const full = { step, targets: [], ...entry };
   if (full.roles) {
     Object.assign(s.known[id], full.roles);
@@ -220,11 +245,14 @@ function openNight(s) {
   }
 }
 
-const tapOf = (s, id) => tapFor(s.dealt[slot(id)], s.step.index, isLone(s, id));
+const tapAt = (s, id, beat) => tapFor(s.dealt[slot(id)], beat, { loneWolf: isLone(s, id), simple: s.simple });
+const tapOf = (s, id) => tapAt(s, id, s.step.index);
 
 function tapTargets(s, id) {
-  const zones = zonesOf(tapOf(s, id));
-  const before = tapOf(s, id) === 'swap' || tapOf(s, id) === 'compare' ? s.taps[id].filter(Boolean) : [];
+  const tap = tapOf(s, id);
+  const zones = zonesOf(tap);
+  // 同一種動作要做兩次時，不能選同一個目標
+  const before = s.taps[id].filter((t, beat) => t && beat < s.step.index && tapAt(s, id, beat) === tap);
   return [
     ...(zones.includes('p') ? s.players.filter((p) => p.id !== id).map((p) => slot(p.id)) : []),
     ...(zones.includes('c') ? POOL : []),
@@ -368,6 +396,11 @@ const ACTIONS = {
     s.touched = now;
     return yes;
   },
+  next(s, id) {
+    if (!isLook(s)) return no('not-now');
+    s.done[id] = true;
+    return yes;
+  },
   ready(s, id) {
     if (s.phase !== 'day') return no('not-now');
     s.ready[id] = !s.ready[id];
@@ -449,10 +482,12 @@ function finish(s) {
 
   const hunches = {};
   for (const { id } of s.players) {
-    for (let beat = 0; beat < BEATS; beat++) {
-      const tap = tapFor(s.dealt[slot(id)], beat, isLone(s, id));
+    const role = s.dealt[slot(id)];
+    for (let beat = 0; beat < s.beats; beat++) {
+      const tap = tapAt(s, id, beat);
       const target = s.taps[id][beat];
       if (!target || !['suspect', 'sniff', 'omen'].includes(tap)) continue;
+      if (tap === 'suspect' && (isWolf(role) || role === 'minion')) continue; // 早就知道答案，不算猜中
       const hit = tap === 'suspect' ? isWolf(s.dealt[target])
         : tap === 'sniff' ? EYES.includes(s.dealt[target])
           : out.includes(idOf(target));
@@ -497,8 +532,10 @@ function promptFor(s, id) {
     case 'deal':
     case 'dawn': return look;
     case 'night': {
-      if (s.step.kind !== 'tap') return look;
+      if (s.step.kind === 'open') return look;
       const picked = s.taps[id][s.step.index];
+      // 看結果時附上剛才做了什麼，畫面才能寫「你猜小鹿是狼人」
+      if (s.step.kind === 'vision') return { ...look, picked: picked ? [picked] : [], did: tapOf(s, id) };
       return { ability: tapOf(s, id), targets: tapTargets(s, id), min: 1, max: 1, canSkip: true, done, picked: picked ? [picked] : [] };
     }
     case 'day': return { ability: 'point', targets: others, min: 1, max: 1, canSkip: false, done: false, picked: s.point[id] ? [s.point[id]] : [] };
@@ -554,7 +591,7 @@ export function viewFor(s, id, now) {
   const known = { ...s.known[id], ...s.shown };
   const muted = (pid) => isSilenced(s, pid, now);
   return structuredClone({
-    phase: s.phase, now, since: s.since, endsAt: s.endsAt, step: s.step, mode: s.mode, moon: s.moon,
+    phase: s.phase, now, since: s.since, endsAt: s.endsAt, step: s.step, pace: s.pace, lesson: s.lesson === id, mode: s.mode, moon: s.moon,
     me: {
       id, role: s.role[id], initial: s.dealt[slot(id)], team: teamOf(s.role[id]),
       truth: dayOn ? truthFor(s, id) : null,
@@ -565,10 +602,11 @@ export function viewFor(s, id, now) {
       known: known[slot(p.id)] ?? null, claim: claims[p.id] ?? null,
       silenced: muted(p.id), silencedUntil: muted(p.id) ? s.silencedUntil ?? null : null,
       ready: !!s.ready[p.id], voted: s.phase === 'vote' && p.id in s.done,
-      fire: fireOf(s, p.id, now), lanterns: dayOn ? s.lanterns[p.id] ?? 0 : null, point: s.point[p.id] ? idOf(s.point[p.id]) : null,
+      fire: fireOf(s, p.id, now), lanterns: dayOn && !s.simple ? s.lanterns[p.id] ?? 0 : null, point: s.point[p.id] ? idOf(s.point[p.id]) : null,
     })),
     pool: POOL.map((target) => ({ target, known: known[target] ?? null, open: target in s.shown })),
     prompt: promptFor(s, id),
+    next: isLook(s) ? { done: id in s.done, waiting: humansOf(s).filter((p) => !(p.id in s.done)).length } : null,
     reveals: s.reveals[id],
     comms: {
       canText: canTalk(s, id, now), canVoice: canTalk(s, id, now),

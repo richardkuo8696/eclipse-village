@@ -1,8 +1,11 @@
-// 每個角色在夜裡三拍各做什麼。名稱、陣營、說明在 src/shared/roles.js。
+// 每個角色在夜裡每一拍各做什麼。名稱、陣營、說明在 src/shared/roles.js。
 //
-// 每個人每一拍都剛好點一下，不分角色，旁人從動作看不出身分：
+// 每個人每一拍都剛好點一下，不分角色，旁人從動作看不出身分。
+// 進階玩法三拍：
 //   第一拍、第二拍：角色技能，沒有技能的人用直覺猜測
 //   第三拍：所有人各送出一盞燈
+// 新手玩法（simple）只有一拍；牌組裡有要點兩次的角色才有第二拍。
+//   沒有技能可用的人一律猜誰是狼，沒有送燈和其他直覺
 //
 // tap 的種類：
 //   see 查看  steal 偷走  swap 對調（兩拍各選一人）  compare 比對（兩拍各選一人）
@@ -29,7 +32,8 @@ const TAPS = {
   mayor: ['suspect', 'omen'],
 };
 
-export const BEATS = 3;
+const LANTERN_BEAT = 2;
+const TWO_TAPS = ['trickster', 'alchemist'];
 export const WOLVES = ['werewolf', 'hushwolf'];
 export const EYES = ['seer', 'alchemist', 'bellringer', 'insomniac', 'twins', 'rooster'];
 const POOL_TAPS = { sink: ['c'], peek: ['c'], crow: ['c'], see: ['p', 'c'] };
@@ -37,10 +41,17 @@ const POOL_TAPS = { sink: ['c'], peek: ['c'], crow: ['c'], see: ['p', 'c'] };
 export const isWolf = (role) => WOLVES.includes(role);
 export const teamOf = (role) => ROLES[role].team;
 
-export function tapFor(role, beat, loneWolf) {
-  if (beat === BEATS - 1) return 'lantern';
+// 一局的夜晚有幾拍
+export function beatsFor(deck, simple) {
+  if (!simple) return LANTERN_BEAT + 1;
+  return deck.some((role) => TWO_TAPS.includes(role)) ? 2 : 1;
+}
+
+export function tapFor(role, beat, { loneWolf, simple }) {
+  if (beat === LANTERN_BEAT) return 'lantern';
   if (role === 'werewolf' && beat === 0 && loneWolf) return 'peek';
-  return TAPS[role][beat];
+  const tap = TAPS[role][beat];
+  return simple && (tap === 'sniff' || tap === 'omen') ? 'suspect' : tap;
 }
 
 export const zonesOf = (tap) => POOL_TAPS[tap] ?? ['p'];
