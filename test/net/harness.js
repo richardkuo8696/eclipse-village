@@ -159,11 +159,12 @@ export function listen(page, tones, ms = 900) {
         const node = window.__ears.get(el.srcObject);
         const bins = new Float32Array(node.frequencyBinCount);
         node.getFloatFrequencyData(bins);
-        for (const tone of tones) {
-          if (bins[Math.round(tone / (ctx.sampleRate / node.fftSize))] < -50) continue;
-          received.add(tone);
-          if (!el.muted && !el.paused && el.volume > 0) played.add(tone);
-        }
+        // 每一路只會有一個人，取最強的頻率，封包遺失的雜訊才不會被誤認成別人。
+        const peak = bins.indexOf(Math.max(...bins));
+        const tone = tones.find((t) => Math.abs(t / (ctx.sampleRate / node.fftSize) - peak) < 1.5);
+        if (!tone || bins[peak] < -50) continue;
+        received.add(tone);
+        if (!el.muted && !el.paused && el.volume > 0) played.add(tone);
       }
       await new Promise((r) => setTimeout(r, 60));
     }
