@@ -8,7 +8,7 @@ const RING = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="halo"
  */
 export function createPeek({ layer, anchorOf, onOpen = () => {}, onClose = () => {} }) {
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'ev-target hold'; b.innerHTML = RING; b.hidden = true;
+  b.type = 'button'; b.className = 'ev-target hold'; b.innerHTML = `${RING}<small class="ev-tag" aria-hidden="true">按住看</small>`; b.hidden = true;
   layer.append(b);
   let target = null, raf = 0, t0 = 0;
   const open = () => { if (!t0 && target != null) { t0 = performance.now(); b.setAttribute('aria-pressed', 'true'); onOpen(target); } };

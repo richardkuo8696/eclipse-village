@@ -153,12 +153,17 @@ const still = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').
 /**
  * 建立一個能力動畫。離開畫面會自動停；使用者設定減少動態時只顯示 poster。
  * 預設 discreet：陣營色全部換成同一色，旁人遠看分不出是狼人還是村民。
+ * caption 在動畫下方加上角色名稱和一句能力。字和角色一樣是秘密，只能放在「按住才看」裡面。
  * 角色圖鑑這種公開畫面才用 discreet: false。
  */
-export function createRoleDemo(roleId, { autoplay = true, discreet = true } = {}) {
+export function createRoleDemo(roleId, { autoplay = true, discreet = true, caption = true } = {}) {
   const demo = DEMOS[roleId], info = ROLES[roleId];
   if (!demo) throw new Error(`沒有這個角色的動畫：${roleId}`);
+  const wrap = document.createElement('div');
+  wrap.className = 'ev-role';
   const el = document.createElement('div');
+  wrap.append(el);
+  if (caption) wrap.insertAdjacentHTML('beforeend', `<p aria-hidden="true"><b>${info.name}</b><span>${info.line}</span></p>`);
   el.className = discreet ? 'ev-demo discreet' : 'ev-demo';
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', `${info.name}，${TEAMS[info.team].name}陣營：${info.line}`);
@@ -173,5 +178,5 @@ export function createRoleDemo(roleId, { autoplay = true, discreet = true } = {}
   const io = autoplay && globalThis.IntersectionObserver ? new IntersectionObserver(([e]) => (e.isIntersecting ? play() : pause())) : null;
   io?.observe(el);
   seek(demo.poster / rate);
-  return { el, play, pause, seek, destroy() { pause(); io?.disconnect(); el.remove(); } };
+  return { el: wrap, play, pause, seek, destroy() { pause(); io?.disconnect(); wrap.remove(); } };
 }
