@@ -51,7 +51,7 @@ export async function openLab({ fps = 3, models = true, shots } = {}) {
     }, false);
     if (!models) await context.route('**/*.glb', (r) => r.abort());
     const page = await context.newPage();
-    const p = { name, page, context };
+    const p = { name, page, context, touch: !!size.hasTouch };
     page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`${name}: ${r.status()} ${r.url()}`); });
     await page.goto(base + hash);
@@ -115,6 +115,16 @@ export async function join(p, code) {
 }
 export const count = (p, n) => until(p, (k) => window.__game.store.get().room?.players.length === k, n, 30000, `${n} 人`);
 
+/** 點光圈中心，再確認選到的就是他。光圈重疊時由遊戲決定離手指最近的人 */
+async function pick(p, target) {
+  const sel = `.ev-target[data-target="${target}"]`;
+  await p.page.waitForSelector(sel, { timeout: 3000 });
+  const [x, y] = await p.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel);
+  if (p.touch) await p.page.touchscreen.tap(x, y); else await p.page.mouse.click(x, y);
+  const on = await p.page.evaluate(() => [...document.querySelectorAll('.ev-target[aria-pressed=true]')].map((b) => b.dataset.target));
+  if (on.length && !on.includes(target)) throw new Error(`${p.name} 點 ${target} 的中心，卻選到 ${on}`);
+  if (!on.length) throw new Error(`${p.name} 點 ${target} 的中心 (${Math.round(x)},${Math.round(y)}) 沒有反應`);
+}
 /** 這位玩家照畫面做一步。回傳做了什麼 */
 export async function turn(p) {
   const { view: v } = await get(p);
@@ -133,7 +143,7 @@ export async function turn(p) {
     if (v.phase === 'day') { await press(p, '[data-guide=ready]', { wait: 3000 }); p.did = key; }
     if (v.prompt && !v.prompt.done && ['night', 'vote'].includes(v.phase)) {
       const list = v.prompt.targets.filter((t) => t !== 'peace').sort(() => Math.random() - 0.5);
-      for (const t of list.slice(0, Math.max(1, v.prompt.max))) await press(p, `[data-target="${t}"]`, { wait: 3000 });
+      for (const t of list.slice(0, Math.max(1, v.prompt.max))) await pick(p, t);
       p.did = key;
     }
   } catch (e) { const now = (await get(p)).view; if (now?.phase === v.phase && now?.step?.index === v.step?.index && now?.step?.kind === v.step?.kind) (p.trouble ??= new Set()).add(`${v.phase}: ${e.message}`); }
