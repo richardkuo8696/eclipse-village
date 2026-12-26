@@ -1,0 +1,37 @@
+# 音樂、音效、旁白
+
+```js
+import { createAudio } from '../audio/index.js';
+const audio = createAudio();
+store.subscribe(audio.update);        // 音樂、公開提示、旁白、倒數、壓低音量全部自動處理
+audio.play('tap');                    // 操作音效：tap confirm cancel click message
+audio.settings;                       // { on, music, sfx, voice }，音量 0..1
+audio.set({ on: false });             // 會記在這台裝置
+audio.on('settings', (s) => …);
+```
+
+`update(state)` 吃的就是 SPEC 裡介面的 `state`，不需要額外事件。瀏覽器要等玩家第一次點畫面後才會出聲，這裡已處理。
+
+## 不洩漏身分
+
+- `cues.js` 的 `publicPart` 只挑公開資料，後面的程式拿不到 `me`、`prompt`、`reveals`。測試會用 20 局比對 6 位玩家聽到的聲音與時間完全相同。要新增聲音時不要繞過它。
+- 同桌（`together: true`）時，音樂、旁白、公開提示只由房主的裝置播放；看身分和夜晚期間，所有裝置都沒有操作音效。
+- `play()` 只接受所有角色共用的操作音效。不要替個別能力加聲音。
+- 夜晚不倒數。旁白不唸角色名稱，勝利陣營除外（那時已公開）。
+
+## 省電與記憶體
+
+- 音樂以 32 kHz 解碼，同時只留一首（約 13 MB）。關掉聲音或手機切到背景時，整個音訊引擎會暫停。
+- 有人說話時音樂降到 22%，通話開著時 50%，錄語音訊息時靜音。
+
+揭曉的時間寫在 `cues.js` 的 `resultCues`，要和 `src/ui/index.js` 的 `results()` 一致。
+
+## 重新產生檔案
+
+```sh
+apt install fluidsynth musescore-general-soundfont-lossless ffmpeg
+pip install numpy scipy mido sherpa-onnx
+python tools/audio/music.py docs/assets/audio
+python tools/audio/sfx.py docs/assets/audio
+KOKORO=<kokoro-multi-lang-v1_1> python tools/audio/narrate.py docs/assets/audio 58   # 58 男聲，30 女聲
+```

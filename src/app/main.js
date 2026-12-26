@@ -5,6 +5,7 @@ import '../guide/guide.css';
 import { createUI } from '../ui/index.js';
 import { startPractice } from '../guide/index.js';
 import * as net from '../net/index.js';
+import { createAudio } from '../audio/index.js';
 import { watchForUpdate } from './update.js';
 import { createStore } from '../shared/emitter.js';
 import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
@@ -26,7 +27,10 @@ const peerOptions = params.has('peer') ? {
 
 const noVideo = () => ({ active: false, denied: false, self: null, streams: {} });
 
+const audio = createAudio();
+
 const store = createStore({
+  sound: audio.settings,
   room: null,
   view: null,
   lobbyLog: [],
@@ -250,6 +254,8 @@ const handlers = {
     } else await room.sendClip(clip, { to }); // 連線層會先問引擎能不能送
   },
   playClip({ clipId }) { const clip = (room?.clips ?? clips).get(clipId); if (clip) net.createClipRecorder().play(clip); },
+  sound: ({ type, ...patch }) => audio.set(patch),
+  sfx: ({ name }) => audio.play(name),
   guide: () => startPractice({ mount: document.getElementById('guide'), onDone() {} }),
 };
 
@@ -262,6 +268,8 @@ function dispatch(event) {
 setRoleNames(setup.roleNames);
 const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
+store.subscribe(audio.update);
+audio.on('settings', (sound) => store.set({ sound }));
 
 enter(() => net.restoreRoom({ peerOptions })); // 重新整理後回到原本的房間
 

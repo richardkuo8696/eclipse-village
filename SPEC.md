@@ -33,6 +33,7 @@
 | 介面與 3D 村莊 | `src/ui/` `src/scene/` `test/ui/` | `ui` |
 | 連線、語音、文字 | `src/net/` `test/net/` | `net` |
 | 操作與新手引導 | `src/guide/` | `guide` |
+| 音樂、音效、旁白 | `src/audio/` `test/audio/` `tools/audio/` `docs/assets/audio/` | `audio` |
 | 整合 | `src/app/` `src/shared/` `tools/` `docs/` 其餘檔案、`package.json` | `main` |
 
 - `docs/app.js`、`docs/app.css` 是打包產物，只有整合工作提交。
@@ -185,6 +186,7 @@ state = {
   voice: { mic, denied, levels: { id: 0..1 } },
   video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
+  sound: { on, music, sfx, voice },     // 音量 0..1，用 { type: 'sound', ...patch } 改
   net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
@@ -199,6 +201,7 @@ dispatch 事件：
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
+{ type: 'sound', on?, music?, sfx?, voice? } { type: 'sfx', name }   // name: tap confirm cancel click message
 { type: 'guide' }
 ```
 
