@@ -262,7 +262,7 @@ function Tags({ state, scene, act, phase, seen }) {
     const talk = (state.voice.levels[p.id] ?? 0) > 0.12;
     return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''}`} data-id=${p.id} key=${p.id}>
       <div class="stack">
-        ${fresh && phase !== 'result' && html`<div class="bub">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
+        ${fresh && phase !== 'result' && html`<div class="bub"><b style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}</b>${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
         ${phase === 'result' && act >= 2 && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
@@ -353,7 +353,7 @@ function Game(p) {
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
     ${p.card && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
     ${phase === 'day' && !quiet && p.talkTo && html`<${TalkTo} ...${p} v=${v} />`}
-    ${phase === 'day' && !quiet && !p.talkTo && html`<${Feed} v=${v} together=${together} open=${() => setSheet('chat')} />`}
+    ${phase === 'day' && !quiet && !p.talkTo && html`<${Feed} v=${v} together=${together} solo=${!state.room.code} open=${() => setSheet('chat')} />`}
     ${phase === 'day' && !quiet && html`<${DayDock} ...${p} v=${v} me=${me} hush=${hush} say=${together ? null : step.say} />
     <div class=${`side ${p.talkTo ? 'away' : ''}`}>
       ${state.room.code && html`<${Btn} name="chat" label="打字" show size="sm" guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
@@ -530,12 +530,12 @@ function Result({ state, dispatch, act, nameOf }) {
 const lineText = (l, players) => l.text ?? (l.kind === 'claim' ? claimText(l, players) : '');
 
 /** 討論時固定看得到最近兩句，錯過泡泡也沒關係。點一下看全部 */
-function Feed({ v, together, open }) {
+function Feed({ v, together, solo, open }) {
   const name = (id) => (id === v.me.id ? '你' : v.players.find((p) => p.id === id)?.name ?? '');
   const mine = v.players.find((p) => p.id === v.me.id)?.name;
   const list = v.log.filter((l) => l.from).slice(-2);
   if (!list.length) return null;
-  return html`<button type="button" class="feed" aria-label="看全部對話" onClick=${open}>
+  return html`<button type="button" class=${`feed ${solo ? 'solo' : ''}`} aria-label="看全部對話" onClick=${open}>
     ${list.map((l) => {
       const text = l.kind === 'whisper' ? `悄悄告訴${name(l.to)}${l.text && !together ? `：${l.text}` : ''}` : l.kind === 'clip' ? '傳了一段錄音' : lineText(l, v.players);
       const asks = l.from !== v.me.id && mine && text.includes(mine) && /[？?]/.test(text);

@@ -196,8 +196,8 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? 262 : 228;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 270 : phase === 'day' && !wide ? 270 : 196;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 262 : short ? 226 : 292) : 228;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(phase === 'night' || (phase === 'result' && act < 3));
 
