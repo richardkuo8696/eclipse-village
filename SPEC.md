@@ -15,7 +15,7 @@
 
 - 每個階段每個人都有事做。`deal night dawn day vote` 任何時刻，每位真人的 `view.prompt` 都不是 `null`，或者畫面有同樣份量的操作。
 - 夜晚所有人的點選次數相同。沒有技能的人做「直覺」：猜誰是狼。只需要一個目標的角色也補一次直覺，讓總次數一致。
-- 夜晚長度對所有人相同，不因為某些角色做完就提早結束。等待的人看到的畫面和操作中的人一樣亮、一樣在動。
+- 每一拍全員都點完才一起進下一拍，不能只有某些角色提早結束。等待的人看到的畫面和操作中的人一樣亮、一樣在動。
 - 夜晚不震動、不播放和個人角色有關的聲音，也不唸出角色名稱。
 - 版面、顏色和亮度不因陣營改變。狼人畫面不能變紅。
 - 身分和夜晚得到的資訊，每個人在同一時間、用同樣的「按住才看」動作查看，放開就蓋住。
@@ -65,7 +65,14 @@ game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
 game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
 
-夜晚是所有人同時操作，再由引擎依固定順序結算。
+夜晚是所有人同步的三拍，再由引擎依固定順序結算：
+
+1. 入夜（`open`）4 秒，每人都收到一則揭示。
+2. 三拍（`tap`），每拍每人剛好點一下，最長 12 秒，全員點完就一起結束。每拍後（`vision`）4 秒，所有人同時看結果。
+3. 每人每拍都有一則 reveal。沒有情報的人收到 `kind: 'calm'`，動畫長度相同。
+4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
+
+夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。占星師點一顆月石會看到兩顆。
 
 ### action
 
@@ -76,7 +83,8 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 { type: 'say', text }
 { type: 'whisper', to, text }
 { type: 'clip', clipId, ms, to? }       // 語音訊息，聲音內容由連線層傳，引擎只記錄
-{ type: 'claim', role, target?, result? } // 一鍵宣稱身分或查驗結果
+{ type: 'claim', role, targets?, result? } // 一鍵宣稱。result 是角色、角色陣列、'same'|'different' 或數字
+{ type: 'point', target }                 // 白天公開指著誰，被噤聲的人也能用
 ```
 
 ### view
@@ -84,11 +92,14 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 ```js
 {
   phase, now, endsAt, mode, moon,
-  me: { id, role, team, mission? },      // role 是自己以為的身分，被換走不會提示
+  step: null | { index, total: 3, kind: 'open' | 'tap' | 'vision' }, // 夜晚的小段，此時 endsAt 是這一小段的結束時間
+  me: { id, role, team, mission?, truth },      // role 是自己以為的身分，被換走不會提示
   deck: ['werewolf', ...],                // 本局所有身分，公開資訊
   players: [{ id, name, isBot,
     known: roleId | null,                 // 這位觀看者私下知道的身分
     claim: roleId | null,                 // 公開宣稱
+    lanterns,                             // 天亮後公開的燈數
+    point: playerId | null,               // 白天公開指著誰
     silenced, ready, voted, fire: 0 | 1 | null }],
   pool: [{ target: 'c:0', known: roleId | null }],
   prompt: null | { ability, targets: ['p:..'], min, max, canSkip, done },
@@ -99,6 +110,8 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
     final: { id: roleId }, pool: [roleId], swaps: [{ by, a, b }], scores: { id: n }, awards: [] }
 }
 ```
+
+`me.truth` 是現成的誠實宣稱，可做成一鍵分享。投票可以選 `'peace'`，表示今天不投任何人。
 
 `log` 只給該玩家聽得到的內容。別人的悄悄話只給 `from` 和 `to`，不給 `text`。
 
