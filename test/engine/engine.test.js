@@ -434,6 +434,26 @@ test('自己玩：電腦馬上接力表態，玩家說話後兩到四秒內有�
   }
 });
 
+test('玩家自稱是狼時，電腦不會說相信，沒有皮匠時會投他', () => {
+  let out = 0;
+  for (let seed = 0; seed < 20; seed++) {
+    const players = people(5).map((p, i) => ({ ...p, isBot: i > 0 }));
+    const game = createGame({ players, pace: 'wait', talk: 180, lesson: 'x0', seed });
+    game.start(0);
+    let told = false;
+    for (let at = 0; ; at += 500) {
+      game.tick(at);
+      const v = game.viewFor('x0', at);
+      if (v.phase === 'result') { out += v.result.out.includes('x0'); break; }
+      if (v.next) game.act('x0', { type: 'next' }, at);
+      else if (v.phase === 'day' && !told) { told = true; game.act('x0', { type: 'claim', role: 'werewolf' }, at); }
+      else if (v.phase !== 'day') game.act('x0', { type: 'skip' }, at);
+      assert.ok(!v.log.some((e) => /我相信玩家0|先當玩家0是好人|玩家0說得很清楚/.test(e.text)));
+    }
+  }
+  assert.ok(out >= 12, `20 局只投出 ${out} 次`);
+});
+
 test('第一課：一定是預言家、電腦裡一定有狼、夜晚只有一拍', () => {
   for (let seed = 0; seed < 100; seed++) {
     const { game, seen } = playSolo({ lesson: 'me', mode: 'eclipse', moon: 'bright', seed });

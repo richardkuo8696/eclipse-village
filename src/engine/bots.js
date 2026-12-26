@@ -183,6 +183,7 @@ const DO = {
     // 狼會順著指控好人的話，替同伴擋
     const helpful = goalOf(view, mind) === 'wolf' ? (id) => 1 - wolfish(id) : wolfish;
     if (accuse && accuse !== view.me.id && helpful(accuse) > 0.5) say('agree', accuse);
+    else if (isWolf(readClaims(view)[about]?.role ?? 'villager')) say('confess', about);
     else if (helpful(about) > 0.5) say('doubt', about);
     else if (accuse) say('listen', accuse);
     else say('trust', about);

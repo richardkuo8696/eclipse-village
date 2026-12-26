@@ -71,9 +71,9 @@ function score(world, view, claims, facts, myId, after, kinds) {
     if (id === myId) continue;
     const real = world[`p:${id}`];
     const honest = c.role === real;
-    if (teamOf(real) === 'wolf') w *= honest ? 0.01 : 0.9 / kinds;
+    if (teamOf(real) === 'wolf') w *= honest ? 0.03 : 0.9 / kinds;
     else if (teamOf(real) === 'scapegoat') w *= isWolf(c.role) ? 0.1 : 0.9 / kinds;
-    else if (!honest) w *= 0.12 / kinds;
+    else if (!honest) w *= (isWolf(c.role) ? 0.01 : 0.12) / kinds; // 好人不會自稱是狼
     else {
       const fit = claimFits(id, c, world, after);
       w *= fit === true ? 0.85 : fit === 'soft' ? 0.3 : 0.03;
