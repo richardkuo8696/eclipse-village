@@ -56,7 +56,7 @@ export function botsHeard(s, rng, entry, now) {
   if (s.phase !== 'day' || !entry.text) return;
   const speaker = s.players.find((p) => p.id === entry.from);
   if (!speaker || speaker.isBot) return;
-  const { accuse, asked } = readText(entry.text, s.players, entry.from, s.roleNames);
+  const { accuse, asked } = readText(entry.text, s.players, entry.from);
   for (const p of s.players) {
     if (!p.isBot || (entry.hears && !entry.hears.includes(p.id))) continue;
     if (entry.to && entry.to !== p.id) continue;
