@@ -215,7 +215,8 @@ dispatch 事件：
 icon(name)                                   // 角色能力、月相、按鈕的 SVG
 createRoleDemo(roleId) → { el, play, pause, destroy }  // 4 秒、沒有文字的能力循環動畫
 createPicker({ layer, anchorOf, onCommit })  // 點選層。光圈轉滿就生效，轉滿前再點一次取消
-  .update({ prompt, turn, live, labelOf, selected })   // 每次 render 都可呼叫。投票傳 live: true
+  .update({ prompt, turn, live, labelOf, selected, decoys })  // 每次 render 都可呼叫。投票傳 live: true
+  // decoys：看起來相同但點了不會選取的目標，讓夜晚每個角色看到的光圈一樣
 createPeek({ layer, anchorOf, onOpen, onClose })       // 按住才看。身分和夜晚結果都用它
 createCoach({ layer, anchorOf })             // 手形提示
 startPractice({ mount, onDone })             // 約 30 秒的互動教學
