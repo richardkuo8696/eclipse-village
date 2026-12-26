@@ -39,7 +39,7 @@ const room = await restoreRoom();                   // 重新整理後呼叫；�
 
 ## 連不上的情況
 
-PeerJS 內建的轉接主機已經沒有網域紀錄（2026-12-26 查過），所以預設只用 STUN 找直連路徑。兩邊網路都不允許直連時會接不通，需要轉接伺服器（TURN），由 `peerOptions.config.iceServers` 帶入。
+先試直連，兩邊網路都不允許直連時自動改走 ExpressTURN 的轉接主機，設定在 `signal.js`。網址加上 `?relay` 會強制只走轉接，用來檢查它還能不能用。只開放 3478 埠，封鎖這個埠的公司或學校網路仍可能連不上。
 
 ## 測試
 

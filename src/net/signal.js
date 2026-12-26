@@ -2,14 +2,26 @@
 import { Peer } from 'peerjs';
 import { Emitter, NetError } from './util.js';
 
+// 先找直連路徑，兩邊網路都不允許直連時才繞道轉接主機。
+// 轉接用 ExpressTURN 免費方案（每月 1 TB，主機在歐洲，繞道時聲音約慢 0.2 秒）。
+// 靜態網頁藏不住帳密，這組只能用來轉接；被濫用時到它的 Dashboard 按 Refresh Credentials，再更新這裡。
+// PeerJS 內建的轉接主機已停用，不要改回去。
+const ICE = {
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    {
+      urls: ['turn:free.expressturn.com:3478', 'turn:free.expressturn.com:3478?transport=tcp'],
+      username: '000000002113640462',
+      credential: 'IrEW3/kyTOs2ydOv5jXgka070OI=',
+    },
+  ],
+};
+
 /**
  * 事件：
  *   open(id)、offline、connection(conn)、call(call)、peer-unavailable
  * 配對服務斷線不影響已經連上的玩家，只是暫時不能有新的人加入。
  */
-// PeerJS 內建的轉接主機已經沒有網域紀錄（2026-12-26 查過），留著只會拖慢連線，所以不用。
-const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
-
 export class Signal extends Emitter {
   #makeId; #options; #timer; #tries = 0; #closed = false; #everOpen = false;
   peer = null;
@@ -49,7 +61,7 @@ export class Signal extends Emitter {
   }
 
   #create() {
-    const peer = new Peer(this.#makeId(), { debug: 0, config: ICE, ...this.#options });
+    const peer = new Peer(this.#makeId(), { debug: 0, ...this.#options, config: { ...ICE, ...this.#options?.config } });
     this.peer = peer;
     const mine = (fn) => (arg) => { if (this.peer === peer && !this.#closed) fn(arg); };
     peer.on('open', mine((id) => {
