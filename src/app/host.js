@@ -30,10 +30,11 @@ export function createHost({ now, onChange, seed = () => Math.floor(Math.random(
 
   return {
     get running() { return game !== null; },
-    start({ players, mode, moon }) {
+    // pace：'timed' 有倒數；'wait' 等真人做完才往下。lesson：正在上第一課的玩家代號
+    start({ players, mode, moon, pace = 'timed', lesson }) {
       game = createGame({
         players: players.map(({ id, name, isBot }) => ({ id, name, isBot: !!isBot })),
-        mode: fitMode(mode, players.length), moon, scores, seed: seed(),
+        mode: fitMode(mode, players.length), moon, scores, seed: seed(), pace, lesson,
       });
       away.clear();
       watcher = players[0].id;

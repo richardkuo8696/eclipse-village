@@ -1,0 +1,31 @@
+"""夜晚旁白，用開源的 Kokoro v1.1-zh（Apache 2.0）在本機產生。
+執行：KOKORO=<模型資料夾> python tools/audio/narrate.py docs/assets/audio 聲音編號 [檔名前綴]
+台詞對所有人都一樣，不能出現任何人的角色或行動。"""
+import os, sys
+import numpy as np
+import sherpa_onnx as s
+from scipy.signal import resample_poly
+from synth import filt, reverb, save, stereo
+
+LINES = {
+    'deal': '按住自己，看看你的身分。', 'open': '天黑了，按住自己看看。',
+    'tap-0': '按住自己看任務，再點一個。', 'tap-1': '再來一次，點一個。', 'tap-2': '點一個人，送他一盞燈。',
+    'look': '按住自己，看結果。', 'dawn': '天亮了，看誰收到燈。', 'day': '誰是狼？大家開始討論。', 'hurry': '剩下三十秒。',
+    'vote': '投票了，點一個人。', 'result': '投票結束，真相揭曉。',
+    'village': '村民贏了！', 'wolf': '狼人贏了！', 'scapegoat': '騙過全村的人，贏了！', 'none': '沒有人贏。', 'many': '不只一邊贏了！',
+}
+
+if __name__ == '__main__':
+    out, sid, prefix = sys.argv[1], int(sys.argv[2]), (sys.argv[3:] or ['say-'])[0]
+    d = os.environ['KOKORO'].rstrip('/') + '/'
+    tts = s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(num_threads=2, kokoro=s.OfflineTtsKokoroModelConfig(
+        model=d + 'model.onnx', voices=d + 'voices.bin', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data',
+        dict_dir=d + 'dict', lexicon=f'{d}lexicon-us-en.txt,{d}lexicon-zh.txt'))))
+    for name, text in LINES.items():
+        a = tts.generate(text, sid=sid, speed=0.88)
+        x = resample_poly(np.array(a.samples), 44100, a.sample_rate)
+        loud = np.flatnonzero(np.abs(x) > 0.012)
+        x = np.pad(x[max(0, loud[0] - 900): loud[-1] + 3000], (0, 12000))
+        x = reverb(filt(stereo(x), 'high', 80), seconds=1.1, wet=0.12)
+        save(x, f'{out}/{prefix}{name}.mp3', lufs=-17, rate=24000, kbps=48, mono=True)
+        print(name, round(len(x) / 44100, 2), text)

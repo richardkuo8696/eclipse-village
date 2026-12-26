@@ -33,6 +33,7 @@
 | 介面與 3D 村莊 | `src/ui/` `src/scene/` `test/ui/` | `ui` |
 | 連線、語音、文字 | `src/net/` `test/net/` | `net` |
 | 操作與新手引導 | `src/guide/` | `guide` |
+| 音樂、音效、旁白 | `src/audio/` `test/audio/` `tools/audio/` `docs/assets/audio/` | `audio` |
 | 整合 | `src/app/` `src/shared/` `tools/` `docs/` 其餘檔案、`package.json` | `main` |
 
 - `docs/app.js`、`docs/app.css` 是打包產物，只有整合工作提交。
@@ -185,6 +186,7 @@ state = {
   voice: { mic, denied, levels: { id: 0..1 } },
   video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
+  sound: { on, music, sfx, voice },     // 音量 0..1，用 { type: 'sound', ...patch } 改
   net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
@@ -199,6 +201,7 @@ dispatch 事件：
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
+{ type: 'sound', on?, music?, sfx?, voice? } { type: 'sfx', name }   // name: tap confirm cancel click message
 { type: 'guide' }
 ```
 
@@ -222,7 +225,8 @@ startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
 - 整局只有兩個手勢：點一下選人、按住才看。按住翻開的內容要往手指上方浮起。
-- 第一次開啟遊戲時自動播放互動教學，之後由 `guide` 按鈕開啟。
+- 不自動跳出教學，由 `guide` 按鈕開啟。第一次「自己玩」改為邊玩邊教：整合傳 `lesson: 玩家代號` 給引擎，玩到 `result` 才記為完成，之後不再傳。
+- 節奏：「自己玩」傳 `pace: 'wait'`（沒有倒數，等玩家做完才往下），連線傳 `'timed'`。
 - 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
 - 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic camera chat clip ready guide again`。
 - 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。
