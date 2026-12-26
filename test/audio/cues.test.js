@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { createGame } from '../../src/engine/index.js';
-import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, REVEAL, stageOf } from '../../src/audio/cues.js';
+import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, stageOf } from '../../src/audio/cues.js';
+import { KILL, killPlan, revealTimes } from '../../src/shared/reveal.js';
 import { LINES, LOOPS, PERSONAL, PUBLIC } from '../../src/audio/sounds.js';
 
 const DIR = new URL('../../docs/assets/audio/', import.meta.url);
@@ -136,9 +137,36 @@ test('新手玩法不提到燈', () => {
 test('沒有倒數時不排倒數提示', () => {
   assert.deepEqual(countdownFor(publicPart({ room: null, view: { phase: 'day', now: 0, endsAt: null, players: [] } })), []);
 });
-test('揭曉的時間和介面一致，旁白不會搶先說出誰贏', () => {
-  const read = (f) => readFileSync(new URL(`../../src/ui/${f}`, import.meta.url), 'utf8');
-  const [out, swaps, done] = [...read('index.js').matchAll(/\bat\((\d+)/g)].map((m) => m[1] / 1000);
-  const swap = read('app.js').match(/SWAP_MS = (\d+)/)[1] / 1000;
-  assert.deepEqual({ out, swaps, done, swap }, REVEAL);
+/** 某個公開狀態從前一個階段進來時的聲音 */
+const enter = (view, from = 'vote') => cuesFor(
+  publicPart({ room: null, view: { phase: from, now: 0, endsAt: null, players: [] } }),
+  publicPart({ room: null, view: { now: 0, endsAt: null, players: [], ...view } }));
+const at = (cues, name) => cues.filter((c) => c.name === name).map((c) => c.at);
+
+test('結果畫面：擊殺照種類和時間表播，公布勝負不早於畫面', () => {
+  const result = { winners: ['village'], out: ['b', 'a'], shots: [{ target: 'b' }], swaps: [{}, {}], final: {} };
+  const cues = enter({ phase: 'result', result });
+  const plan = killPlan(result);
+  const times = revealTimes(result);
+  assert.deepEqual(at(cues, 'kill-vote'), [plan[0].at]);
+  assert.deepEqual(at(cues, 'kill-shot'), [plan[1].at]);
+  assert.equal(at(cues, 'swap').length, 2);
+  assert.ok(at(cues, 'win-village')[0] >= times.done && at(cues, 'village').every((t) => t >= times.done));
+  const long = { ...result, history: [] };
+  const end = enter({ phase: 'result', result: long, long: { news: ['a'], rush: false } });
+  assert.ok(!end.some((c) => c.name.startsWith('kill-')));
+  assert.ok(at(end, 'win-village')[0] >= revealTimes(long).done && at(end, 'win-village')[0] < revealTimes(long).done + 0.5);
+});
+test('多夜玩法：命中之後旁白才說有人出局；夜裡死因一律相同', () => {
+  for (const [view, kill, line] of [
+    [{ phase: 'dawn' }, 'kill-bite', 'dawn-out'],
+    [{ phase: 'verdict' }, 'kill-vote', 'verdict-out'],
+    [{ phase: 'verdict', step: { kind: 'after' } }, 'kill-shot', 'shot-out'],
+  ]) {
+    const cues = enter({ ...view, long: { news: ['a', 'b', 'c', 'd'], rush: false } });
+    const kills = at(cues, kill);
+    assert.equal(kills.length, 3, '第三個以後一起倒下，只播一聲');
+    assert.ok(at(cues, line)[0] > kills[0] + KILL.hit);
+    assert.ok(!cues.some((c) => c.name === 'kill-poison'));
+  }
 });
