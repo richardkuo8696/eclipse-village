@@ -24,7 +24,8 @@ const peerOptions = params.has('peer') ? {
   host: params.get('peer').split(':')[0],
   port: Number(params.get('peer').split(':')[1]),
   path: '/', secure: false, config: { iceServers: [] },
-} : undefined;
+} : params.has('relay') ? { config: { iceTransportPolicy: 'relay' } } // ?relay 強制繞道轉接主機，檢查它還能不能用
+  : undefined;
 
 const noVideo = () => ({ active: false, denied: false, self: null, streams: {} });
 
