@@ -1,7 +1,7 @@
 // 語音通話：玩家之間兩兩直連。每一對由 id 較小的一方撥號，避免互撥撞線。
 //
-// 噤聲、分組、靜音時，送出的音軌會被換成無聲音軌，不只是改圖示。
-// 沒有麥克風的人也送無聲音軌，所以照樣能收聽。
+// 噤聲、分組、靜音時直接停送，不只是改圖示。
+// 兩個人都沒開麥克風就不必接通，省下手機的電和流量。
 import { Emitter } from './util.js';
 import { cleanTrack, prepareCleaner } from './clean.js';
 import { canHear, canSpeak, sameGroup } from './comms.js';
@@ -186,7 +186,8 @@ export class Voice extends Emitter {
   #reconcile() {
     if (!this.joined) return;
     const { players, id: me, signal } = this.#room;
-    const wanted = new Map(players.filter((p) => p.id !== me && !p.isBot).map((p) => [p.id, p]));
+    const talks = (p) => p?.voice === 'mic' || p?.voice === 'muted';
+    const wanted = new Map(players.filter((p) => p.id !== me && !p.isBot && (!p.online || this.#mic || talks(p))).map((p) => [p.id, p]));
     for (const [id, c] of this.#calls) {
       const p = wanted.get(id);
       // 對方只是和房主斷線時，通話本身可能還好好的，先不掛斷。
@@ -220,12 +221,13 @@ export class Voice extends Emitter {
   }
 
   #outgoing(id) {
+    // 撥號時一定要有一條音軌，接通後不能說話的話再停送。
     return new MediaStream([this.#trackFor(id) ?? this.#silence]);
   }
 
   #trackFor(id) {
     return this.live && sameGroup(this.#room.comms, this.#room.id, id)
-      ? (this.cleaning ? this.#clean.track : this.#mic) : this.#silence;
+      ? (this.cleaning ? this.#clean.track : this.#mic) : null;
   }
 
   #track(id, call) {
@@ -297,7 +299,7 @@ export class Voice extends Emitter {
     for (const [id, c] of this.#calls) {
       const sender = c.call.peerConnection?.getSenders()[0];
       const track = this.#trackFor(id);
-      if (sender && track && sender.track !== track) sender.replaceTrack(track).catch(() => {});
+      if (sender && c.state === 'connected' && sender.track !== track) sender.replaceTrack(track).catch(() => {});
       if (c.audio) {
         const volume = this.#volumes.get(id) ?? 1;
         c.audio.volume = volume;

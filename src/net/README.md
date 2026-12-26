@@ -39,8 +39,10 @@ const room = await restoreRoom();                   // 重新整理後呼叫；�
 
 ## 連不上的情況
 
-預設使用 PeerJS 公用的配對服務和中繼。部分公司或學校網路需要更穩定的中繼，可由 `peerOptions.config.iceServers` 帶入。
+PeerJS 內建的轉接主機已經沒有網域紀錄（2026-12-26 查過），所以預設只用 STUN 找直連路徑。兩邊網路都不允許直連時會接不通，需要轉接伺服器（TURN），由 `peerOptions.config.iceServers` 帶入。
 
 ## 測試
 
-`node --test test/net/*.test.js`，會開真的 Chrome 和本機的配對服務。找不到 Chrome 時用 `CHROME_PATH` 指定。
+- `node --test test/net/*.test.js` 會開真的 Chrome 和本機的配對服務。找不到 Chrome 時用 `CHROME_PATH` 指定。
+- `game.test.js` 從畫面按按鈕，並分析每一路收到的音調，確認聽到的是誰、該停送的有沒有停送。
+- `LIVE_URL=https://richardkuo8696.github.io/eclipse-village/ node --test test/net/game.test.js` 改測正式網址和公用配對服務。

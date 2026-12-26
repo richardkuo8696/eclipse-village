@@ -22,13 +22,16 @@ export function App(p) {
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
     ${state.sound && !p.card && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
-    ${state.net?.error && html`<${Toast} text=${state.net.error} />`}
+    ${state.net?.error && html`<${Toast} text=${state.net.error} at=${state.net.at} />`}
+    ${state.room && ['reconnecting', 'lost'].includes(state.net?.status) && html`<div class="offline" role="status">
+      ${state.net.status === 'lost' ? html`<span>連不上房主</span><button type="button" onClick=${() => p.dispatch({ type: 'retry' })}>再試一次</button>` : html`<span>連線中斷，正在重新連線…</span>`}
+    </div>`}
     ${state.net?.status === 'connecting' && html`<div class="wait" role="status" aria-label="連線中"><i></i></div>`}`;
 }
 
-function Toast({ text }) {
+function Toast({ text, at }) {
   const [on, set] = useState(true);
-  useEffect(() => { set(true); const t = setTimeout(() => set(false), 5000); return () => clearTimeout(t); }, [text]);
+  useEffect(() => { set(true); const t = setTimeout(() => set(false), 5000); return () => clearTimeout(t); }, [text, at]);
   return on && html`<div class="toast" role="alert">${text}</div>`;
 }
 

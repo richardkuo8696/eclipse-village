@@ -61,7 +61,7 @@ function saveProfile(patch) {
 }
 
 const errorText = (error) => net.ERROR_TEXT?.[error?.code ?? error] ?? String(error?.message ?? error);
-const fail = (error) => store.set((s) => ({ net: { status: room ? s.net.status : 'idle', error: errorText(error) } }));
+const fail = (error) => store.set((s) => ({ net: { status: room ? s.net.status : 'idle', error: errorText(error), at: Date.now() } }));
 const roster = () => solo ?? room?.players ?? [];
 const nextBotName = () => BOT_NAMES.find((name) => !roster().some((p) => p.name === name)) ?? '村民';
 
@@ -154,19 +154,39 @@ async function enter(connect, name) {
   wireRoom();
   store.set({ net: { status: 'connected' } });
   refreshRoom();
+  if (room.view) store.set({ view: room.view });
+  listen();
+}
+
+// 沒開麥克風的人也要聽得到別人。同桌時大家就在旁邊，不需要。
+function listen() {
+  if (room && !room.settings.together && !room.voice.joined) room.voice.join({ mic: false });
 }
 
 function wireRoom() {
-  room.on('players', () => { host?.syncOnline(room.players); refreshRoom(); });
-  room.on('view', (view) => {
-    if (!store.get().room) refreshRoom();
-    if (store.get().room) store.set({ view }); // 重新整理後座位還沒到時先不畫，下一次更新很快就來
+  room.on('players', () => {
+    host?.syncOnline(room.players);
+    refreshRoom();
+    if (room?.view && !store.get().view) store.set({ view: room.view });
   });
+  // 重新整理後，畫面可能比名單早到；兩個一起更新，介面才不會少了房間資料。
+  room.on('view', (view) => { const next = describeRoom(); if (next) store.set({ view, room: next }); });
   room.on('chat', (entry) => store.set((s) => ({ lobbyLog: [...s.lobbyLog, entry].slice(-100) })));
-  room.on('settings', refreshRoom);
+  room.on('settings', () => { refreshRoom(); listen(); });
   room.on('status', (status) => store.set({ net: { status } }));
   room.on('closed', (reason) => { leave(); if (reason) fail(reason); });
   room.voice.on('speaking', (levels) => store.set((s) => ({ voice: { ...s.voice, levels } })));
+  room.voice.on('state', ({ joined, mic, muted }) => store.set((s) => ({ voice: { ...s.voice, mic: joined && mic && !muted } })));
+  const unreachable = new Set();
+  room.voice.on('peers', (peers) => {
+    for (const [id, state] of Object.entries(peers)) {
+      if (state === 'connected') unreachable.delete(id);
+      if (state !== 'failed' || unreachable.has(id)) continue;
+      unreachable.add(id);
+      const name = room?.players.find((p) => p.id === id)?.name;
+      if (name) fail(`和${name}的語音接不通，可以改用打字或錄音`);
+    }
+  });
   room.voice.on('blocked', () => addEventListener('pointerdown', () => room?.voice.resume(), { once: true }));
   const refreshVideo = () => store.set((s) => ({
     video: { ...s.video, active: room.video.active, self: room.video.self, streams: room.video.streams },
@@ -187,6 +207,7 @@ function leave() {
   const old = room; room = null; solo = null; lastComms = '';
   old?.leave();
   clips.clear();
+  recorder.current?.cancel(); recorder.current = null;
   store.set({ room: null, view: null, lobbyLog: [], voice: { mic: false, denied: false, levels: {} }, video: noVideo(), recording: false, net: { status: 'idle' } });
 }
 
@@ -195,20 +216,22 @@ const act = (action) => (solo ? host.act(solo[0].id, action) : room?.sendAction(
 // 連線層失敗時回傳 { ok: false, error }，不丟例外；沒有麥克風權限時仍可收聽。
 async function setMic(on) {
   if (!room) return;
-  let mic = false;
   let denied = false;
   if (on) {
     const joined = await room.voice.join();
+    if (joined.error === 'left') return; // 等授權時已經離開或改成同桌
     denied = !joined.ok || joined.mic === false;
-    mic = !denied;
+    if (denied) fail(joined.error);
   }
-  room?.voice.setMuted(!mic);
-  store.set((s) => ({ voice: { ...s.voice, mic, denied } }));
+  room?.voice.setMuted(!on || denied);
+  store.set((s) => ({ voice: { ...s.voice, denied } }));
 }
 
 async function setCamera(on) {
   if (!room) return;
   const started = on ? await room.video.start() : (room.video.stop(), { ok: true });
+  if (started.error === 'left') return;
+  if (!started.ok) fail(started.error);
   store.set((s) => ({ video: { ...s.video, denied: !started.ok } }));
 }
 
@@ -250,16 +273,20 @@ const handlers = {
   chat: ({ text }) => (store.get().view ? act({ type: 'say', text }) : room?.sendChat({ text })),
   whisper: ({ to, text }) => act({ type: 'whisper', to, text }),
   async clipStart() {
+    const mine = recorder.current = net.createClipRecorder();
     try {
-      recorder.current = net.createClipRecorder();
-      await recorder.current.start();
-      store.set({ recording: true });
-    } catch { store.set((s) => ({ recording: false, voice: { ...s.voice, denied: true } })); }
+      await mine.start();
+      if (recorder.current === mine) store.set({ recording: true });
+    } catch (error) { fail(error); store.set((s) => ({ recording: false, voice: { ...s.voice, denied: true } })); }
   },
   async clipStop({ to }) {
-    if (!store.get().recording) return;
+    const mine = recorder.current;
+    recorder.current = null;
+    if (!mine) return;
+    // 還在等麥克風授權就放開：取消，否則會在背景一直錄。
+    if (!store.get().recording) { mine.cancel(); return; }
     store.set({ recording: false });
-    const clip = await recorder.current.stop();
+    const clip = await mine.stop();
     if (!clip) return; // 錄不到半秒
     if (solo) {
       clips.set(clip.clipId, clip);
