@@ -80,7 +80,7 @@ const VIGIL = decks({
 
 const EVEN_MOONS = { calm: 2, bright: 2, mirror: 2, swift: 1, blood: 2, twinfires: 2 };
 
-// dayScale 調整討論時間；coop 表示真人一開始一定不會拿到狼。
+// dayScale 調整討論時間；coop 表示真人一開始一定不會拿到狼；simple 表示夜晚只用技能或猜狼。
 export const DEFAULT_MODE = 'first';
 export const MODES = {
   first: { id: 'first', name: '初月夜', line: '第一次玩，從這裡開始', minPlayers: 3, maxPlayers: 12, decks: FIRST, moons: { calm: 1 }, dayScale: 1, simple: true },
@@ -94,21 +94,24 @@ export const MODES = {
 
 const SECOND = 1000;
 
-// 各階段長度只由模式、月相、人數決定，和任何人的身分無關。
-export function phaseTimes(modeId, moonId, n) {
+// 各階段長度只由模式、月相、人數和節奏決定，和任何人的身分無關。
+// 看牌、看結果的階段是上限，真人都按了「看完了」就提早結束。
+// 節奏 'wait'（自己玩）沒有倒數，也不必為了藏身分而多等。
+export function phaseTimes(modeId, moonId, n, pace) {
   const day = Math.min(300, 75 + 20 * n) * MODES[modeId].dayScale * (moonId === 'swift' ? 2 / 3 : 1);
   const seconds = Math.round(Math.max(45, day));
+  const hold = pace === 'wait' ? 0 : 1;
   return {
-    deal: 6 * SECOND,
-    open: 4 * SECOND, // 入夜，認出同伴
-    tap: 12 * SECOND, // 每一拍的上限
-    tapMin: 4 * SECOND, // 就算全員很快點完也等到這時
-    vision: 4 * SECOND, // 每一拍之後，所有人同時看結果
-    dawn: 8 * SECOND,
+    deal: 45 * SECOND,
+    open: 20 * SECOND, // 入夜，認出同伴
+    tap: 30 * SECOND, // 每一拍的上限
+    tapMin: 4 * SECOND * hold, // 就算全員很快點完也等到這時
+    vision: 20 * SECOND, // 每一拍之後，所有人同時看結果
+    dawn: 20 * SECOND,
     day: seconds * SECOND,
-    dayMin: 10 * SECOND,
+    dayMin: 10 * SECOND * hold,
     vote: 25 * SECOND,
-    voteSettle: 3 * SECOND, // 全員投完後，留一點時間反悔
+    voteSettle: 3 * SECOND * hold, // 全員投完後，留一點時間反悔
     silence: Math.min(40, Math.round(seconds / 3)) * SECOND,
     split: Math.min(60, Math.round(seconds / 2)) * SECOND,
   };
@@ -119,6 +122,9 @@ export function deckFor(modeId, n) {
   if (!deck) throw new Error(`模式 ${modeId} 不支援 ${n} 人`);
   return [...deck];
 }
+
+// 第一課的牌組：拿掉要點兩次的搗蛋鬼，夜晚只剩一拍
+export const lessonDeck = (n) => deckFor(DEFAULT_MODE, n).map((role) => (role === 'trickster' ? 'villager' : role));
 
 export function moonsFor(modeId, n) {
   const fits = Object.entries(MODES[modeId].moons).filter(([id]) => MOONS[id].minPlayers <= n);

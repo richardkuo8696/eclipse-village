@@ -62,7 +62,7 @@
 
 ```js
 export const MODES;  // { [modeId]: { name, line, minPlayers, maxPlayers } }
-export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores }); // moon 可為 'random'
+export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores, pace, lesson }); // moon 可為 'random'
 game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
@@ -71,12 +71,22 @@ game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
 game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
 
-夜晚是所有人同步的三拍，再由引擎依固定順序結算：
+`createGame` 另有兩個選項：
 
-1. 入夜（`open`）4 秒，每人都收到一則揭示。
-2. 三拍（`tap`），每拍每人剛好點一下，最長 12 秒，全員點完就一起結束。每拍後（`vision`）4 秒，所有人同時看結果。
+- `pace: 'timed' | 'wait'`。`timed`（連線）有倒數。`wait`（自己玩）沒有倒數，`endsAt` 一律 `null`，等真人做完才往下。
+- `lesson: 玩家代號`。第一課：固定新手玩法、平靜月，該玩家一定是預言家，其他人之中一定有狼，夜晚只有一拍。
+
+夜晚是所有人同步的幾拍，拍數看 `view.step.total`，再由引擎依固定順序結算：
+
+1. 入夜（`open`），每人都收到一則揭示。
+2. 每一拍（`tap`）每人剛好點一下，最長 30 秒，全員點完就一起結束。每拍後（`vision`）所有人同時看結果。
 3. 每人每拍都有一則 reveal。沒有情報的人收到 `kind: 'calm'`，動畫長度相同。
-4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
+4. 新手玩法（`first`）只有一拍，牌組有搗蛋鬼（6 人以上）才有兩拍。沒有技能可用的人猜誰是狼，沒有送燈，`lanterns` 一律 `null`。
+5. 其他玩法三拍：前兩拍是技能或直覺，第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
+
+`deal`、`open`、`vision`、`dawn` 是只看不選的階段，`view.next` 不是 `null`。真人都送出 `{ type: 'next' }` 就立刻往下，電腦和斷線的人不用等。`timed` 的上限是 `deal` 45 秒，其餘 20 秒。
+
+`vision` 時 `prompt.picked` 是剛才選的目標，`prompt.did` 是剛才做的能力代號，可寫「你猜小鹿是狼人」。
 
 夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。預言家點一顆月石會看到兩顆。
 
@@ -87,6 +97,7 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 ```js
 { type: 'pick', targets: ['p:abc'] }    // 回應 view.prompt；夜晚技能、直覺、投票都用這個
 { type: 'skip' }                        // prompt.canSkip 時
+{ type: 'next' }                        // view.next 不是 null 時，看完了
 { type: 'ready' }                       // 白天想提早投票
 { type: 'say', text }
 { type: 'whisper', to, text }
@@ -99,14 +110,16 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 
 ```js
 {
-  phase, now, endsAt, mode, moon,
-  step: null | { index, total: 3, kind: 'open' | 'tap' | 'vision' }, // 夜晚的小段，此時 endsAt 是這一小段的結束時間
+  phase, now, endsAt, mode, moon,          // endsAt 在沒有倒數時是 null
+  pace, lesson,                           // lesson 為 true 代表這位觀看者正在上第一課
+  next: null | { done, waiting },         // waiting 是還沒按「看完了」的真人數
+  step: null | { index, total, kind: 'open' | 'tap' | 'vision' }, // 夜晚的小段，此時 endsAt 是這一小段的結束時間
   me: { id, role, team, mission?, truth },      // role 是自己以為的身分，被換走不會提示
   deck: ['werewolf', ...],                // 本局所有身分，公開資訊
   players: [{ id, name, isBot,
     known: roleId | null,                 // 這位觀看者私下知道的身分
     claim: roleId | null,                 // 公開宣稱
-    lanterns,                             // 天亮後公開的燈數
+    lanterns,                             // 天亮後公開的燈數，新手玩法是 null
     point: playerId | null,               // 白天公開指著誰
     silenced, ready, voted, fire: 0 | 1 | null }],
   pool: [{ target: 'c:0', known: roleId | null }],

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { newerVersion } from '../src/app/update.js';
 import { ROLES, setRoleNames, cleanRoleNames } from '../src/shared/roles.js';
 import { commsFrom, createHost, fitMode } from '../src/app/host.js';
 
@@ -54,4 +55,11 @@ test('自訂角色稱呼：清理、套用、還原預設', () => {
   assert.equal(ROLES.seer.name, '看星星的');
   setRoleNames({});
   assert.equal(ROLES.seer.name, before);
+});
+
+test('網站更新時換新版，同一版不會重複重新載入', () => {
+  assert.equal(newerVersion('a', 'b', null), 'b');
+  assert.equal(newerVersion('a', 'a', null), null);
+  assert.equal(newerVersion('a', 'b', 'b'), null);
+  assert.equal(newerVersion('', 'b', null), null);
 });
