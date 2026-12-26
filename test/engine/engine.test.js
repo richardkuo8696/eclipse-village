@@ -46,19 +46,19 @@ function vote(game, votes) {
 
 const FIVE = ['werewolf', 'seer', 'thief', 'trickster', 'insomniac', 'werewolf', 'drunk', 'villager'];
 
-test('換牌依盜賊、搗蛋鬼、醉漢的順序結算', () => {
+test('換牌依強盜、搗蛋鬼、酒鬼的順序結算', () => {
   const game = rig(['werewolf', 'thief', 'trickster', 'drunk', 'insomniac', 'villager', 'seer', 'hunter']);
   const at = night(game, [{ x1: 'p:x0', x2: 'p:x1', x3: 'c:2' }, { x2: 'p:x4' }]);
   assert.equal(game.viewFor('x1', at).me.role, 'werewolf');
   assert.equal(game.viewFor('x4', at).me.role, 'werewolf', '失眠者看到換過之後的自己');
-  assert.equal(game.viewFor('x3', at).me.role, 'drunk', '醉漢不知道換到什麼');
+  assert.equal(game.viewFor('x3', at).me.role, 'drunk', '酒鬼不知道換到什麼');
   const result = vote(game, { x0: 'p:x4', x1: 'p:x4' });
   assert.deepEqual(result.final, { x0: 'thief', x1: 'insomniac', x2: 'trickster', x3: 'hunter', x4: 'werewolf' });
   assert.deepEqual(result.pool, ['villager', 'seer', 'drunk']);
   assert.deepEqual(result.winners, ['village']);
 });
 
-test('占星師、獨狼、煉金師、聽鐘人的情報正確', () => {
+test('預言家、獨狼、煉金師、聽鐘人的情報正確', () => {
   const game = rig(['werewolf', 'seer', 'alchemist', 'bellringer', 'thief', 'hunter', 'werewolf', 'villager']);
   const at = night(game, [{ x0: 'c:0', x1: 'c:2', x2: 'p:x0', x4: 'p:x1' }, { x2: 'p:x1' }]);
   const find = (id, kind) => game.viewFor(id, at).reveals.find((r) => r.kind === kind);
@@ -230,7 +230,7 @@ test('各模式、各人數、各月相都能由電腦玩到結束', () => {
   }
 });
 
-test('守夜人模式：真人拿到村民陣營，電腦裡一定有狼', () => {
+test('合力抓狼模式：真人拿到村民陣營，電腦裡一定有狼', () => {
   for (let seed = 0; seed < 200; seed++) {
     const players = people(5).map((p, i) => ({ ...p, isBot: i > 1 }));
     const game = createGame({ players, mode: 'vigil', seed });
@@ -253,7 +253,7 @@ test('離線由電腦接手', () => {
 
 test('讀懂真人打的字', () => {
   const list = people(4);
-  assert.equal(readText('我是占星師', list, 'x0').claim, 'seer');
+  assert.equal(readText('我是預言家', list, 'x0').claim, 'seer');
   assert.equal(readText('玩家2是狼！', list, 'x0').accuse, 'x2');
   assert.equal(readText('我覺得3號很可疑', list, 'x0').accuse, 'x2');
   assert.equal(readText('玩家2不是狼', list, 'x0').trust, 'x2');
@@ -291,4 +291,12 @@ test('白天指人用玩家代號公開，再點一次收回；真人都按準�
   for (let i = 0; i < 5; i++) game.act(`x${i}`, { type: 'ready' }, at);
   game.tick(at + 10000);
   assert.equal(game.viewFor('x0', at + 10000).phase, 'vote');
+});
+
+test('經典角色使用原版玩家熟悉的名稱，而且名稱不重複', () => {
+  const names = { werewolf: '狼人', minion: '爪牙', seer: '預言家', thief: '強盜', trickster: '搗蛋鬼', drunk: '酒鬼',
+    insomniac: '失眠者', twins: '守夜人', hunter: '獵人', villager: '村民', scapegoat: '皮匠' };
+  for (const [id, name] of Object.entries(names)) assert.equal(ROLES[id].name, name);
+  const all = [...Object.values(ROLES), ...Object.values(MODES), ...Object.values(MOONS)].map((x) => x.name);
+  assert.equal(new Set(all).size, all.length);
 });

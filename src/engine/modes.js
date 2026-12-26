@@ -89,7 +89,7 @@ export const MODES = {
   blitz: { id: 'blitz', name: '閃電夜', line: '一分鐘決勝負', minPlayers: 3, maxPlayers: 12, decks: CLASSIC, moons: { calm: 1, bright: 1 }, dayScale: 0.4 },
   chaos: { id: 'chaos', name: '換魂夜', line: '天亮時，你可能不是你', minPlayers: 3, maxPlayers: 12, decks: CHAOS, moons: { mirror: 1 }, dayScale: 1 },
   bloodfeast: { id: 'bloodfeast', name: '血月宴', line: '多人大亂鬥，一次倒下兩個', minPlayers: 7, maxPlayers: 12, decks: ECLIPSE, moons: { blood: 1 }, dayScale: 1.1 },
-  vigil: { id: 'vigil', name: '守夜人', line: '真人合作，揪出電腦狼', minPlayers: 3, maxPlayers: 12, decks: VIGIL, moons: { calm: 2, bright: 1 }, dayScale: 1, coop: true, minBots: 2 },
+  vigil: { id: 'vigil', name: '合力抓狼', line: '真人合作，揪出電腦狼', minPlayers: 3, maxPlayers: 12, decks: VIGIL, moons: { calm: 2, bright: 1 }, dayScale: 1, coop: true, minBots: 2 },
 };
 
 const SECOND = 1000;
