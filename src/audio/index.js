@@ -1,6 +1,6 @@
 // 音樂、音效、旁白。用法見 README.md。
 import { createEmitter } from '../shared/emitter.js';
-import { LOOPS, LINES, PERSONAL, PUBLIC, TAIL } from './sounds.js';
+import { INTRO, LOOPS, LINES, PERSONAL, PUBLIC, TAIL } from './sounds.js';
 import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, stageOf } from './cues.js';
 
 const KEY = 'eclipse-village:sound';
@@ -26,6 +26,8 @@ export function createAudio({ base = './assets/audio/' } = {}) {
   let playing = null;        // { name, gain, sources, next, timer }
   let narrating = null;      // { source, gain }
   const ringing = new Set(); // 這個階段還在響的公開提示，換段時淡出
+  let demoRun = 0;           // demo(null) 或換階段時加一，還在下載的示範聲音就作廢
+  let demoLine = 0;          // 每句新旁白加一，只有最後一句會播
   let duck = 1;
   let countdownKey = '';
   const timers = { stage: new Set(), countdown: new Set() };
@@ -100,6 +102,9 @@ export function createAudio({ base = './assets/audio/' } = {}) {
     let data;
     try { data = await buffer(name); } catch { return null; }
     if (!ctx || ctx.currentTime - asked > LATE[kind] || (!PERSONAL.includes(name) && stage !== (part && stageOf(part)))) return null;
+    return begin(data, kind);
+  }
+  function begin(data, kind) {
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = data;
@@ -113,6 +118,9 @@ export function createAudio({ base = './assets/audio/' } = {}) {
     if (settings.voice === 0) return;
     const voice = await shot(`say-${line}`, 'say');
     if (!voice) return;
+    speakUp(voice);
+  }
+  function speakUp(voice) {
     hush();
     narrating = voice;
     updateDuck();
@@ -131,9 +139,32 @@ export function createAudio({ base = './assets/audio/' } = {}) {
   }
   async function cue(name) {
     const sound = await shot(name, 'sfx');
-    if (!sound) return;
+    if (sound) keep(sound);
+  }
+  function keep(sound) {
     ringing.add(sound);
     sound.source.onended = () => ringing.delete(sound);
+  }
+  function quiet() { ringing.forEach(silence); ringing.clear(); }
+
+  // ── 示範：教學動畫自己決定什麼時候播，不看遊戲階段 ──
+  const running = () => ctx?.state === 'running' && awake();
+  async function demo(name) {
+    if (name === null) { demoRun++; hush(); quiet(); return; }
+    const line = name.startsWith('say-');
+    if (!(line ? [...LINES, ...INTRO].includes(name.slice(4)) : PUBLIC.includes(name))) throw new Error(`沒有這個聲音：${name}`);
+    if (line) { demoLine++; hush(); }
+    if (!ctx || !awake() || (line && settings.voice === 0)) return;
+    for (const n of INTRO) buffer(`say-${n}`).catch(() => {});
+    const mine = [demoRun, demoLine];
+    const asked = performance.now();
+    let data;
+    try { data = await buffer(name); } catch { return; }
+    // 剛點下去時音訊引擎可能還在啟動；一直沒啟動就是瀏覽器不准，安靜跳過
+    for (let i = 0; i < 6 && !running(); i++) await new Promise((r) => setTimeout(r, 50));
+    const late = performance.now() - asked > LATE[line ? 'say' : 'sfx'] * 1000;
+    if (!running() || late || mine[0] !== demoRun || (line && mine[1] !== demoLine)) return;
+    if (line) speakUp(begin(data, 'say')); else keep(begin(data, 'sfx'));
   }
 
   // ── 音樂 ──
@@ -202,8 +233,8 @@ export function createAudio({ base = './assets/audio/' } = {}) {
       if (moved) {
         clear('stage');
         hush(); // 大家都看完會提早換段，上一段的聲音要先停
-        ringing.forEach(silence);
-        ringing.clear();
+        quiet();
+        demoRun++;
         setMusic(musicFor(next));
       }
       schedule(cuesFor(prev, next), 'stage');
@@ -221,6 +252,8 @@ export function createAudio({ base = './assets/audio/' } = {}) {
       if (!PERSONAL.includes(name)) throw new Error(`不是操作音效：${name}`);
       if (personalAllowed(part)) shot(name, 'sfx');
     },
+    /** 教學動畫用：demo('say-intro-open')、demo('nightfall')。新旁白會停掉上一句，demo(null) 全部停止 */
+    demo,
     get settings() { return { ...settings }; },
     /** set({ on, musicOn, music, sfx, voice })，音量 0..1。musicOn 只關背景音樂。會記在這台裝置 */
     set(patch) {

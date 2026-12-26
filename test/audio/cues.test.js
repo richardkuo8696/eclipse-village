@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { createGame } from '../../src/engine/index.js';
 import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, stageOf } from '../../src/audio/cues.js';
 import { KILL, killPlan, revealTimes } from '../../src/shared/reveal.js';
-import { LINES, LOOPS, PERSONAL, PUBLIC } from '../../src/audio/sounds.js';
+import { INTRO, LINES, LOOPS, PERSONAL, PUBLIC } from '../../src/audio/sounds.js';
 
 const DIR = new URL('../../docs/assets/audio/', import.meta.url);
 const players = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id, isBot: false }));
@@ -113,7 +113,7 @@ test('一局會用到每一種夜晚提示，且都有檔案', () => {
   for (const c of cues) assert.ok({ sfx: PUBLIC, say: LINES, music: Object.keys(LOOPS) }[c.type].includes(c.name), c.name);
 });
 test('清單和檔案一一對應，總量不超過 3 MB', () => {
-  const listed = [...Object.keys(LOOPS), ...PERSONAL, ...PUBLIC, ...LINES.map((l) => `say-${l}`)].map((n) => `${n}.mp3`);
+  const listed = [...Object.keys(LOOPS), ...PERSONAL, ...PUBLIC, ...[...LINES, ...INTRO].map((l) => `say-${l}`)].map((n) => `${n}.mp3`);
   for (const f of listed) assert.ok(existsSync(new URL(f, DIR)), f);
   assert.deepEqual(readdirSync(DIR).sort(), listed.sort());
   assert.ok(listed.reduce((n, f) => n + statSync(new URL(f, DIR)).size, 0) < 3e6);
