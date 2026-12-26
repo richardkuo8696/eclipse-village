@@ -22,5 +22,8 @@
     "qrcode-generator": "^2.0.4",
     "sharp": "^0.35.6",
     "three": "^0.188.0"
+  },
+  "dependencies": {
+    "@sapphi-red/web-noise-suppressor": "^0.4.2"
   }
 }

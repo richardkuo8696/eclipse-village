@@ -1,0 +1,2604 @@
+{
+ "night-open-1": {
+  "phase": "night",
+  "now": 6000,
+  "since": 6000,
+  "endsAt": 10000,
+  "step": {
+   "index": 0,
+   "total": 3,
+   "kind": "open"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "look",
+   "targets": [],
+   "min": 0,
+   "max": 0,
+   "canSkip": false,
+   "done": false,
+   "picked": []
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-tap-1": {
+  "phase": "night",
+  "now": 14259.640071424656,
+  "since": 10000,
+  "endsAt": 22000,
+  "step": {
+   "index": 0,
+   "total": 3,
+   "kind": "tap"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "swap",
+   "targets": [
+    "p:x2",
+    "p:x3",
+    "p:x4",
+    "p:x5"
+   ],
+   "min": 1,
+   "max": 1,
+   "canSkip": true,
+   "done": true,
+   "picked": [
+    "p:x1"
+   ]
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-vision-1": {
+  "phase": "night",
+  "now": 14993.456954252906,
+  "since": 14993.456954252906,
+  "endsAt": 18993.456954252906,
+  "step": {
+   "index": 0,
+   "total": 3,
+   "kind": "vision"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "look",
+   "targets": [],
+   "min": 0,
+   "max": 0,
+   "canSkip": false,
+   "done": false,
+   "picked": []
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-tap-2": {
+  "phase": "night",
+  "now": 22966.98603942059,
+  "since": 18993.456954252906,
+  "endsAt": 30993.456954252906,
+  "step": {
+   "index": 1,
+   "total": 3,
+   "kind": "tap"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "swap",
+   "targets": [
+    "p:x3",
+    "p:x4",
+    "p:x5"
+   ],
+   "min": 1,
+   "max": 1,
+   "canSkip": true,
+   "done": true,
+   "picked": [
+    "p:x2"
+   ]
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-vision-2": {
+  "phase": "night",
+  "now": 30993.456954252906,
+  "since": 30993.456954252906,
+  "endsAt": 34993.456954252906,
+  "step": {
+   "index": 1,
+   "total": 3,
+   "kind": "vision"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "look",
+   "targets": [],
+   "min": 0,
+   "max": 0,
+   "canSkip": false,
+   "done": false,
+   "picked": []
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-tap-3": {
+  "phase": "night",
+  "now": 38211.25207655132,
+  "since": 34993.456954252906,
+  "endsAt": 46993.456954252906,
+  "step": {
+   "index": 2,
+   "total": 3,
+   "kind": "tap"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "lantern",
+   "targets": [
+    "p:x1",
+    "p:x2",
+    "p:x3",
+    "p:x4",
+    "p:x5"
+   ],
+   "min": 1,
+   "max": 1,
+   "canSkip": true,
+   "done": true,
+   "picked": [
+    "p:x1"
+   ]
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "night-vision-3": {
+  "phase": "night",
+  "now": 39144.380351062864,
+  "since": 39144.380351062864,
+  "endsAt": 43144.380351062864,
+  "step": {
+   "index": 2,
+   "total": 3,
+   "kind": "vision"
+  },
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": null
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": null,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": null,
+    "open": false
+   }
+  ],
+  "prompt": {
+   "ability": "look",
+   "targets": [],
+   "min": 0,
+   "max": 0,
+   "canSkip": false,
+   "done": false,
+   "picked": []
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 3,
+    "targets": [],
+    "kind": "calm"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [],
+  "result": null
+ },
+ "dawn": {
+  "phase": "dawn",
+  "now": 43144.380351062864,
+  "since": 43144.380351062864,
+  "endsAt": 51144.380351062864,
+  "step": null,
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": {
+    "type": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ]
+   }
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 0,
+    "point": null
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 2,
+    "point": null
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": null
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": null
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": null
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": null,
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": null
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": "minion",
+    "open": true
+   }
+  ],
+  "prompt": {
+   "ability": "look",
+   "targets": [],
+   "min": 0,
+   "max": 0,
+   "canSkip": false,
+   "done": false,
+   "picked": []
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 3,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [
+     "c:2"
+    ],
+    "kind": "crow",
+    "roles": {
+     "c:2": "minion"
+    },
+    "role": "minion"
+   }
+  ],
+  "comms": {
+   "canText": false,
+   "canVoice": false,
+   "audience": [],
+   "whispersLeft": 0
+  },
+  "log": [
+   {
+    "id": 1,
+    "at": 43144.380351062864,
+    "from": null,
+    "kind": "system",
+    "text": "第三顆月石亮了：爪牙"
+   }
+  ],
+  "result": null
+ },
+ "day": {
+  "phase": "day",
+  "now": 227940.60565321706,
+  "since": 51144.380351062864,
+  "endsAt": 246144.38035106286,
+  "step": null,
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": {
+    "type": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ]
+   }
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": "trickster",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 0,
+    "point": "x1"
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": "werewolf",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 2,
+    "point": "x2"
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": "seer",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x1"
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": "thief",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": "minion",
+    "open": true
+   }
+  ],
+  "prompt": {
+   "ability": "point",
+   "targets": [
+    "p:x1",
+    "p:x2",
+    "p:x3",
+    "p:x4",
+    "p:x5"
+   ],
+   "min": 1,
+   "max": 1,
+   "canSkip": false,
+   "done": false,
+   "picked": [
+    "p:x1"
+   ]
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 3,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [
+     "c:2"
+    ],
+    "kind": "crow",
+    "roles": {
+     "c:2": "minion"
+    },
+    "role": "minion"
+   }
+  ],
+  "comms": {
+   "canText": true,
+   "canVoice": true,
+   "audience": [
+    "x1",
+    "x2",
+    "x3",
+    "x4",
+    "x5"
+   ],
+   "whispersLeft": 1
+  },
+  "log": [
+   {
+    "id": 1,
+    "at": 43144.380351062864,
+    "from": null,
+    "kind": "system",
+    "text": "第三顆月石亮了：爪牙"
+   },
+   {
+    "id": 2,
+    "at": 75268.96377786761,
+    "from": "x5",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x0",
+     "p:x4"
+    ],
+    "target": "p:x0",
+    "result": "same",
+    "text": "我是煉金師，小光和石頭是同一邊。"
+   },
+   {
+    "id": 3,
+    "at": 75268.96377786761,
+    "from": "x0",
+    "kind": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ],
+    "target": "p:x1",
+    "text": "我是搗蛋鬼，我對調了阿柴和小鹿。"
+   },
+   {
+    "id": 4,
+    "at": 82352.83814842114,
+    "from": "x1",
+    "kind": "claim",
+    "role": "werewolf",
+    "targets": [],
+    "text": "我是狼人。"
+   },
+   {
+    "id": 5,
+    "at": 104604.8546063248,
+    "from": "x2",
+    "kind": "claim",
+    "role": "seer",
+    "targets": [
+     "p:x5"
+    ],
+    "target": "p:x5",
+    "result": [
+     "scapegoat"
+    ],
+    "text": "我是預言家，杏仁是皮匠。"
+   },
+   {
+    "id": 6,
+    "at": 105857.70103137475,
+    "from": "x4",
+    "kind": "claim",
+    "role": "thief",
+    "targets": [
+     "p:x0"
+    ],
+    "target": "p:x0",
+    "result": [
+     "trickster"
+    ],
+    "text": "我是強盜，我偷了小光，拿到搗蛋鬼。"
+   },
+   {
+    "id": 7,
+    "at": 110320.26285032043,
+    "from": "x3",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x1",
+     "p:x4"
+    ],
+    "target": "p:x1",
+    "result": "different",
+    "text": "我是煉金師，阿柴和石頭不同邊。"
+   },
+   {
+    "id": 8,
+    "at": 137063.71236825362,
+    "from": "x2",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是阿柴嗎？"
+   },
+   {
+    "id": 9,
+    "at": 138612.91421810165,
+    "from": "x4",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "小心小鹿。"
+   },
+   {
+    "id": 10,
+    "at": 145122.83872748958,
+    "from": "x2",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 11,
+    "at": 145874.36038674787,
+    "from": "x3",
+    "kind": "whisper",
+    "to": "x4"
+   },
+   {
+    "id": 12,
+    "at": 168240.8824248123,
+    "from": "x5",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 13,
+    "at": 179935.28789078118,
+    "from": "x4",
+    "kind": "say",
+    "text": "大家看看小鹿吧。"
+   },
+   {
+    "id": 14,
+    "at": 198560.5825899518,
+    "from": "x4",
+    "kind": "say",
+    "text": "小鹿說的話對不起來。"
+   },
+   {
+    "id": 15,
+    "at": 204861.21376091614,
+    "from": "x5",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是石頭嗎？"
+   },
+   {
+    "id": 16,
+    "at": 213022.01882045483,
+    "from": "x2",
+    "kind": "say",
+    "text": "我會盯著阿柴。"
+   },
+   {
+    "id": 17,
+    "at": 223431.18867954472,
+    "from": "x3",
+    "kind": "say",
+    "text": "小鹿，你在緊張什麼？"
+   },
+   {
+    "id": 18,
+    "at": 227940.60565321706,
+    "from": "x1",
+    "kind": "say",
+    "text": "投小鹿，我很確定。"
+   }
+  ],
+  "result": null
+ },
+ "vote": {
+  "phase": "vote",
+  "now": 258025.40372451767,
+  "since": 246144.38035106286,
+  "endsAt": 271144.38035106286,
+  "step": null,
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": {
+    "type": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ]
+   }
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": "trickster",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 0,
+    "point": "x1"
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": "werewolf",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 2,
+    "point": "x2"
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": "seer",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x1"
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": "thief",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": true,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": "minion",
+    "open": true
+   }
+  ],
+  "prompt": {
+   "ability": "vote",
+   "targets": [
+    "p:x1",
+    "p:x2",
+    "p:x3",
+    "p:x4",
+    "p:x5",
+    "peace"
+   ],
+   "min": 1,
+   "max": 1,
+   "canSkip": true,
+   "done": true,
+   "picked": [
+    "p:x1"
+   ]
+  },
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 3,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [
+     "c:2"
+    ],
+    "kind": "crow",
+    "roles": {
+     "c:2": "minion"
+    },
+    "role": "minion"
+   }
+  ],
+  "comms": {
+   "canText": true,
+   "canVoice": true,
+   "audience": [
+    "x1",
+    "x2",
+    "x3",
+    "x4",
+    "x5"
+   ],
+   "whispersLeft": 0
+  },
+  "log": [
+   {
+    "id": 1,
+    "at": 43144.380351062864,
+    "from": null,
+    "kind": "system",
+    "text": "第三顆月石亮了：爪牙"
+   },
+   {
+    "id": 2,
+    "at": 75268.96377786761,
+    "from": "x5",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x0",
+     "p:x4"
+    ],
+    "target": "p:x0",
+    "result": "same",
+    "text": "我是煉金師，小光和石頭是同一邊。"
+   },
+   {
+    "id": 3,
+    "at": 75268.96377786761,
+    "from": "x0",
+    "kind": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ],
+    "target": "p:x1",
+    "text": "我是搗蛋鬼，我對調了阿柴和小鹿。"
+   },
+   {
+    "id": 4,
+    "at": 82352.83814842114,
+    "from": "x1",
+    "kind": "claim",
+    "role": "werewolf",
+    "targets": [],
+    "text": "我是狼人。"
+   },
+   {
+    "id": 5,
+    "at": 104604.8546063248,
+    "from": "x2",
+    "kind": "claim",
+    "role": "seer",
+    "targets": [
+     "p:x5"
+    ],
+    "target": "p:x5",
+    "result": [
+     "scapegoat"
+    ],
+    "text": "我是預言家，杏仁是皮匠。"
+   },
+   {
+    "id": 6,
+    "at": 105857.70103137475,
+    "from": "x4",
+    "kind": "claim",
+    "role": "thief",
+    "targets": [
+     "p:x0"
+    ],
+    "target": "p:x0",
+    "result": [
+     "trickster"
+    ],
+    "text": "我是強盜，我偷了小光，拿到搗蛋鬼。"
+   },
+   {
+    "id": 7,
+    "at": 110320.26285032043,
+    "from": "x3",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x1",
+     "p:x4"
+    ],
+    "target": "p:x1",
+    "result": "different",
+    "text": "我是煉金師，阿柴和石頭不同邊。"
+   },
+   {
+    "id": 8,
+    "at": 137063.71236825362,
+    "from": "x2",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是阿柴嗎？"
+   },
+   {
+    "id": 9,
+    "at": 138612.91421810165,
+    "from": "x4",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "小心小鹿。"
+   },
+   {
+    "id": 10,
+    "at": 145122.83872748958,
+    "from": "x2",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 11,
+    "at": 145874.36038674787,
+    "from": "x3",
+    "kind": "whisper",
+    "to": "x4"
+   },
+   {
+    "id": 12,
+    "at": 168240.8824248123,
+    "from": "x5",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 13,
+    "at": 179935.28789078118,
+    "from": "x4",
+    "kind": "say",
+    "text": "大家看看小鹿吧。"
+   },
+   {
+    "id": 14,
+    "at": 198560.5825899518,
+    "from": "x4",
+    "kind": "say",
+    "text": "小鹿說的話對不起來。"
+   },
+   {
+    "id": 15,
+    "at": 204861.21376091614,
+    "from": "x5",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是石頭嗎？"
+   },
+   {
+    "id": 16,
+    "at": 213022.01882045483,
+    "from": "x2",
+    "kind": "say",
+    "text": "我會盯著阿柴。"
+   },
+   {
+    "id": 17,
+    "at": 223431.18867954472,
+    "from": "x3",
+    "kind": "say",
+    "text": "小鹿，你在緊張什麼？"
+   },
+   {
+    "id": 18,
+    "at": 227940.60565321706,
+    "from": "x1",
+    "kind": "say",
+    "text": "投小鹿，我很確定。"
+   }
+  ],
+  "result": null
+ },
+ "result": {
+  "phase": "result",
+  "now": 271144.38035106286,
+  "since": 271144.38035106286,
+  "endsAt": null,
+  "step": null,
+  "mode": "eclipse",
+  "moon": "bright",
+  "me": {
+   "id": "x0",
+   "role": "trickster",
+   "initial": "trickster",
+   "team": "village",
+   "truth": {
+    "type": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ]
+   }
+  },
+  "deck": [
+   "werewolf",
+   "hushwolf",
+   "scapegoat",
+   "minion",
+   "seer",
+   "thief",
+   "trickster",
+   "alchemist",
+   "rooster"
+  ],
+  "players": [
+   {
+    "id": "x0",
+    "name": "小光",
+    "isBot": false,
+    "known": null,
+    "claim": "trickster",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 0,
+    "point": "x1"
+   },
+   {
+    "id": "x1",
+    "name": "阿柴",
+    "isBot": true,
+    "known": null,
+    "claim": "werewolf",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 2,
+    "point": "x2"
+   },
+   {
+    "id": "x2",
+    "name": "小鹿",
+    "isBot": true,
+    "known": null,
+    "claim": "seer",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x1"
+   },
+   {
+    "id": "x3",
+    "name": "麥子",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x4",
+    "name": "石頭",
+    "isBot": true,
+    "known": null,
+    "claim": "thief",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   },
+   {
+    "id": "x5",
+    "name": "杏仁",
+    "isBot": true,
+    "known": null,
+    "claim": "alchemist",
+    "silenced": false,
+    "silencedUntil": null,
+    "ready": false,
+    "voted": false,
+    "fire": null,
+    "lanterns": 1,
+    "point": "x2"
+   }
+  ],
+  "pool": [
+   {
+    "target": "c:0",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:1",
+    "known": null,
+    "open": false
+   },
+   {
+    "target": "c:2",
+    "known": "minion",
+    "open": true
+   }
+  ],
+  "prompt": null,
+  "reveals": [
+   {
+    "step": 0,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 1,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 2,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 3,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [],
+    "kind": "calm"
+   },
+   {
+    "step": 4,
+    "targets": [
+     "c:2"
+    ],
+    "kind": "crow",
+    "roles": {
+     "c:2": "minion"
+    },
+    "role": "minion"
+   }
+  ],
+  "comms": {
+   "canText": true,
+   "canVoice": true,
+   "audience": [
+    "x1",
+    "x2",
+    "x3",
+    "x4",
+    "x5"
+   ],
+   "whispersLeft": 0
+  },
+  "log": [
+   {
+    "id": 1,
+    "at": 43144.380351062864,
+    "from": null,
+    "kind": "system",
+    "text": "第三顆月石亮了：爪牙"
+   },
+   {
+    "id": 2,
+    "at": 75268.96377786761,
+    "from": "x5",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x0",
+     "p:x4"
+    ],
+    "target": "p:x0",
+    "result": "same",
+    "text": "我是煉金師，小光和石頭是同一邊。"
+   },
+   {
+    "id": 3,
+    "at": 75268.96377786761,
+    "from": "x0",
+    "kind": "claim",
+    "role": "trickster",
+    "targets": [
+     "p:x1",
+     "p:x2"
+    ],
+    "target": "p:x1",
+    "text": "我是搗蛋鬼，我對調了阿柴和小鹿。"
+   },
+   {
+    "id": 4,
+    "at": 82352.83814842114,
+    "from": "x1",
+    "kind": "claim",
+    "role": "werewolf",
+    "targets": [],
+    "text": "我是狼人。"
+   },
+   {
+    "id": 5,
+    "at": 104604.8546063248,
+    "from": "x2",
+    "kind": "claim",
+    "role": "seer",
+    "targets": [
+     "p:x5"
+    ],
+    "target": "p:x5",
+    "result": [
+     "scapegoat"
+    ],
+    "text": "我是預言家，杏仁是皮匠。"
+   },
+   {
+    "id": 6,
+    "at": 105857.70103137475,
+    "from": "x4",
+    "kind": "claim",
+    "role": "thief",
+    "targets": [
+     "p:x0"
+    ],
+    "target": "p:x0",
+    "result": [
+     "trickster"
+    ],
+    "text": "我是強盜，我偷了小光，拿到搗蛋鬼。"
+   },
+   {
+    "id": 7,
+    "at": 110320.26285032043,
+    "from": "x3",
+    "kind": "claim",
+    "role": "alchemist",
+    "targets": [
+     "p:x1",
+     "p:x4"
+    ],
+    "target": "p:x1",
+    "result": "different",
+    "text": "我是煉金師，阿柴和石頭不同邊。"
+   },
+   {
+    "id": 8,
+    "at": 137063.71236825362,
+    "from": "x2",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是阿柴嗎？"
+   },
+   {
+    "id": 9,
+    "at": 138612.91421810165,
+    "from": "x4",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "小心小鹿。"
+   },
+   {
+    "id": 10,
+    "at": 145122.83872748958,
+    "from": "x2",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 11,
+    "at": 145874.36038674787,
+    "from": "x3",
+    "kind": "whisper",
+    "to": "x4"
+   },
+   {
+    "id": 12,
+    "at": 168240.8824248123,
+    "from": "x5",
+    "kind": "say",
+    "text": "大家看看阿柴吧。"
+   },
+   {
+    "id": 13,
+    "at": 179935.28789078118,
+    "from": "x4",
+    "kind": "say",
+    "text": "大家看看小鹿吧。"
+   },
+   {
+    "id": 14,
+    "at": 198560.5825899518,
+    "from": "x4",
+    "kind": "say",
+    "text": "小鹿說的話對不起來。"
+   },
+   {
+    "id": 15,
+    "at": 204861.21376091614,
+    "from": "x5",
+    "kind": "whisper",
+    "to": "x0",
+    "text": "我信你。你覺得是石頭嗎？"
+   },
+   {
+    "id": 16,
+    "at": 213022.01882045483,
+    "from": "x2",
+    "kind": "say",
+    "text": "我會盯著阿柴。"
+   },
+   {
+    "id": 17,
+    "at": 223431.18867954472,
+    "from": "x3",
+    "kind": "say",
+    "text": "小鹿，你在緊張什麼？"
+   },
+   {
+    "id": 18,
+    "at": 227940.60565321706,
+    "from": "x1",
+    "kind": "say",
+    "text": "投小鹿，我很確定。"
+   }
+  ],
+  "result": {
+   "winners": [
+    "village"
+   ],
+   "winnerIds": [
+    "x0",
+    "x1",
+    "x3",
+    "x4"
+   ],
+   "out": [
+    "x2"
+   ],
+   "votes": {
+    "x0": "x1",
+    "x1": "x2",
+    "x2": "x1",
+    "x3": "x2",
+    "x4": "x2",
+    "x5": "x2"
+   },
+   "tally": {
+    "x1": 2,
+    "x2": 4
+   },
+   "peace": 0,
+   "shots": [],
+   "final": {
+    "x0": "thief",
+    "x1": "seer",
+    "x2": "werewolf",
+    "x3": "alchemist",
+    "x4": "trickster",
+    "x5": "scapegoat"
+   },
+   "initial": {
+    "x0": "trickster",
+    "x1": "werewolf",
+    "x2": "seer",
+    "x3": "alchemist",
+    "x4": "thief",
+    "x5": "scapegoat"
+   },
+   "pool": [
+    "hushwolf",
+    "rooster",
+    "minion"
+   ],
+   "swaps": [
+    {
+     "by": "x4",
+     "a": "p:x4",
+     "b": "p:x0"
+    },
+    {
+     "by": "x0",
+     "a": "p:x1",
+     "b": "p:x2"
+    }
+   ],
+   "hunches": {
+    "x1": [
+     {
+      "kind": "omen",
+      "target": "p:x0",
+      "hit": false
+     }
+    ],
+    "x2": [
+     {
+      "kind": "suspect",
+      "target": "p:x4",
+      "hit": false
+     }
+    ],
+    "x4": [
+     {
+      "kind": "suspect",
+      "target": "p:x3",
+      "hit": false
+     }
+    ],
+    "x5": [
+     {
+      "kind": "suspect",
+      "target": "p:x1",
+      "hit": true
+     },
+     {
+      "kind": "omen",
+      "target": "p:x4",
+      "hit": false
+     }
+    ]
+   },
+   "gained": {
+    "x0": 2,
+    "x1": 2,
+    "x2": 0,
+    "x3": 2,
+    "x4": 2,
+    "x5": 1
+   },
+   "scores": {
+    "x0": 2,
+    "x1": 2,
+    "x2": 0,
+    "x3": 2,
+    "x4": 2,
+    "x5": 1
+   },
+   "awards": [
+    {
+     "id": "oracle",
+     "name": "直覺最準",
+     "player": "x5"
+    },
+    {
+     "id": "target",
+     "name": "眾矢之的",
+     "player": "x2"
+    }
+   ]
+  }
+ }
+}

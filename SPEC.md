@@ -1,6 +1,6 @@
 # 月蝕村共用規格
 
-原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，名稱、角色、美術、文字、音效全部自己做，不使用任何市售桌遊的名稱、插圖或規則書文字。
+原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，遊戲名稱、美術、說明文字、音效全部自己做，不使用任何市售桌遊的插圖或規則書文字。
 
 產品原則（來自 Richard）：
 - 像走進一座真實有立體感的 3D 卡通村莊，不是坐在牌桌前看牌。不要方塊積木感。
@@ -20,7 +20,7 @@
 - 版面、顏色和亮度不因陣營改變。狼人畫面不能變紅。
 - 身分和夜晚得到的資訊，每個人在同一時間、用同樣的「按住才看」動作查看，放開就蓋住。
 - 選中與結果的動畫，對所有角色長度相同。
-- 房間設定 `together: true`（同桌）時，語音通話預設關閉，旁白和音樂只由房主的裝置播放。
+- 房間設定 `together: true`（同桌）時，通話和鏡頭預設關閉，旁白和音樂只由房主的裝置播放。
 
 ## 分工
 
@@ -38,12 +38,15 @@
 - `docs/app.js`、`docs/app.css` 是打包產物，只有整合工作提交。
 - 程式是 ES module，用 esbuild 打包，可以直接 `import * as THREE from 'three'`。已安裝：three、peerjs、preact、htm、qrcode-generator。需要新套件請告訴整合工作。
 - 發布位置是 GitHub Pages 的 `/eclipse-village/`，資源一律用相對路徑 `./assets/...`。
-- 目標裝置：手機直式（390×844）到桌面。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
+- 目標裝置：手機、平板、電腦都要能玩，也能混在同一個房間。驗收尺寸：手機直式 390×844 與 320×568、手機橫式 844×390、平板 820×1180 與 1180×820、電腦 1440×900。觸控和滑鼠都要能完成所有操作，旋轉螢幕不能中斷遊戲。
+- 需支援 iOS Safari、Android Chrome、桌面 Chrome / Edge / Safari / Firefox。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
 - 素材只用自己做的、AI 生成的或 CC0，並記在 `docs/assets/CREDITS.md`。
 
 ## 代號
 
 角色與名稱、能力短句在 [`src/shared/roles.js`](src/shared/roles.js)，月相在 [`src/shared/moons.js`](src/shared/moons.js)。畫面上的名稱一律從這裡讀，不要各自寫死。
+
+命名原則：經典角色的名稱依 Richard 指定，必須和《一夜終極狼人》繁體中文版一模一樣：狼人、爪牙（`minion`）、預言家（`seer`）、強盜（`thief`）、搗蛋鬼（`trickster`）、酒鬼（`drunk`）、失眠者（`insomniac`）、守夜人（`twins`）、獵人、村民、皮匠（`scapegoat`）。噤聲狼、聽鐘人、煉金師、報曉雞、鎮長是我們新增的角色。
 
 - 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor`
 - 陣營：`village wolf scapegoat`
@@ -51,16 +54,19 @@
 - 階段：`deal → night → dawn → day → vote → result`
 - 目標代號：玩家 `p:<玩家 id>`，底牌（畫面上叫月石）`c:0` `c:1` `c:2`
 
+房主可以自己輸入角色稱呼（最多 6 字）。欄位預設空白，用原本名稱當提示文字，不提供任何預設套組。整合程式會改寫 `ROLES[id].name`、記在房主裝置並同步給全房間，所以名稱要在使用當下讀取，不要在載入時存成常數。
+
 ## 引擎 `src/engine/index.js`
 
 純邏輯，不碰 DOM、網路、計時器。時間由外部傳入毫秒。只在房主端執行。
 
 ```js
 export const MODES;  // { [modeId]: { name, line, minPlayers, maxPlayers } }
-export function createGame({ players: [{ id, name, isBot }], mode, moon, seed }); // moon 可為 'random'
+export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores }); // moon 可為 'random'
 game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
+game.setBot(id, isBot, now);       // 真人斷線由電腦代打，回來後交還
 game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
 game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
@@ -72,7 +78,9 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 3. 每人每拍都有一則 reveal。沒有情報的人收到 `kind: 'calm'`，動畫長度相同。
 4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
 
-夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。占星師點一顆月石會看到兩顆。
+夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。預言家點一顆月石會看到兩顆。
+
+實際輸出的 view 範例：[`src/engine/samples.json`](src/engine/samples.json)。`prompt.ability` 是 `look` 時 `max` 為 0，代表按住看牌；夜晚能力代號見 `src/engine/abilities.js`。`result.winners` 可能是空陣列（沒有人贏）。
 
 ### action
 
@@ -127,19 +135,24 @@ room = { code, me, isHost, players: [{ id, name, profile, online, isBot, isHost,
   now(),                        // 房主時鐘，倒數一律用它
   sendAction(action),           // → { ok, error }
   sendChat({ text, to }),       // 只用在大廳。遊戲中的對話走 sendAction 的 say / whisper / claim
-  sendClip(...), setProfile(), leave(), on(event, fn), voice }
-// 事件：players view chat clip status comms closed
+  sendClip(...), setProfile(), leave(), on(event, fn),
+  settings, clips, voice, video }
+// 事件：players view chat clip status settings comms closed
 
 // 房主專用
 room.onAction((playerId, action) => result)
 room.setViewProvider((id) => game.viewFor(id, now)); room.pushViews()
 room.setLocked(true); room.addBot(); room.removePlayer(id); room.saveState(json)
-room.setComms({ voice, chat, whisper, silenced: [ids], groups: [[ids], [ids]] })
+room.setSettings({ mode, moon, together })   // 同步給所有人
+room.setComms({ voice, video, chat, whisper, silenced: [ids], groups: [[ids], [ids]] })
 
-room.voice = { join(), leave(), setMuted(b), setVolume(id, 0..1), on('speaking', fn) }
+room.voice = { join(), leave(), setMuted(b), setVolume(id, 0..1), resume(), on('speaking' | 'blocked', fn) }
+room.video = { start(), stop(), flip(), active, self, streams: { id: MediaStream }, on('streams' | 'state', fn) }
 createClipRecorder() → { start(), stop() → Promise<{ clipId, mime, data, ms }>, play(clip) }  // 最長 15 秒
 speak(text, { voiceSeed })      // 用裝置內建中文語音唸出訊息
 ```
+
+`together` 變成 true 時，所有人的通話和鏡頭自動關掉，之後仍可手動開啟。`sendClip` 會先問引擎能不能送。錯誤代碼的中文在 `ERROR_TEXT`。
 
 被噤聲時麥克風必須真的停送，不能只改圖示。同組以外的人的聲音必須靜音。遊戲中的對話只有一個來源：`view.log`，這樣電腦玩家也聽得到。
 
@@ -157,8 +170,9 @@ state = {
   view: null | 引擎的 view,
   lobbyLog: [{ id, at, from, text }],
   voice: { mic, denied, levels: { id: 0..1 } },
+  video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
-  net: { status, error? }
+  net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
 
@@ -166,10 +180,11 @@ dispatch 事件：
 
 ```js
 { type: 'solo' }                    // 立刻和電腦玩
-{ type: 'create', name } { type: 'join', name, code } { type: 'leave' }
-{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'start' } { type: 'again' }
+{ type: 'create', name } { type: 'join', name, code } { type: 'leave' } { type: 'retry' }
+{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'roleNames', names: { [roleId]: string } }   // 房主自訂稱呼，整份送出，空白代表預設
+{ type: 'start' } { type: 'again' }
 { type: 'act', action }             // 原樣交給引擎
-{ type: 'mic', on } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
+{ type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
 { type: 'guide' }
 ```
@@ -182,14 +197,19 @@ dispatch 事件：
 
 ```js
 icon(name)                                   // 角色能力、月相、按鈕的 SVG
-createRoleDemo(roleId)                       // 約 3 秒、沒有文字的能力循環動畫
+createRoleDemo(roleId) → { el, play, pause, destroy }  // 4 秒、沒有文字的能力循環動畫
 createPicker({ layer, anchorOf, onCommit })  // 點選層。光圈轉滿就生效，轉滿前再點一次取消
+  .update({ prompt, turn, live, labelOf, selected, decoys })  // 每次 render 都可呼叫。投票傳 live: true
+  // decoys：看起來相同但點了不會選取的目標，讓夜晚每個角色看到的光圈一樣
+createPeek({ layer, anchorOf, onOpen, onClose })       // 按住才看。身分和夜晚結果都用它
 createCoach({ layer, anchorOf })             // 手形提示
 startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
+- 整局只有兩個手勢：點一下選人、按住才看。按住翻開的內容要往手指上方浮起。
+- 第一次開啟遊戲時自動播放互動教學，之後由 `guide` 按鈕開啟。
 - 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
-- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic chat clip ready guide again`。
+- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic camera chat clip ready guide again`。
 - 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。
 
 ## 美術檔案

@@ -1,0 +1,230 @@
+// 電腦玩家。只看自己的 view 做決定，和真人拿到一樣多的資訊。
+import { isWolf, teamOf } from './abilities.js';
+import { infer, readAccusations, readClaims } from './belief.js';
+import { PEACE } from './judge.js';
+import { line, nameOf, readText } from './speech.js';
+
+const SECOND = 1000;
+const slot = (id) => `p:${id}`;
+const between = (rng, a, b) => a + rng.next() * (b - a);
+
+export function nextBotTime(s) {
+  return Math.min(Infinity, ...Object.values(s.bots ?? {}).flatMap((b) => b.plan.map((p) => p.at)));
+}
+
+// 進入新階段時，替每個電腦玩家排好這個階段要做的事
+export function planBots(s, rng, now, only) {
+  s.bots ??= {};
+  for (const p of s.players) {
+    if (only && !only.includes(p.id)) continue;
+    if (!p.isBot) { delete s.bots[p.id]; continue; }
+    const bot = s.bots[p.id] ??= { plan: [], replies: 0 };
+    if (s.phase === 'deal') { bot.replies = 0; bot.story = null; }
+    bot.plan = [];
+    const add = (what, a, b) => bot.plan.push({ what, at: now + between(rng, a, b) });
+    const left = s.endsAt === null ? 0 : s.endsAt - now;
+    if (s.phase === 'night' && s.step.kind === 'tap') add('tap', 1.5 * SECOND, Math.min(6 * SECOND, left * 0.6));
+    if (s.phase === 'day') {
+      add('claim', left * 0.05, left * 0.4);
+      add('accuse', left * 0.45, left * 0.7);
+      add('accuse', left * 0.75, left * 0.92);
+      if (rng.next() < 0.35) add('whisper', left * 0.4, left * 0.8);
+    }
+    if (s.phase === 'vote') add('vote', 2 * SECOND, Math.min(12 * SECOND, left * 0.7));
+    bot.plan.sort((a, b) => a.at - b.at);
+  }
+}
+
+export function runBots(s, rng, now, act, viewFor) {
+  let busy = false;
+  const limit = Math.min(now, s.endsAt ?? now);
+  for (const [id, bot] of Object.entries(s.bots ?? {})) {
+    if (!bot.plan.length || bot.plan[0].at > limit) continue;
+    const { what, at, ...detail } = bot.plan.shift();
+    busy = true;
+    const step = { view: viewFor(s, id, at), rng, bot, id, do: (action) => act(id, action, at), detail };
+    if (DO[what](step) === 'later') {
+      bot.plan.push({ what, ...detail, at: at + 5 * SECOND });
+      bot.plan.sort((a, b) => a.at - b.at);
+    }
+  }
+  return busy;
+}
+
+// 被點名、被問、收到悄悄話時回應
+export function botsHeard(s, rng, entry, now) {
+  if (s.phase !== 'day' || !entry.text) return;
+  const speaker = s.players.find((p) => p.id === entry.from);
+  if (!speaker || speaker.isBot) return;
+  const { accuse, asked } = readText(entry.text, s.players, entry.from);
+  for (const p of s.players) {
+    if (!p.isBot || (entry.hears && !entry.hears.includes(p.id))) continue;
+    if (entry.to && entry.to !== p.id) continue;
+    const bot = s.bots[p.id];
+    const kind = accuse === p.id ? 'defend' : asked.includes(p.id) || entry.to === p.id ? 'answer' : null;
+    if (!kind || bot.replies >= 3) continue;
+    bot.replies++;
+    bot.plan.push({ what: 'reply', kind, to: entry.to ? entry.from : null, at: now + between(rng, 2, 5) * SECOND });
+    bot.plan.sort((a, b) => a.at - b.at);
+  }
+}
+
+const others = (view) => view.players.filter((p) => p.id !== view.me.id);
+const nameIn = (view, id) => nameOf(slot(id), view.players);
+
+// 現在該替哪一邊打算
+function goalOf(view, mind) {
+  if (view.me.initial === 'drunk' && view.me.role === 'drunk') return 'village';
+  const best = Object.entries(mind.self).sort((a, b) => b[1] - a[1])[0];
+  return best[1] > 0.6 ? best[0] : teamOf(view.me.role);
+}
+
+const DO = {
+  tap({ view, rng, do: act }) {
+    const { ability, targets } = view.prompt;
+    act({ type: 'pick', targets: [chooseTap(view, ability, targets, rng)] });
+  },
+
+  claim({ view, rng, bot, do: act }) {
+    if (!view.comms.canText) return 'later';
+    const mind = infer(view, rng, { steps: 600 });
+    const goal = goalOf(view, mind);
+    bot.story = goal === 'village' ? view.me.truth : makeStory(view, goal, mind, rng);
+    if (goal === 'scapegoat' && rng.next() < 0.6) act({ type: 'say', text: line('goat', rng) });
+    act(bot.story);
+    return undefined;
+  },
+
+  accuse({ view, rng, do: act }) {
+    const mind = infer(view, rng);
+    const goal = goalOf(view, mind);
+    const target = chooseTarget(view, goal, mind, rng);
+    const chance = target ? mind.wolf[target] ?? 0 : 0;
+    const talk = view.comms.canText;
+    if (!target || (goal === 'village' && chance < 0.3)) {
+      if (talk && goal === 'village' && mind.clear > 0.5) act({ type: 'say', text: line('peace', rng) });
+      return;
+    }
+    if (view.players.find((p) => p.id === view.me.id).point !== target) act({ type: 'point', target: slot(target) });
+    if (talk && rng.next() < 0.6) act({ type: 'say', text: line(chance > 0.75 ? 'sure' : 'accuse', rng, nameIn(view, target)) });
+  },
+
+  whisper({ view, rng, do: act }) {
+    if (!view.comms.whispersLeft || !view.comms.audience.length) return;
+    const mind = infer(view, rng, { steps: 800 });
+    const target = chooseTarget(view, goalOf(view, mind), mind, rng);
+    const friends = view.comms.audience.filter((id) => id !== target);
+    if (!target || !friends.length) return;
+    const to = friends.sort((a, b) => (mind.wolf[a] ?? 0) - (mind.wolf[b] ?? 0))[0];
+    act({ type: 'whisper', to, text: line('whisper', rng, nameIn(view, target)) });
+  },
+
+  reply({ view, rng, bot, detail, do: act }) {
+    if (!view.comms.canText) return;
+    if (detail.to && view.comms.whispersLeft && view.comms.audience.includes(detail.to)) {
+      act({ type: 'whisper', to: detail.to, text: line('answer', rng) });
+      return;
+    }
+    const told = readClaims(view)[view.me.id];
+    if (!told) {
+      DO.claim({ view, rng, bot, do: act });
+      bot.plan = bot.plan.filter((p) => p.what !== 'claim');
+    } else act({ type: 'say', text: line(detail.kind, rng) });
+  },
+
+  vote({ view, rng, do: act }) {
+    const mind = infer(view, rng, { steps: 2500 });
+    const goal = goalOf(view, mind);
+    const target = chooseTarget(view, goal, mind, rng);
+    const calm = goal === 'village' && (!target || mind.clear > 0.5);
+    act({ type: 'pick', targets: [calm ? PEACE : target ? slot(target) : PEACE] });
+  },
+};
+
+function chooseTap(view, ability, targets, rng) {
+  const wolves = view.reveals.filter((r) => r.kind === 'pack' || r.kind === 'masters').flatMap((r) => r.targets);
+  const outsiders = targets.filter((t) => !wolves.includes(t));
+  const pool = targets.filter((t) => t.startsWith('c:'));
+  const people = targets.filter((t) => t.startsWith('p:'));
+  if (ability === 'see') return rng.pick(rng.next() < 0.7 || !pool.length ? people : pool);
+  if (['sniff', 'hush', 'omen', 'lantern'].includes(ability) && outsiders.length) return rng.pick(outsiders);
+  if (ability === 'suspect') {
+    // 已經知道是好人的就不猜
+    const open = targets.filter((t) => { const k = view.players.find((p) => slot(p.id) === t)?.known; return !k || isWolf(k); });
+    const sure = open.filter((t) => isWolf(view.players.find((p) => slot(p.id) === t).known ?? 'villager'));
+    return rng.pick(sure.length ? sure : open.length ? open : targets);
+  }
+  return rng.pick(targets);
+}
+
+function chooseTarget(view, goal, mind, rng) {
+  const accusations = readAccusations(view);
+  const heat = {};
+  for (const [from, to] of Object.entries(accusations)) {
+    if (from !== view.me.id) heat[to] = (heat[to] ?? 0) + (1 - (mind.wolf[from] ?? 0));
+  }
+  const n = view.players.length;
+  const list = others(view).map((p) => p.id);
+  let rate;
+  if (goal === 'village') {
+    rate = (id) => (mind.wolf[id] ?? 0) - 0.8 * (mind.goat[id] ?? 0) + 0.5 * (heat[id] ?? 0) / n;
+  } else if (goal === 'wolf') {
+    const crowd = infer(view, rng, { mine: false, steps: 800 }); // 猜大家怎麼想，把票帶過去
+    rate = (id) => (crowd.wolf[id] ?? 0) + (heat[id] ?? 0) / n - 3 * (mind.wolf[id] ?? 0) - (mind.goat[id] ?? 0);
+  } else rate = () => rng.next(); // 皮匠亂指一通
+  const ranked = list.map((id) => [rate(id) + rng.next() * 0.04, id]).sort((a, b) => b[0] - a[0]);
+  if (goal === 'wolf' && (mind.wolf[ranked[0][1]] ?? 0) > 0.9) return null; // 只剩同伴可投
+  return ranked[0][1];
+}
+
+// 編一個說得通的假身分
+function makeStory(view, goal, mind, rng) {
+  const me = view.me;
+  // 原本是村民、後來變成狼的人：身分照說，只藏住結果
+  if (goal === 'wolf' && teamOf(me.initial) === 'village' && me.truth) {
+    const cover = { ...me.truth };
+    if (me.initial === 'thief') cover.result = harmless(view, rng);
+    if (me.initial === 'insomniac') cover.result = 'insomniac';
+    return cover;
+  }
+  const taken = {};
+  for (const c of Object.values(mind.claims)) taken[c.role] = (taken[c.role] ?? 0) + 1;
+  const total = {};
+  for (const role of view.deck) total[role] = (total[role] ?? 0) + 1;
+  const sure = view.pool.map((c) => c.known).filter((r) => r && teamOf(r) === 'village');
+  const usable = Object.keys(total).filter((r) => teamOf(r) === 'village' && !['twins', 'rooster'].includes(r) && (taken[r] ?? 0) < total[r]);
+  const safe = usable.filter((r) => sure.includes(r));
+  const role = safe.length ? rng.pick(safe) : usable.length ? rng.pick(usable) : rng.pick(view.deck.filter((r) => teamOf(r) === 'village'));
+  return { type: 'claim', role, ...fakeProof(view, role, mind, rng) };
+}
+
+function harmless(view, rng) {
+  const plain = view.deck.filter((r) => teamOf(r) === 'village' && !['twins', 'rooster', 'thief'].includes(r));
+  return plain.length ? rng.pick(plain) : 'villager';
+}
+
+function fakeProof(view, role, mind, rng) {
+  const rivals = rng.shuffle(others(view).filter((p) => (mind.wolf[p.id] ?? 0) < 0.8).map((p) => slot(p.id)));
+  const anyone = rivals.length ? rivals : others(view).map((p) => slot(p.id));
+  switch (role) {
+    case 'seer': {
+      const seen = view.pool.find((c) => c.known);
+      if (seen && rng.next() < 0.5) return { targets: [seen.target], result: seen.known };
+      const target = anyone[0];
+      const said = mind.claims[target.slice(2)]?.role;
+      const frame = rng.next() < 0.45;
+      return { targets: [target], result: frame ? view.deck.find(isWolf) : said && teamOf(said) === 'village' ? said : harmless(view, rng) };
+    }
+    case 'thief': {
+      const said = mind.claims[anyone[0].slice(2)]?.role;
+      return { targets: [anyone[0]], result: said && teamOf(said) === 'village' ? said : harmless(view, rng) };
+    }
+    case 'trickster': return anyone.length > 1 ? { targets: anyone.slice(0, 2) } : { targets: [] };
+    case 'drunk': return { targets: [rng.pick(view.pool).target] };
+    case 'insomniac': return { targets: [], result: 'insomniac' };
+    case 'bellringer': return { targets: [], result: rng.int(3) };
+    case 'alchemist': return anyone.length > 1 ? { targets: anyone.slice(0, 2), result: rng.pick(['same', 'different']) } : { targets: [] };
+    default: return { targets: [] };
+  }
+}
+
