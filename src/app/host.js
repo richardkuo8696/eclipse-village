@@ -30,10 +30,10 @@ export function createHost({ now, onChange, seed = () => Math.floor(Math.random(
 
   return {
     get running() { return game !== null; },
-    start({ players, mode, moon, roleNames }) {
+    start({ players, mode, moon }) {
       game = createGame({
         players: players.map(({ id, name, isBot }) => ({ id, name, isBot: !!isBot })),
-        mode: fitMode(mode, players.length), moon, scores, roleNames, seed: seed(),
+        mode: fitMode(mode, players.length), moon, scores, seed: seed(),
       });
       away.clear();
       watcher = players[0].id;

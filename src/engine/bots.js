@@ -56,7 +56,7 @@ export function botsHeard(s, rng, entry, now) {
   if (s.phase !== 'day' || !entry.text) return;
   const speaker = s.players.find((p) => p.id === entry.from);
   if (!speaker || speaker.isBot) return;
-  const { accuse, asked } = readText(entry.text, s.players, entry.from, s.roleNames);
+  const { accuse, asked } = readText(entry.text, s.players, entry.from);
   for (const p of s.players) {
     if (!p.isBot || (entry.hears && !entry.hears.includes(p.id))) continue;
     if (entry.to && entry.to !== p.id) continue;
@@ -171,7 +171,7 @@ function chooseTarget(view, goal, mind, rng) {
   } else if (goal === 'wolf') {
     const crowd = infer(view, rng, { mine: false, steps: 800 }); // 猜大家怎麼想，把票帶過去
     rate = (id) => (crowd.wolf[id] ?? 0) + (heat[id] ?? 0) / n - 3 * (mind.wolf[id] ?? 0) - (mind.goat[id] ?? 0);
-  } else rate = () => rng.next(); // 替罪羊亂指一通
+  } else rate = () => rng.next(); // 皮匠亂指一通
   const ranked = list.map((id) => [rate(id) + rng.next() * 0.04, id]).sort((a, b) => b[0] - a[0]);
   if (goal === 'wolf' && (mind.wolf[ranked[0][1]] ?? 0) > 0.9) return null; // 只剩同伴可投
   return ranked[0][1];
