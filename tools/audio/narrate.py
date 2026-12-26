@@ -12,6 +12,10 @@ LINES = {
     'tap': '大家一起，點一下。', 'tap-more': '再來一次，點一下。', 'tap-lamp': '點一個人，送他一盞燈。',
     'look': '看看結果。', 'dawn': '天亮了。', 'dawn-lamp': '天亮了，看誰收到燈。', 'day': '誰是狼？大家開始討論。', 'hurry': '剩下三十秒。',
     'vote': '投票了，點一個人。', 'result': '投票結束，真相揭曉。',
+    # 多夜玩法。出局的人已經翻牌，但角色可由房主改名，所以不唸名稱
+    'night-again': '天黑了，大家一起點一下。', 'dawn-out': '天亮了，昨晚有人出局。', 'dawn-safe': '天亮了，昨晚大家都平安。',
+    'verdict-out': '投票結束，有人出局。', 'verdict-none': '投票結束，沒有人出局。',
+    'shot': '出局的人，可以帶走一個人。', 'shot-out': '又有一個人出局。', 'shot-none': '沒有人被帶走。', 'finish': '遊戲結束，真相揭曉。',
     'village': '村民贏了！', 'wolf': '狼人贏了！', 'scapegoat': '騙過全村的人，贏了！', 'none': '沒有人贏。', 'many': '不只一邊贏了！',
 }
 
@@ -21,7 +25,10 @@ if __name__ == '__main__':
     tts = s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(num_threads=2, kokoro=s.OfflineTtsKokoroModelConfig(
         model=d + 'model.onnx', voices=d + 'voices.bin', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data',
         dict_dir=d + 'dict', lexicon=f'{d}lexicon-us-en.txt,{d}lexicon-zh.txt'))))
+    only = sys.argv[4:]  # 只重錄這幾句；留空就全部
     for name, text in LINES.items():
+        if only and name not in only:
+            continue
         a = tts.generate(text, sid=sid, speed=0.88)
         x = resample_poly(np.array(a.samples), 44100, a.sample_rate)
         loud = np.flatnonzero(np.abs(x) > 0.012)

@@ -46,6 +46,64 @@ test('同桌的夜晚，所有裝置都沒有操作音效', () => {
   assert.equal(personalAllowed({ together: true, phase: 'vote' }), true);
   assert.equal(personalAllowed({ together: false, phase: 'night' }), true);
 });
+/** 玩一局多夜玩法。真人都不動手，由時間推進；bots 是電腦 */
+function listenLong(seed, { n = 10, humans = 3, rush = false } = {}) {
+  const people = Array.from({ length: n }, (_, i) => ({ id: `x${i}`, name: `x${i}`, isBot: i >= humans }));
+  const ids = people.map((p) => p.id);
+  const game = createGame({ players: people, mode: 'long', seed });
+  const part = (id, now) => publicPart({ room: { players: people, me: id, hostId: 'x0', together: false }, view: game.viewFor(id, now) });
+  const heard = Object.fromEntries(ids.map((id) => [id, []]));
+  game.start(0);
+  const prev = Object.fromEntries(ids.map((id) => [id, publicPart({ room: { players: people, me: id, hostId: 'x0' }, view: null })]));
+  let rushed = false;
+  for (let now = 0; now < 9_000_000; now += 250) {
+    game.tick(now);
+    if (rush && !rushed && game.viewFor('x0', now).long.canRush) rushed = game.act('x0', { type: 'rush' }, now).ok;
+    for (const id of ids) {
+      const next = part(id, now);
+      if (stageOf(prev[id]) !== stageOf(next)) heard[id].push({ now, rushed, stage: stageOf(next), fell: next.long.fell, music: musicFor(next), cues: cuesFor(prev[id], next), count: countdownFor(next) });
+      prev[id] = next;
+    }
+    if (prev.x0.phase === 'result') return heard;
+  }
+  throw new Error('沒有玩到結果');
+}
+const lines = (entry) => entry.cues.filter((c) => c.type === 'say').map((c) => c.name);
+
+test('多夜玩法：不論角色、是否出局，聲音完全相同，且每句都用得到', () => {
+  const said = new Set();
+  for (let seed = 1; seed <= 24; seed++) {
+    const heard = listenLong(seed, { n: 6 + (seed % 7) });
+    for (const id of Object.keys(heard)) assert.deepEqual(heard[id], heard.x0, `${seed} ${id}`);
+    heard.x0.flatMap(lines).forEach((l) => said.add(l));
+    for (const c of heard.x0.flatMap((e) => e.cues)) assert.ok({ sfx: PUBLIC, say: LINES, music: Object.keys(LOOPS) }[c.type].includes(c.name), c.name);
+  }
+  for (const l of ['open', 'night-again', 'dawn-out', 'dawn-safe', 'verdict-out', 'verdict-none', 'shot', 'finish']) assert.ok(said.has(l), l);
+  assert.ok(said.has('shot-out') || said.has('shot-none'));
+  assert.ok(!['result', 'dawn', 'dawn-lamp', 'tap-lamp'].some((l) => said.has(l)));
+});
+test('多夜玩法：每晚只宣布一次天黑，出局與否說得正確', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const all = listenLong(seed).x0;
+    all.forEach((e, i) => {
+      const first = e.stage.startsWith('night') && !all[i - 1].stage.startsWith('night');
+      assert.equal(e.cues.some((c) => c.name === 'nightfall'), first, e.stage);
+      const expected = { dawn: ['dawn-safe', 'dawn-out'], verdict: ['verdict-none', 'verdict-out'], 'dawn::after': ['shot-none', 'shot-out'], 'verdict::after': ['shot-none', 'shot-out'] }[e.stage];
+      if (expected) assert.deepEqual(lines(e), [expected[Number(e.fell)]]);
+    });
+  }
+});
+test('多夜玩法：快轉時不播提示，到結局才恢復', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const fast = listenLong(seed, { humans: 1, rush: true }).x0.filter((e) => e.rushed);
+    for (const e of fast) {
+      if (e.stage === 'result') assert.ok(lines(e).includes('finish'));
+      else { assert.equal(e.music, 'night'); assert.deepEqual([...e.cues, ...e.count], []); checked++; }
+    }
+  }
+  assert.ok(checked > 0);
+});
 test('一局會用到每一種夜晚提示，且都有檔案', () => {
   const { a } = listen(['a']);
   const cues = a.flatMap(([, , c, d]) => [...c, ...d]);

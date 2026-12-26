@@ -1,4 +1,4 @@
-"""音效與過場短曲。執行：python tools/audio/sfx.py docs/assets/audio"""
+"""音效與過場短曲。執行：python tools/audio/sfx.py docs/assets/audio [名稱…]"""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -109,6 +109,10 @@ def out():
 def swap():
     s = band(12); run(s, 'harp', 0.02, 'D5 F5 A5 C6', 0.05, 0.6, 58)
     return s.render(0.9) + fit(air(0.55, 500, 3200, lambda u: 0.16 * np.sin(np.pi * u) ** 2, pan=(-0.9, 0.9)), 0.9), 0.2
+def arrow():
+    """箭離弦、飛過、命中"""
+    s = band(18); s.add('pizz', 0, 'D3', 0.2, 118); s.add('wood', 0.42, 'G4', 0.1, 100); s.add('timp', 0.42, 'A2', 0.6, 90)
+    return s.render(1.0) + fit(air(0.42, 900, 5200, lambda u: 0.22 * np.sin(np.pi * u) ** 1.5, pan=(-0.9, 0.9)), 1.0), 0.2
 def win_village():
     s = band(13, 60)
     run(s, 'harp', 0, 'C4 F4 A4 C5 F5 A5 C6 F6', 0.05, 1.5, 70, 3)
@@ -146,20 +150,137 @@ def win_none():
     s = band(16); run(s, 'box', 0, 'A5 D6 E6 C6 G5', 0.34, 1.6, 74); chord(s, 'str', 0, 'D4 G4 A4', 1.7, 50); chord(s, 'str', 1.7, 'C4 E4 G4 D5', 2.4, 50)
     return s.render(4.8), 0.4
 
+# ── 出局演出。每段都是 0 秒蓄力、0.9 命中、1.45 膝蓋著地、2.0 倒地、3.2 結束，和 src/ui 的動畫一致 ──
+HIT, KNEE, FALL, KILL = 0.9, 1.45, 2.0, 3.2
+
+
+def put(x, at, y, gain=1.0):
+    """把 y 疊到 x 的第 at 秒"""
+    i = int(at * SR)
+    n = min(len(y), len(x) - i)
+    x[i:i + n] += y[:n] * gain
+
+
+def thud(top, low, decay, seconds=0.7, dirt=0.8, seed=1):
+    """悶響：音高快速下墜的低音，加上一點中頻讓手機喇叭也聽得到"""
+    x = t(seconds)
+    hz = low + (top - low) * np.exp(-x * 26)
+    y = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(hz) / SR)) * np.exp(-x * decay)
+    grit = filt(np.random.default_rng(seed).normal(size=len(x)), 'band', [160, 1100]) * np.exp(-x * decay * 2.4)
+    return stereo((y * 0.6 + grit * dirt) * np.minimum(1, x / 0.002))
+
+
+def crack(seconds, lo, hi, decay, seed=2):
+    """短促的寬頻爆裂聲"""
+    x = t(seconds)
+    y = filt(np.random.default_rng(seed).normal(size=(len(x), 2)), 'band', [lo, hi])
+    return y * (np.exp(-x * decay) * np.minimum(1, x / 0.001))[:, None]
+
+
+def stage(charge=0.16, seed=20):
+    """共用的底：蓄力的低頻、膝蓋著地、倒地悶響與衣物聲"""
+    x = np.zeros((int(KILL * SR), 2))
+    u = t(HIT)
+    k = u / HIT
+    hum = np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(62 + 34 * k ** 2) / SR))
+    put(x, 0, stereo(hum * k ** 2.2 * charge))
+    put(x, 0, air(HIT, 140, 700, lambda q: charge * 0.9 * q ** 3, seed))
+    put(x, KNEE, thud(170, 70, 20, seed=seed + 1), 0.30)
+    put(x, FALL, thud(150, 52, 11, seed=seed + 2), 0.55)
+    put(x, FALL - 0.12, air(0.4, 300, 1800, lambda q: 0.05 * np.sin(np.pi * q) ** 2, seed + 3))
+    return x
+
+
+def ring(partials, seconds, decay, gain):
+    x = t(seconds)
+    return stereo(sum(np.sin(2 * np.pi * f * x + i) * np.exp(-x * decay * (1 + 0.25 * i)) for i, f in enumerate(partials)) * gain * np.minimum(1, x / 0.003), 0.1)
+
+
+def kill_vote():
+    """月光巨刃：金屬微光聚集，斬下"""
+    x = stage()
+    glow = ring([1180, 1765, 2630, 3490], HIT, 0.4, 0.02) * (t(HIT) / HIT)[:, None] ** 2
+    put(x, 0, glow)
+    put(x, HIT - 0.24, air(0.26, 700, 5200, lambda q: 0.42 * q ** 2, 31, (0.9, -0.2)))
+    put(x, HIT, thud(230, 58, 8, 0.9, seed=32), 1.0)
+    put(x, HIT, crack(0.3, 1800, 9000, 22, 33), 0.42)
+    put(x, HIT, ring([742, 1187, 1911, 2893, 4120], 1.2, 5, 0.09))
+    s = band(21); chord(s, 'low', HIT, 'D2 A2 D3', 0.7, 104); s.add('timp', HIT, 'D2', 1, 118)
+    return x + s.render(KILL) * 0.55, 0.28
+
+
+def kill_bite():
+    """低吼、撲上來、一口咬下"""
+    x = stage(0.09, 40)
+    n = t(HIT)
+    q = n / HIT
+    hz = 74 + 30 * q + 5 * np.sin(2 * np.pi * 6 * n)
+    saw = 2 * ((np.cumsum(hz) / SR) % 1) - 1
+    rough = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(hz * 0.36) / SR))
+    raw = saw * filt(rough, 'low', 200) + 0.25 * np.random.default_rng(41).normal(size=len(n))
+    voice = sum(g * filt(raw, 'band', b) for g, b in ((1, [180, 420]), (0.8, [560, 900]), (0.35, [1500, 2300])))
+    put(x, 0, stereo(np.tanh(voice * 1.6) * (0.12 + 0.88 * q ** 1.6) * np.interp(n, [0, 0.06, HIT - 0.03, HIT], [0, 1, 1, 0]) * 1.1))
+    put(x, HIT - 0.2, air(0.22, 400, 2600, lambda v: 0.34 * v ** 2, 42, (-0.8, 0)))
+    put(x, HIT, thud(260, 66, 10, 0.8, seed=43), 1.0)
+    put(x, HIT, crack(0.07, 1200, 5200, 70, 44), 0.75)
+    put(x, HIT + 0.055, crack(0.07, 900, 4200, 80, 45), 0.5)
+    for i in range(3):
+        put(x, HIT + 0.02 + i * 0.035, air(0.16, 1800, 6500, lambda v: 0.16 * (1 - v) ** 2, 46 + i, (-0.6 + i * 0.5, 0.2 + i * 0.4)))
+    return x, 0.18
+
+
+def kill_shot():
+    """扳開擊錘，槍響，回音傳過山谷"""
+    x = stage(0.12, 60)
+    for at, g in ((0.34, 0.22), (0.47, 0.3)):
+        put(x, at, crack(0.04, 1500, 6000, 130, 61), g)
+        put(x, at, ring([2100, 3300], 0.09, 45, 0.03))
+    boom = crack(0.7, 90, 9000, 13, 62) * 0.62
+    put(x, HIT, boom)
+    put(x, HIT, crack(0.05, 2500, 12000, 60, 63), 0.7)
+    put(x, HIT, thud(300, 55, 7, 1.0, seed=64), 1.0)
+    for d, g, top in ((0.33, 0.26, 2200), (0.71, 0.15, 1500), (1.18, 0.09, 1000)):
+        put(x, HIT + d, filt(boom, 'low', top), g)
+    return x, 0.34
+
+
+def kill_poison():
+    """冒泡、倒抽一口氣、慢慢無力"""
+    x = stage(0.1, 80)
+    rng = np.random.default_rng(81)
+    for at in np.concatenate([rng.uniform(0, 0.85, 15), rng.uniform(1.1, 1.9, 7)]):
+        d = rng.uniform(0.05, 0.11)
+        n = t(d)
+        f = rng.uniform(320, 760) * (1 + 1.3 * n / d)
+        put(x, at, stereo(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * n / d) ** 1.5 * rng.uniform(0.03, 0.07), rng.uniform(-0.6, 0.6)))
+    n = t(0.34)
+    noise = np.random.default_rng(82).normal(size=len(n))
+    gasp = sum(g * filt(noise, 'band', b) for g, b in ((1, [650, 1150]), (0.8, [1700, 2600]), (0.35, [3200, 5000])))
+    put(x, HIT, stereo(gasp * np.interp(n, [0, 0.03, 0.24, 0.34], [0, 0.7, 1, 0]) * 0.6))
+    put(x, HIT, crack(0.16, 500, 3600, 30, 84), 0.6)
+    put(x, HIT, thud(210, 60, 9, 0.9, seed=83), 1.0)
+    n = t(1.1)
+    sink = np.sin(2 * np.pi * np.cumsum(np.interp(n, [0, 1.1], [392, 185]) * (1 + 0.02 * np.sin(2 * np.pi * 7 * n))) / SR)
+    put(x, HIT + 0.05, stereo(sink * np.exp(-n * 2.2) * 0.09, -0.2))
+    s = band(22); chord(s, 'choir', HIT, 'D4 Eb4 A4', 0.8, 92); chord(s, 'str', HIT, 'D3 G#3', 0.7, 90)
+    return x + s.render(KILL) * 0.6, 0.26
+
 
 SOUNDS = {f.__name__.replace('_', '-'): f for f in (
     tap, confirm, cancel, click, join, leave, message, title, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
-    reveal, out, swap, win_village, win_wolf, win_scapegoat, win_none)}
-QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6}
+    reveal, out, swap, arrow, win_village, win_wolf, win_scapegoat, win_none, kill_vote, kill_bite, kill_shot, kill_poison)}
+QUIET = {'kill-vote': -2, 'kill-bite': -2, 'kill-shot': -2, 'kill-poison': -2, 'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6, 'arrow': -6}
 
 
 def make(name):
     x, wet = SOUNDS[name]()
     x = filt(reverb(x, wet=wet, seconds=min(2.4, 0.4 + len(x) / SR * 0.5)), 'high', 40)
+    if name.startswith('kill'):  # 壓平尖峰，手機喇叭才有份量
+        x = np.tanh(x * 1.8 / np.abs(x).max())
     long = len(x) > 2.3 * SR
     save(fade_out(x, min(0.8, len(x) / SR * 0.3)), f'{sys.argv[1]}/{name}.mp3', peak=QUIET.get(name, -3), kbps=64 if long else 48, mono=not long)
 
 
-if __name__ == '__main__':
+if __name__ == '__main__':  # 後面可以只列要重做的名稱
     with ProcessPoolExecutor(4) as pool:
-        list(pool.map(make, SOUNDS))
+        list(pool.map(make, sys.argv[2:] or SOUNDS))
