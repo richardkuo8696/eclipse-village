@@ -15,7 +15,7 @@ const MIC = `<rect ${F} x="16" y="3" width="16" height="26" rx="8"/><path ${line
 const BUBBLE = `<path ${F} d="M10 6h28a7 7 0 0 1 7 7v15a7 7 0 0 1-7 7H24l-11 10v-10h-3a7 7 0 0 1-7-7V13a7 7 0 0 1 7-7Z"/>`;
 
 const icons = {
-  // ---- 16 個角色：畫的是「能做什麼」，不是長相 ----
+  // ---- 每個角色：畫的是「能做什麼」，不是長相 ----
   werewolf: WOLF,
   hushwolf: `<path ${F} d="M7 2 17 10H31L41 2 45 17V29a7 7 0 0 1-7 7H25L14 46V36H10a7 7 0 0 1-7-7V17Z"/>
     <path ${cut(4.5)} d="M17 17 31 30M31 17 17 30"/>`,
@@ -53,6 +53,10 @@ const icons = {
     <path ${C} d="M24 8.500l2 4.300 4.700.5-3.500 3.200 1 4.700-4.200-2.400-4.200 2.400 1-4.700-3.500-3.200 4.700-.5Z"/>
     <path ${line(3.4)} d="M15 44h.1M24 44h.1M33 44h.1"/>`,
 
+  witch: `<path ${F} fill-rule="evenodd" d="M8 2H18V6H16V15L23 32Q26 42 17 42H9Q0 42 3 32L10 15V6H8ZM13 38Q5 32 7 28 10 25 13 29 16 25 19 28 21 32 13 38Z"/>
+    <path ${F} fill-rule="evenodd" d="M30 2H40V6H38V15L45 32Q48 42 39 42H31Q22 42 25 32L32 15V6H30ZM35 23A7 7 0 0 0 31 36V39H39V36A7 7 0 0 0 35 23ZM32.500 28.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM37.500 28.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/>`,
+  guard: `<path ${F} fill-rule="evenodd" d="M24 2Q33 8 44 8 46 34 24 46 2 34 4 8 15 8 24 2ZM13 14V22L16 25V35H21V30A3 3 0 0 1 27 30V35H32V25L35 22V14H30V18H26.500V14H21.500V18H18V14Z"/>`,
+
   // ---- 月相 ----
   calm: MOON,
   bright: `<circle ${F} cx="24" cy="24" r="12"/><path ${line(4)} d="M24 3v3M24 42v3M3 24h3M42 24h3M9 9l2 2M37 37l2 2M39 9l-2 2M11 37l-2 2"/>`,
@@ -60,6 +64,10 @@ const icons = {
   swift: `<path ${F} d="M34 6A19 19 0 1 0 45 30 15 15 0 0 1 34 6Z"/><path ${F} stroke="var(--ev-cut)" stroke-width="2.500" d="M30 8 17 27h9l-4 16 17-22h-9l5-13Z"/>`,
   blood: `<path ${F} d="M24 2Q41 22 41 31a17 17 0 0 1-34 0Q7 22 24 2Z"/><path ${C} d="M29 19a11 11 0 1 0 6 15 9 9 0 0 1-6-15Z"/>`,
   twinfires: [12, 36].map((x) => `<path ${F} d="M${x} 6q11 12 10 22a10 10 0 0 1-20 0q0-7 5-10 2 4 3 4 4-7 2-16Z"/><path ${line(3.600)} d="M${x - 8} 44h16"/>`).join(''),
+
+  // ---- 女巫的藥 ----
+  heal: `<path ${F} d="M16 2H32V7H30V16Q44 21 44 32 44 46 24 46T4 32Q4 21 18 16V7H16Z"/><path ${cut(5)} d="M24 23V39M16 31H32"/>`,
+  poison: `<path ${F} d="M16 2H32V7H30V16Q44 21 44 32 44 46 24 46T4 32Q4 21 18 16V7H16Z"/><path ${C} d="M24 20a10 9 0 0 0-6 16v4h12v-4a10 9 0 0 0-6-16Z"/><circle ${F} cx="20" cy="29" r="2.600"/><circle ${F} cx="28" cy="29" r="2.600"/>`,
 
   // ---- 按鈕與狀態 ----
   tap: `<path fill="var(--ev-hand,#fff)" stroke="var(--ev-hand-edge,#1b1b2a)" stroke-width="2.500" stroke-linejoin="round" d="M17 24V7a4 4 0 0 1 8 0V19l1-1a4 4 0 0 1 7 2 4 4 0 0 1 6 3 3.500 3.500 0 0 1 5 3V34c0 8-6 12-13 12-6 0-9-2-12-6L8 30a4 4 0 0 1 6-5.500l3 3Z"/>`,
