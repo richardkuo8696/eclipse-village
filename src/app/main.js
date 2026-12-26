@@ -158,7 +158,10 @@ async function enter(connect, name) {
 
 function wireRoom() {
   room.on('players', () => { host?.syncOnline(room.players); refreshRoom(); });
-  room.on('view', (view) => store.set({ view }));
+  room.on('view', (view) => {
+    if (!store.get().room) refreshRoom();
+    if (store.get().room) store.set({ view }); // 重新整理後座位還沒到時先不畫，下一次更新很快就來
+  });
   room.on('chat', (entry) => store.set((s) => ({ lobbyLog: [...s.lobbyLog, entry].slice(-100) })));
   room.on('settings', refreshRoom);
   room.on('status', (status) => store.set({ net: { status } }));
