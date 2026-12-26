@@ -79,10 +79,26 @@ test('多夜：獵人被投出去可以帶走一個人', () => {
   assert.equal(game.next().step.kind, 'shot');
   assert.equal(game.view('x5').prompt.ability, 'shoot');
   assert.equal(game.view('x1').prompt.ability, 'look');
+  const hidden = game.view('x5').players.filter((p) => !p.out && p.id !== 'x5');
+  assert.ok(hidden.every((p) => p.known === null), '開槍前看不到別人的身分');
   game.picks({ x5: 'p:x0' });
   game.tick(game.at);
+  assert.ok(game.view('x5').players.every((p) => p.known), '開槍後才看得到');
   assert.deepEqual(game.view().step, { kind: 'after' });
   assert.deepEqual(game.view().long.news, ['x0']);
+});
+
+test('多夜：獵人開槍前，看不到其他出局的人說的話', () => {
+  const game = rig();
+  game.until('vote');
+  game.picks({ x0: 'p:x7', x1: 'p:x7', x3: 'p:x7' });
+  game.until('day');
+  game.next();
+  game.picks({ x0: 'p:x5', x1: 'p:x5', x2: 'p:x5', x3: 'peace' });
+  game.next(); game.next();
+  assert.equal(game.view('x5').prompt.ability, 'shoot');
+  assert.deepEqual(game.act('x7', { type: 'say', text: '玩家0是狼人' }, game.at), { ok: true });
+  assert.ok(!game.view('x5').log.some((e) => e.from === 'x7'));
 });
 
 test('多夜：同票或不投的人一樣多，沒有人出局', () => {
