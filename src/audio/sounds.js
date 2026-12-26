@@ -22,3 +22,7 @@ export const PUBLIC = ['join', 'leave', 'title', 'deal', 'nightfall', 'beat', 'v
 export const LINES = ['deal', 'open', 'tap', 'tap-more', 'tap-lamp', 'look', 'dawn', 'dawn-lamp', 'day', 'hurry', 'vote', 'result',
   'night-again', 'dawn-out', 'dawn-safe', 'verdict-out', 'verdict-none', 'shot', 'shot-out', 'shot-none', 'finish', // 多夜玩法
   'village', 'wolf', 'scapegoat', 'none', 'many'];
+
+/** 開場教學動畫的旁白，只由 demo() 播放，第一次呼叫時才下載 */
+export const INTRO = ['open', 'card', 'tap', 'look', 'swap', 'talk', 'vote', 'end',
+  'l-open', 'l-wolf', 'l-help', 'l-dawn', 'l-talk', 'l-vote', 'l-again', 'l-end', 'l-lose'].map((n) => `intro-${n}`);

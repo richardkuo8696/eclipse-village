@@ -12,6 +12,10 @@ audio.on('settings', (s) => …);
 
 `update(state)` 吃的就是 SPEC 裡介面的 `state`，不需要額外事件。瀏覽器要等玩家第一次點畫面後才會出聲，這裡已處理。
 
+## 教學動畫
+
+`audio.demo('say-intro-open')` 或 `audio.demo('nightfall')` 直接播放，不看遊戲階段。可用 `say-` 加上 `LINES`、`INTRO` 的名稱，以及 `PUBLIC` 的音效。新旁白會停掉上一句，`demo(null)` 全部停止。`INTRO` 的檔案到第一次呼叫時才下載。只給首頁的示範用，不要在一局進行中呼叫。
+
 ## 不洩漏身分
 
 - `cues.js` 的 `publicPart` 只挑公開資料，後面的程式拿不到 `me`、`prompt`、`reveals`。測試會用 20 局比對 6 位玩家聽到的聲音與時間完全相同。要新增聲音時不要繞過它。

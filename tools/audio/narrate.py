@@ -17,6 +17,13 @@ LINES = {
     'verdict-out': '投票結束，有人出局。', 'verdict-none': '投票結束，沒有人出局。',
     'shot': '出局的人，可以帶走一個人。', 'shot-out': '又有一個人出局。', 'shot-none': '沒有人被帶走。', 'finish': '遊戲結束，真相揭曉。',
     'village': '村民贏了！', 'wolf': '狼人贏了！', 'scapegoat': '騙過全村的人，贏了！', 'none': '沒有人贏。', 'many': '不只一邊贏了！',
+    # 開場教學動畫，只由 audio.demo() 播放
+    'intro-open': '村子裡，有人是狼人。', 'intro-card': '每個人都有一個祕密身分，只有自己看得到。', 'intro-tap': '天黑了。照畫面說的，點一個人。',
+    'intro-look': '點了他，就看到，他是狼人！', 'intro-swap': '小心！身分會被偷偷換走。', 'intro-talk': '天亮了。大家一起討論，誰是狼人？',
+    'intro-vote': '投票。點現在是狼人的那個人。', 'intro-end': '投中狼人，村民就贏了！',
+    'intro-l-open': '狼人殺，要玩好幾個晚上。', 'intro-l-wolf': '晚上，狼人會偷偷咬一個人。', 'intro-l-help': '其他人在夜裡，用自己的能力幫忙。',
+    'intro-l-dawn': '天亮了，有人出局。', 'intro-l-talk': '大家一起討論，誰是狼人？', 'intro-l-vote': '投票。票最多的人出局。',
+    'intro-l-again': '然後又天黑了，再來一夜。', 'intro-l-end': '狼人全部出局，村民贏了！', 'intro-l-lose': '狼人和其他人一樣多，狼人贏了！',
 }
 
 if __name__ == '__main__':
