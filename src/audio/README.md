@@ -5,8 +5,8 @@ import { createAudio } from '../audio/index.js';
 const audio = createAudio();
 store.subscribe(audio.update);        // 音樂、公開提示、旁白、倒數、壓低音量全部自動處理
 audio.play('tap');                    // 操作音效：tap confirm cancel click message
-audio.settings;                       // { on, music, sfx, voice }，音量 0..1
-audio.set({ on: false });             // 會記在這台裝置
+audio.settings;                       // { on, musicOn, music, sfx, voice }，音量 0..1
+audio.set({ musicOn: false });        // 只關背景音樂，音量設定會保留；on: false 是全部靜音。都會記在這台裝置
 audio.on('settings', (s) => …);
 ```
 
@@ -24,7 +24,7 @@ audio.on('settings', (s) => …);
 - 音樂以 32 kHz 解碼，同時只留一首（約 13 MB）。關掉聲音或手機切到背景時，整個音訊引擎會暫停。
 - 有人說話時音樂降到 22%，通話開著時 50%，錄語音訊息時靜音。
 
-揭曉的時間寫在 `cues.js` 的 `resultCues`，要和 `src/ui/index.js` 的 `results()` 一致。
+揭曉的時間寫在 `cues.js` 的 `REVEAL`，要和 `src/ui` 的 `results()`、`SWAP_MS` 一致，測試會檢查。
 
 ## 重新產生檔案
 
