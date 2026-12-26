@@ -22,6 +22,7 @@ import { claimText, nameOf } from './speech.js';
 const VERSION = 1;
 const WIN_POINTS = { village: 2, wolf: 3 };
 const FAST_DAY = 20 * 1000; // 沒有真人在場上時，討論縮短成這麼長
+const OUT_SHOW = 4 * 1000; // 每有一個人出局，多留給畫面演出的時間
 const RUSH = 1200; // 出局的人按「看結局」後，每一段的長度
 const no = (error) => ({ ok: false, error });
 const yes = { ok: true };
@@ -98,11 +99,14 @@ function enter(s, rng, phase, now, length, step = null) {
   s.step = step;
   s.since = now;
   let time = length;
+  if (['dawn', 'verdict'].includes(phase) && step?.kind !== 'shot') time += s.news.length * OUT_SHOW;
   if (phase === 'day' && nobodyPlaying(s)) time = Math.min(time, FAST_DAY);
   if (s.rush && length !== null) time = RUSH;
   const open = s.pace === 'wait' && !s.rush && !(phase === 'day' && (s.talk || nobodyPlaying(s)));
   s.endsAt = time === null || open ? null : now + time;
   s.done = {};
+  // 出局又沒有猜的人沒有結果可看，不用等他
+  if (step?.kind === 'vision') for (const id of Object.keys(s.out)) if (!s.taps[id][step.index]) s.done[id] = true;
   planLongBots(s, rng, now);
 }
 
