@@ -393,7 +393,7 @@ export function buildVillage(theme, material, { lite = false, ink = null } = {})
   const spotsT = flora.map(() => []);
   let guard = 0;
   let n = 0;
-  while (n < (lite ? 46 : 74) && guard++ < 900) {
+  while (n < (lite ? 34 : 74) && guard++ < 900) {
     const a = rnd() * TAU;
     const r = rnd.range(15.5, 38);
     const x = Math.cos(a) * r;
@@ -417,7 +417,7 @@ export function buildVillage(theme, material, { lite = false, ink = null } = {})
     im.receiveShadow = true;
     im.computeBoundingSphere();
     group.add(im);
-    if (ink) {
+    if (ink && !lite) {
       const line = new THREE.InstancedMesh(g, ink, im.count);
       line.instanceMatrix = im.instanceMatrix;
       line.boundingSphere = im.boundingSphere;
@@ -463,7 +463,7 @@ export function buildVillage(theme, material, { lite = false, ink = null } = {})
     im.computeBoundingSphere();
     group.add(im);
   };
-  scatter(merge(blade), lite ? 420 : 950, 7.2, 24, 0.8, 1.9);
+  scatter(merge(blade), lite ? 300 : 950, 7.2, 24, 0.8, 1.9);
   for (const col of theme.colors.flower) scatter(flowerGeo(col), lite ? 26 : 48, 7.6, 20, 0.9, 1.6);
 
   // 遠山

@@ -87,6 +87,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2148; ove
 .ev-ui .ev-btn { color: var(--ev-paper-ink); border: 3.5px solid var(--ev-line); background: linear-gradient(160deg, #fff 0 34%, var(--ev-paper) 34.5%); --ev-cut: var(--ev-paper); box-shadow: inset 0 -6px 0 var(--ev-paper-edge), 0 5px 0 var(--ev-line); font-size: 36px; }
 .ev-ui .ev-dock .ev-btn[aria-pressed="true"] { background: var(--ev-accent); --ev-cut: var(--ev-accent); box-shadow: inset 0 -6px 0 var(--ev-accent-edge), 0 5px 0 var(--ev-line); }
 
+/* 圖示都配字，一句話說明現在要做什麼 */
+.rb.sm { gap: 5px; } .rb.sm .rb-label { font-size: 13px; }
+.ev-ui .ev-dock .ev-btn { position: relative; margin-bottom: 26px; } .ev-ui .ev-dock .ev-btn::after { content: attr(aria-label); position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; white-space: nowrap; font-size: 16px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgb(40 20 60 / .55), 0 0 8px rgb(40 20 60 / .7); }
+.guide-line { position: absolute; left: 50%; top: calc(var(--safe-t) + 112px); transform: translateX(-50%); margin: 0; padding: 8px 18px; border-radius: 99px; font-size: 18px; line-height: 1.2; white-space: nowrap; background: var(--ev-paper); border: 3px solid var(--ev-line); }
+.now small { font-size: 14px; line-height: 20px; } .now { align-items: center; white-space: nowrap; }
+.cap { display: block; font-style: normal; font-size: 13px; line-height: 1.1; white-space: nowrap; text-align: center; margin-top: 4px; }
+.fate { display: grid; justify-items: center; } .fate .cap { color: #fff; margin-top: 2px; padding: 2px 7px; border-radius: 99px; background: var(--ev-line); }
+.mark.claim { font-size: 15px; background: var(--ev-paper); color: var(--ev-paper-ink); box-shadow: inset 0 0 0 2.5px var(--ev-line); }
+
 /* 頭上的東西 */
 .tags { position: absolute; inset: 0; isolation: isolate; }
 .tag { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -147,10 +156,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2148; ove
 .tile.on { background: var(--ev-accent); --ev-cut: var(--ev-accent); box-shadow: 0 4px 0 var(--ev-accent-edge); } .tile:disabled { opacity: .35; cursor: default; }
 .deck { display: grid; gap: 18px; padding-top: 30px; } .deck-show { display: grid; justify-items: center; gap: 7px; } .deck-show b { font-size: 26px; font-weight: 400; line-height: 1.1; } .deck-show small { font-size: 16px; }
 .deck-row, .claims { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.dk { position: relative; border: 0; padding: 0; background: none; border-radius: 50%; width: 52px; height: 52px; } .dk .face { width: 52px; height: 52px; font-size: 32px; }
+.dk { position: relative; border: 0; padding: 0; background: none; border-radius: 16px; width: 58px; display: grid; justify-items: center; align-content: start; } .dk .face { width: 52px; height: 52px; font-size: 32px; }
 .dk.on { outline: 4px solid var(--ev-accent); } .deck .dk .face { box-shadow: inset 0 0 0 4px var(--t); }
-.dk em { position: absolute; right: -5px; bottom: -3px; min-width: 21px; height: 21px; border-radius: 99px; background: var(--ev-paper-ink); color: #fff; font-style: normal; font-size: 14px; line-height: 21px; text-align: center; }
-.dk.true { background: var(--ev-good); color: #fff; --ev-cut: var(--ev-good); font-size: 27px !important; display: grid; place-items: center; }
+.dk em { position: absolute; right: 0; top: 34px; min-width: 21px; height: 21px; border-radius: 99px; background: var(--ev-paper-ink); color: #fff; font-style: normal; font-size: 14px; line-height: 21px; text-align: center; }
+.dk.true > .ic { width: 52px; height: 52px; border-radius: 50%; background: var(--ev-good); color: #fff; --ev-cut: var(--ev-good); font-size: 27px; box-shadow: inset 0 0 0 3px var(--ev-line); }
 
 /* 對話 */
 .chat { display: flex; flex-direction: column; gap: 12px; height: min(560px, 74%); padding-top: 48px; overflow: hidden; }
@@ -180,10 +189,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2148; ove
   .dock { justify-content: flex-end; right: var(--pad); left: auto; flex-direction: column-reverse; align-items: center; gap: 12px; } .dock .rb-label { display: none; } .dock > .rb { min-width: 0; }
   .side { right: auto; left: var(--pad); bottom: var(--safe-b); display: grid; } .home .row { gap: 34px; } .home .rb-label { font-size: 14px; }
   .home .logo { top: calc(var(--safe-t) + 4px); } .win { top: var(--safe-t); } .win-face { width: 58px; height: 58px; font-size: 36px; } .win b { font-size: 26px; } .rays { top: 35px; }
+  .guide-line { top: auto; bottom: 8px; font-size: 15px; padding: 5px 14px; } .rb.sm .rb-label, .now small { display: none; }
   .clock, .clock svg { width: 58px; } .clock svg { height: 58px; } .clock b { top: 13px; font-size: 22px; }
   .ev-ui .ev-dock { left: auto; right: var(--pad); translate: none; } .peek { top: 50%; }
   .sheet { border-radius: 28px; bottom: 8px; max-height: calc(100% - 16px); }
   .rb.xl { --d: 72px; } .rb.lg, .rb { --d: 60px; } .rb.sm { --d: 44px; } .logo { font-size: 62px; top: var(--safe-t); } .home-foot { gap: 10px; bottom: var(--safe-b); } }
-@media (max-height: 700px) and (orientation: portrait) { .side { display: flex; left: 0; right: 0; justify-content: center; bottom: calc(var(--safe-b) + 134px); } .side .rb.sm { --d: 44px; } .logo { font-size: 72px; } }
+@media (max-height: 700px) and (orientation: portrait) { .side { display: flex; left: 0; right: 0; justify-content: center; bottom: calc(var(--safe-b) + 134px); } .side .rb.sm { --d: 44px; } .side .rb-label { display: none; } .logo { font-size: 72px; } }
 @media (min-width: 1000px) and (min-height: 700px) { .rb { --d: 78px; } .rb.sm { --d: 58px; } .rb.lg { --d: 88px; } .rb.xl { --d: 114px; } .rb-label { font-size: 19px; } .ev-ui { --pad: 24px; } .dock { gap: 48px; } }
 @media (prefers-reduced-motion: reduce) { .ev-ui *, .ev-ui *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }

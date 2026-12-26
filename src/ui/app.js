@@ -4,10 +4,11 @@ import { createRoleDemo } from '../guide/index.js';
 import { MODES } from '../engine/index.js';
 import { MOONS } from '../shared/moons.js';
 import { ROLES, TEAMS } from '../shared/roles.js';
-import { html, Icon, Btn, Face } from './dom.js';
+import { html, Icon, Btn, Face, roleName, setRoleNames } from './dom.js';
 
 export function App(p) {
   const { state } = p;
+  setRoleNames(state.view?.roleNames);
   const phase = state.view?.phase ?? (state.room ? 'lobby' : 'home');
   const [sheet, setSheet] = useState(null);
   useEffect(() => setSheet(null), [phase]);
@@ -55,7 +56,7 @@ function Home({ state, dispatch }) {
                 <${Btn} name="door" label="加入" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
           </div>`}
     </div>
-    <${Btn} name="help" label="怎麼玩" class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+    <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
   </div>`;
 }
 
@@ -72,9 +73,9 @@ function Lobby({ state, dispatch, sheet, setSheet, scene }) {
   };
   return html`
     <div class="top">
-      <${Btn} name="close" label="離開" size="sm" onClick=${() => dispatch({ type: 'leave' })} />
+      <${Btn} name="close" label="離開" show size="sm" onClick=${() => dispatch({ type: 'leave' })} />
       ${room.code && html`<button type="button" class="code" onClick=${() => setSheet('invite')} aria-label=${`房號 ${room.code}，開啟邀請`}>${room.code}</button>`}
-      ${host ? html`<${Btn} name="gear" label="設定" size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
+      ${host ? html`<${Btn} name="gear" label="設定" show size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
     </div>
     <div class="dock">
       <${Btn} name="invite" label="邀請" show guide="invite" onClick=${invite} />
@@ -88,8 +89,8 @@ function Lobby({ state, dispatch, sheet, setSheet, scene }) {
         : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
     </div>
     <div class="side">
-      ${host && html`<${Btn} name="chat" label="文字聊天" size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
-      ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" />`}
+      ${host && html`<${Btn} name="chat" label="文字聊天" show size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
+      ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" show />`}
       <${Cam} state=${state} dispatch=${dispatch} />
       <${BackToFire} scene=${scene} />
     </div>
@@ -100,7 +101,7 @@ function Lobby({ state, dispatch, sheet, setSheet, scene }) {
 function BackToFire({ scene }) {
   const [away, set] = useState(false);
   useEffect(() => scene.onFrame(() => set(scene.shot === 'walk')), [scene]);
-  return away && html`<${Btn} name="fire" label="回到營火" size="sm" class="warm" onClick=${() => scene.setShot('ring')} />`;
+  return away && html`<${Btn} name="fire" label="回到營火" show size="sm" class="warm" onClick=${() => scene.setShot('ring')} />`;
 }
 
 function Mic({ state, dispatch, size = '', show, off }) {
@@ -111,8 +112,8 @@ function Mic({ state, dispatch, size = '', show, off }) {
 function Cam({ state, dispatch }) {
   const v = state.video;
   if (!v || !state.room?.code) return null;
-  return html`<${Btn} name=${v.active ? 'camera' : 'cameraOff'} label="鏡頭" size="sm" on=${v.active} class=${v.denied ? 'denied' : ''} guide="camera" onClick=${() => dispatch({ type: 'camera', on: !v.active })} />
-    ${v.active && matchMedia('(pointer: coarse)').matches && html`<${Btn} name="flip" label="切換前後鏡頭" size="sm" onClick=${() => dispatch({ type: 'flipCamera' })} />`}`;
+  return html`<${Btn} name=${v.active ? 'camera' : 'cameraOff'} label="鏡頭" show size="sm" on=${v.active} class=${v.denied ? 'denied' : ''} guide="camera" onClick=${() => dispatch({ type: 'camera', on: !v.active })} />
+    ${v.active && matchMedia('(pointer: coarse)').matches && html`<${Btn} name="flip" label="切換前後鏡頭" show size="sm" onClick=${() => dispatch({ type: 'flipCamera' })} />`}`;
 }
 
 function Sheet({ label, close, children, class: cls = '' }) {
@@ -195,9 +196,9 @@ function Tags({ state, scene, act, phase, seen }) {
       <div class="stack">
         ${fresh && phase !== 'result' && html`<div class="say">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : last.text}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
-        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
+        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
-          ${p.claim && html`<${Face} role=${p.claim} class="claim" />`}
+          ${p.claim && html`<span class="mark claim">${roleName(p.claim)}</span>`}
           ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
           ${p.silenced && html`<span class="mark"><${Icon} name="micOff" /></span>`}
         </div>` : null}
@@ -264,10 +265,11 @@ function Game(p) {
   const hush = v.comms && !v.comms.canVoice;
   return html`
     <div class="top">
-      <${Btn} name="close" label="離開" size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
+      <${Btn} name="close" label="離開" show size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
-      <${Btn} name="help" label="怎麼玩" size="sm" onClick=${() => setSheet("roles")} />
+      <${Btn} name="help" label="角色" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
+    ${phase !== 'result' && html`<p class="guide-line" role="status">${lineFor(v)}</p>`}
     ${phase === 'day' && html`<div class="dock">
       <${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
       ${state.room.code
@@ -276,12 +278,26 @@ function Game(p) {
       <${Btn} name="check" label="投票" show on=${!!me.ready} class="yes" guide="ready" onClick=${() => send({ type: 'ready' })} />
     </div>
     <div class="side">
-      ${state.room.code && html`<${Hold} state=${state} dispatch=${dispatch} size="sm" off=${hush} />`}
+      ${state.room.code && html`<${Hold} state=${state} dispatch=${dispatch} size="sm" show off=${hush} />`}
       <${Cam} state=${state} dispatch=${dispatch} /><${BackToFire} scene=${scene} />
     </div>`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
     ${peeking && html`<${Peek} v=${v} nameOf=${p.nameOf} scene=${scene} />`}
     ${p.sheet === 'roles' && html`<${Deck} v=${v} close=${() => setSheet(null)} />`}`;
+}
+/** 現在要做什麼，一句話。所有角色看到的字都一樣，旁人讀了也猜不出身分 */
+function lineFor(v) {
+  const kind = v.step?.kind;
+  if (v.phase === 'deal') return '按住自己，看你的身分';
+  if (v.phase === 'night') {
+    if (kind === 'open') return '天黑了，按住自己看看';
+    if (kind === 'vision') return '按住自己，看結果';
+    if (v.prompt?.done) return '選好了，等大家';
+    return v.step.index === v.step.total - 1 ? '點一個人，送他一盞燈' : '按住自己看任務，再點一個';
+  }
+  if (v.phase === 'dawn') return '天亮了，看誰收到燈';
+  if (v.phase === 'day') return '誰是狼？點一個人指他';
+  return '點一個人，投他出去';
 }
 let leaveAt = 0;
 /** 連點兩下才離開，避免誤觸，也不用跳出文字對話框 */
@@ -311,7 +327,7 @@ function Clock({ v }) {
       <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
       <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>
     <b>${s}</b>
-    ${v.phase === 'night' && v.step ? html`<span class="steps">${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} />${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</span>`}
+    ${v.phase === 'night' && v.step ? html`<span class="steps">${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} />${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} /><small>${MOONS[v.moon].name}</small>` : null}</span>`}
   </div>`;
 }
 
@@ -351,7 +367,7 @@ function Peek({ v, nameOf, scene }) {
   else if (kind === 'vision' || v.phase === 'dawn') body = html`<${Icon} name="calm" /><b>一夜無事</b>`;
   return html`<div class="peek">
     ${body ? html`<div class="news">${body}</div>` : html`<${Face} role=${role} full class="hero" />
-      <div class="peek-side"><b>${ROLES[role].name}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small></div>`}
+      <div class="peek-side"><b>${roleName(role)}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small></div>`}
     ${!body && known.length > 0 && html`<div class="known">${known.map((p) => html`<span>${chip(`p:${p.id}`, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
   </div>`;
 }
@@ -360,7 +376,7 @@ function News({ r, nameOf, scene }) {
   const role = (t) => r.roles?.[t] ?? (r.targets.length === 1 ? r.role : null);
   return html`
     ${r.kind === 'bells' && html`<span class="tally"><${Icon} name="swap" /><b class="num">${r.value}</b></span>`}
-    ${r.targets?.length > 0 && html`<div class="news-row">${r.targets.map((t) => html`<span class="news-one">${role(t) && html`<${Face} role=${role(t)} /><b>${ROLES[role(t)].name}</b>`}${chip(t, nameOf, scene)}</span>`)}</div>`}
+    ${r.targets?.length > 0 && html`<div class="news-row">${r.targets.map((t) => html`<span class="news-one">${role(t) && html`<${Face} role=${role(t)} /><b>${roleName(role(t))}</b>`}${chip(t, nameOf, scene)}</span>`)}</div>`}
     ${r.kind === 'compare' && html`<${Icon} name=${r.value === 'same' ? 'check' : 'close'} /><b>${r.value === 'same' ? '同一邊' : '不同邊'}</b>`}
     ${r.kind === 'steal' && html`<${Icon} name="swap" />`}`;
 }
@@ -370,8 +386,8 @@ function Deck({ v, close }) {
   const ids = [...new Set(v.deck)];
   const [open, setOpen] = useState(ids[0]);
   return html`<${Sheet} label="本局角色" close=${close} class="deck">
-    <div class="deck-show"><${Demo} role=${open} key=${open} /><b>${ROLES[open].name}</b><small>${ROLES[open].line}</small></div>
-    <div class="deck-row">${ids.map((id) => { const n = v.deck.filter((d) => d === id).length; return html`<button type="button" class=${`dk team-${ROLES[id].team} ${open === id ? 'on' : ''}`} aria-label=${ROLES[id].name} onClick=${() => setOpen(id)}><${Face} role=${id} />${n > 1 && html`<em>${n}</em>`}</button>`; })}</div>
+    <div class="deck-show"><${Demo} role=${open} key=${open} /><b>${roleName(open)}</b><small>${ROLES[open].line}</small></div>
+    <div class="deck-row">${ids.map((id) => { const n = v.deck.filter((d) => d === id).length; return html`<button type="button" class=${`dk team-${ROLES[id].team} ${open === id ? 'on' : ''}`} aria-label=${roleName(id)} onClick=${() => setOpen(id)}><${Face} role=${id} />${n > 1 && html`<em>${n}</em>`}<i class="cap">${roleName(id)}</i></button>`; })}</div>
   </${Sheet}>`;
 }
 
@@ -384,7 +400,7 @@ function Result({ state, dispatch, act }) {
   if (act < 3) return null;
   return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
       <span class="win-face"><${Icon} name=${{ village: 'villager', wolf: 'werewolf', scapegoat: 'scapegoat' }[teams[0]] ?? 'peace'} /></span>
-      <b>${teams.length ? `${teams.map((t) => TEAMS[t].name).join('、')}贏了` : '沒有人贏'}</b>
+      <b>${teams.length ? `${teams.map((t) => (t === 'scapegoat' ? roleName(t) : TEAMS[t].name)).join('、')}贏了` : '沒有人贏'}</b>
       ${won && html`<i class="rays" aria-hidden="true"></i>`}
     </div>
     <div class="dock">${host
@@ -419,12 +435,12 @@ function Chat({ state, dispatch, send, setSheet, scene }) {
         ${l.from && html`<span class="by">${name(l.from)}</span>`}
         <span class="txt">${l.kind === 'whisper' ? html`<${Icon} name="whisper" />${name(l.to)} ${l.text ?? ''}`
           : l.kind === 'clip' ? html`<button type="button" class="clip" onClick=${() => dispatch({ type: 'playClip', clipId: l.clipId })}><${Icon} name="play" />${Math.ceil((l.ms ?? 1000) / 1000)}″</button>`
-          : l.kind === 'claim' ? html`<${Face} role=${l.role} />${ROLES[l.role]?.name}` : l.text}</span>
+          : l.kind === 'claim' ? html`<${Face} role=${l.role} />${roleName(l.role)}` : l.text}</span>
       </div>`)}<span ref=${end}></span>
     </div>
     ${v && v.phase === 'day' && html`<div class="claims" role="group" aria-label="說自己是">
-      ${truth?.role && html`<button type="button" class="dk true" aria-label="說實話" onClick=${() => send({ ...truth, type: 'claim' })}><${Icon} name="chat" /></button>`}
-      ${deck.map((id) => html`<button type="button" class="dk" aria-label=${`我是${ROLES[id].name}`} onClick=${() => send({ type: 'claim', role: id })}><${Face} role=${id} /></button>`)}
+      ${truth?.role && html`<button type="button" class="dk true" aria-label="說實話" onClick=${() => send({ ...truth, type: 'claim' })}><${Icon} name="chat" /><i class="cap">說實話</i></button>`}
+      ${deck.map((id) => html`<button type="button" class="dk" aria-label=${`我是${roleName(id)}`} onClick=${() => send({ type: 'claim', role: id })}><${Face} role=${id} /><i class="cap">${roleName(id)}</i></button>`)}
     </div>`}
     ${v && v.phase === 'day' && v.comms?.whispersLeft > 0 && html`<div class="tos" role="group" aria-label="說悄悄話"><${Icon} name="whisper" />
       ${list.filter((p) => p.id !== me).map((p) => html`<button type="button" class=${`who ${to === p.id ? 'on' : ''}`} aria-pressed=${to === p.id} style=${`--c:${scene.colorOf(p.id)}`} onClick=${() => setTo(to === p.id ? null : p.id)}>${p.name}</button>`)}</div>`}
