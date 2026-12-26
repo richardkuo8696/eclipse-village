@@ -8,10 +8,8 @@ import { ROLES } from '../shared/roles.js';
 
 export const html = htm.bind(h);
 
-// 角色名稱：遊戲中以 view.roleNames 為準（含自訂名稱），沒有才讀預設
-let names = {};
-export const setRoleNames = (n) => { names = n ?? {}; };
-export const roleName = (id) => names[id] ?? ROLES[id]?.name ?? '';
+// 每次繪製時才讀，房主自訂稱呼後會立刻更新
+export const roleName = (id) => ROLES[id]?.name ?? '';
 
 const EXTRA = {
   voice: '<path d="M12 27v10M22 18v28M32 11v42M42 20v24M52 27v10" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>',

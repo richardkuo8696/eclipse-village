@@ -327,8 +327,11 @@ function props(theme, rnd) {
     paint(tube([[-2.2, -0.2, 0], [-2.3, 1.6, 0], [-2.0, 3.1, 0]], 0.3, 0.24, { seg: 14, rad: 10 }), c.wood[0], WOOD),
     paint(tube([[2.2, -0.2, 0], [2.3, 1.6, 0], [2.0, 3.1, 0]], 0.3, 0.24, { seg: 14, rad: 10 }), c.wood[0], WOOD),
     paint(tube([[-2.7, 3.0, 0], [-1.2, 3.55, 0], [1.2, 3.55, 0], [2.7, 3.0, 0]], 0.24, 0.24, { seg: 20, rad: 10 }), c.wood[1], WOOD),
-    paint(ball(0.62).scale(1, 1, 0.22).translate(0, 3.75, 0.16), '#ffe7a6', { glow: 0.8 }),
-    paint(ball(0.5).scale(1, 1, 0.22).translate(0.27, 3.88, 0.25), '#2b2552', { dark: 1 }),
+    // 木牌上的狼掌印
+    paint(ball(0.66, { detail: 3 }).scale(1, 0.94, 0.2).translate(0, 3.72, 0.2), c.wood[1], WOOD),
+    paint(ball(0.56, { detail: 3 }).scale(1, 0.94, 0.2).translate(0, 3.72, 0.26), c.cream, { dark: 0.92 }),
+    paint(ball(0.21, { detail: 2 }).scale(1.12, 0.86, 0.3).translate(0, 3.58, 0.38), c.wood[2]),
+    ...[[-0.25, 3.79, 0.09, 0.35], [-0.095, 3.94, 0.1, 0.12], [0.095, 3.94, 0.1, -0.12], [0.25, 3.79, 0.09, -0.35]].map(([x, y, r, a]) => paint(ball(r, { detail: 2 }).scale(0.82, 1.2, 0.4).rotateZ(a).translate(x, y, 0.38), c.wood[2])),
     ...[-1.55, 1.55].flatMap((x) => [
       paint(tube([[x, 3.35, 0], [x, 2.95, 0]], 0.03, 0.03, { seg: 4, rad: 5 }), c.wood[2]),
       paint(turn([[0.02, 0], [0.2, 0.05], [0.25, 0.25], [0.17, 0.46], [0.02, 0.5]], { seg: 14 }).translate(x, 2.5, 0), c.glass, { glow: 1 }),

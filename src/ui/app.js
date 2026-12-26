@@ -1,17 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
-import { createRoleDemo } from '../guide/index.js';
+import { createRoleDemo, openBook } from '../guide/index.js';
 import { MODES } from '../engine/index.js';
 import { MOONS } from '../shared/moons.js';
-import { ROLES, TEAMS } from '../shared/roles.js';
-import { html, Icon, Btn, Face, roleName, setRoleNames } from './dom.js';
+import { ROLES, ROLE_IDS, TEAMS, MAX_ROLE_NAME, defaultRoleName } from '../shared/roles.js';
+import { html, Icon, Btn, Face, roleName } from './dom.js';
 
 export function App(p) {
   const { state } = p;
-  setRoleNames(state.view?.roleNames);
   const phase = state.view?.phase ?? (state.room ? 'lobby' : 'home');
   const [sheet, setSheet] = useState(null);
-  useEffect(() => setSheet(null), [phase]);
+  useEffect(() => setSheet((s) => (s === 'roles' ? s : null)), [phase]);
   useEffect(() => p.scene.setCalm(!!sheet), [sheet]);
   const x = { ...p, phase, sheet, setSheet };
   return html`
@@ -139,10 +138,22 @@ function Invite({ room, close }) {
   </${Sheet}>`;
 }
 
+/** 房主自訂角色稱呼。離開欄位時整份送出，空白就是原本的名稱 */
+function Names({ room, dispatch, back }) {
+  const [names, set] = useState(room.roleNames ?? {});
+  const save = () => dispatch({ type: 'roleNames', names });
+  return html`<div class="names">
+    ${ROLE_IDS.map((id) => html`<label><${Icon} name=${id} /><input value=${names[id] ?? ''} placeholder=${defaultRoleName(id)} maxlength=${MAX_ROLE_NAME} autocomplete="off" aria-label=${`${defaultRoleName(id)}的稱呼`} onInput=${(e) => set({ ...names, [id]: e.target.value })} onBlur=${save} /></label>`)}
+  </div>
+  <${Btn} name="check" label="完成" show class="main center" onClick=${() => { save(); back(); }} />`;
+}
+
 function Setup({ room, dispatch, close }) {
+  const [naming, setNaming] = useState(false);
   const n = room.players.length;
   const set = (patch) => dispatch({ type: 'settings', mode: room.mode, moon: room.moon, together: room.together, ...patch });
   const modes = Object.entries(MODES).filter(([, m]) => n >= m.minPlayers && n <= m.maxPlayers);
+  if (naming) return html`<${Sheet} label="角色稱呼" close=${close} class="setup"><${Names} room=${room} dispatch=${dispatch} back=${() => setNaming(false)} /></${Sheet}>`;
   return html`<${Sheet} label="設定" close=${close} class="setup">
     <div class="pair">
       ${[[true, 'table', '同桌'], [false, 'apart', '遠端']].map(([v, i, t]) => html`<button type="button" class=${`tile ${!!room.together === v ? 'on' : ''}`} aria-pressed=${!!room.together === v} onClick=${() => set({ together: v })}><${Icon} name=${i} /><b>${t}</b></button>`)}
@@ -154,6 +165,7 @@ function Setup({ room, dispatch, close }) {
     <div class="moons">
       ${['random', ...Object.keys(MOONS)].map((id) => { const m = MOONS[id]; return html`<button type="button" class=${`tile ${room.moon === id ? 'on' : ''}`} aria-pressed=${room.moon === id} disabled=${m && n < m.minPlayers} onClick=${() => set({ moon: id })}><${Icon} name=${m ? id : 'dice'} /><b>${m?.name ?? '隨機'}</b></button>`; })}
     </div>
+    <button type="button" class="tile row-tile" onClick=${() => setNaming(true)}><${Icon} name="person" /><b>改角色稱呼</b></button>
   </${Sheet}>`;
 }
 
@@ -194,9 +206,9 @@ function Tags({ state, scene, act, phase, seen }) {
     const talk = (state.voice.levels[p.id] ?? 0) > 0.12;
     return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''}`} data-id=${p.id} key=${p.id}>
       <div class="stack">
-        ${fresh && phase !== 'result' && html`<div class="say">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : last.text}</div>`}
+        ${fresh && phase !== 'result' && html`<div class="bub">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : last.text}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
-        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
+        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
           ${p.claim && html`<span class="mark claim">${roleName(p.claim)}</span>`}
           ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
@@ -267,7 +279,7 @@ function Game(p) {
     <div class="top">
       <${Btn} name="close" label="離開" show size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
-      <${Btn} name="help" label="角色" show size="sm" onClick=${() => setSheet("roles")} />
+      <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
     ${phase !== 'result' && html`<p class="guide-line" role="status">${lineFor(v)}</p>`}
     ${phase === 'day' && html`<div class="dock">
@@ -283,7 +295,7 @@ function Game(p) {
     </div>`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
     ${peeking && html`<${Peek} v=${v} nameOf=${p.nameOf} scene=${scene} />`}
-    ${p.sheet === 'roles' && html`<${Deck} v=${v} close=${() => setSheet(null)} />`}`;
+    ${p.sheet === 'roles' && html`<${Book} v=${v} over=${p.over} scene=${scene} close=${() => setSheet(null)} />`}`;
 }
 /** 現在要做什麼，一句話。所有角色看到的字都一樣，旁人讀了也猜不出身分 */
 function lineFor(v) {
@@ -341,7 +353,7 @@ function Hold({ state, dispatch, size, show, off }) {
 // ── 按住才看 ───────────────────────────────────────
 function Demo({ role }) {
   const r = useRef();
-  useEffect(() => { const d = createRoleDemo(role); r.current.replaceChildren(d.el ?? d); d.play?.(); return () => d.destroy?.(); }, [role]);
+  useEffect(() => { const d = createRoleDemo(role, { caption: false }); r.current.replaceChildren(d.el ?? d); d.play?.(); return () => d.destroy?.(); }, [role]);
   return html`<div class="demo" ref=${r}></div>`;
 }
 
@@ -381,14 +393,15 @@ function News({ r, nameOf, scene }) {
     ${r.kind === 'steal' && html`<${Icon} name="swap" />`}`;
 }
 
-/** 本局有哪些角色：看圖就懂 */
-function Deck({ v, close }) {
-  const ids = [...new Set(v.deck)];
-  const [open, setOpen] = useState(ids[0]);
-  return html`<${Sheet} label="本局角色" close=${close} class="deck">
-    <div class="deck-show"><${Demo} role=${open} key=${open} /><b>${roleName(open)}</b><small>${ROLES[open].line}</small></div>
-    <div class="deck-row">${ids.map((id) => { const n = v.deck.filter((d) => d === id).length; return html`<button type="button" class=${`dk team-${ROLES[id].team} ${open === id ? 'on' : ''}`} aria-label=${roleName(id)} onClick=${() => setOpen(id)}><${Face} role=${id} />${n > 1 && html`<em>${n}</em>`}<i class="cap">${roleName(id)}</i></button>`; })}</div>
-  </${Sheet}>`;
+/** 圖示說明書：公開資訊，每個人看到的都一樣 */
+function Book({ v, over, scene, close }) {
+  useEffect(() => {
+    scene.setCalm(true);
+    let open = true;
+    const book = openBook({ mount: over, roles: v.deck, onClose() { open = false; close(); } });
+    return () => { if (open) book.close(); };
+  }, []);
+  return null;
 }
 
 // ── 結果 ───────────────────────────────────────────

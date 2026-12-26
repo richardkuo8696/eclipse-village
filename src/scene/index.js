@@ -314,7 +314,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const listeners = new Set();
   function frame(now = performance.now(), forced, draw = true) {
     const raw = (now - last) / 1000;
-    const dt = forced ?? clamp(raw, 0.001, 0.05);
+    // 照真實時間走，畫面更新慢的裝置鏡頭也會準時到位
+    const dt = forced ?? clamp(raw, 0.001, 1);
     last = now;
     const t = (frame.t = (frame.t ?? 0) + dt);
     resize();
