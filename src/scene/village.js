@@ -175,6 +175,29 @@ function door(theme, [x, y, z], ry, s, color) {
   return parts;
 }
 
+/** 鐘塔的鐘面 */
+function clockFace(theme, [x, y, z]) {
+  const c = theme.colors;
+  const ring = Array.from({ length: 17 }, (_, i) => [Math.cos((i / 16) * TAU) * 0.6, Math.sin((i / 16) * TAU) * 0.6, 0.05]);
+  const parts = [
+    paint(ball(1, { detail: 3 }).scale(0.6, 0.6, 0.07), c.cream, { glow: 0.7, dark: 1 }),
+    paint(tube(ring, 0.075, 0.075, { seg: 40, rad: 7 }), c.gold, { dark: 0.8 }),
+    paint(tube([[0, 0, 0.1], [0, 0.4, 0.09]], 0.035, 0.02, { seg: 3, rad: 5 }), '#1a1d4a', { grain: 4 }),
+    paint(tube([[0, 0, 0.1], [0.24, -0.12, 0.09]], 0.04, 0.025, { seg: 3, rad: 5 }), '#1a1d4a', { grain: 4 }),
+  ];
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; parts.push(paint(ball(i % 3 ? 0.022 : 0.042, { detail: 1 }).translate(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.075), '#1a1d4a', { grain: 4 })); }
+  return parts.map((g) => g.translate(x, y, z));
+}
+
+/** 掛在房子之間的燈串 */
+function lightString(theme, a, b, sag) {
+  const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t];
+  const out = [paint(tube([0, 0.17, 0.34, 0.5, 0.66, 0.83, 1].map(at), 0.022, 0.022, { seg: 18, rad: 4 }), '#20244f')];
+  const n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.95);
+  for (let i = 1; i < n; i++) { const p = at(i / n); out.push(paint(ball(0.12, { detail: 1, sy: 1.2 }).translate(p[0], p[1] - 0.14, p[2]), theme.colors.glass, { glow: 1 })); }
+  return out;
+}
+
 function chimney(theme, [x, y, z]) {
   const c = theme.colors;
   return [
@@ -206,7 +229,7 @@ function cottage(theme, seed) {
     list.push(paint(tube([[-w * 0.53, h + 0.12, sz * d * 0.525], [0, h + 0.06, sz * d * 0.545], [w * 0.53, h + 0.12, sz * d * 0.525]], 0.13, 0.13, { seg: 8 }), c.wood[1], WOOD));
   }
   list.push(...gableRoof(w + 0.3, d + 0.2, 1.75, h + 0.2, roof, rnd));
-  list.push(...door(theme, [rnd.range(-0.5, -0.35), 0.12, d / 2 + 0.05], 0, 1.05, rnd.pick(['#4f86a8', '#d8604a', '#5f9a7c', '#a66b42'])));
+  list.push(...door(theme, [rnd.range(-0.5, -0.35), 0.12, d / 2 + 0.05], 0, 1.05, rnd.pick(c.door)));
   list.push(...windowSet(theme, [0.88, 1.32, d / 2 + 0.1], 0, 0.92, rnd));
   list.push(...windowSet(theme, [0, h + 0.85, d / 2 + 0.1], 0, 0.62, rnd));
   list.push(...windowSet(theme, [w / 2 + 0.12, 1.3, 0], Math.PI / 2, 0.9, rnd));
@@ -225,9 +248,9 @@ function roundHouse(theme, seed, tall = 1) {
   list.push(paint(turn([[0.01, 0], [r * 1.1, 0], [r * 1.14, 0.25], [r * 1.02, 0.5], [r * 0.9, 0.55]], { seg: 24 }), c.stone[0], { grain: 3 }));
   list.push(paint(turn([[r * 0.98, 0.1], [r * 1.02, h * 0.35], [r * 0.92, h * 0.7], [r * 1.02, h], [r * 0.6, h + 0.3]], { seg: 28 }), wall, { grain: 2, dark: 0.74 }));
   list.push(...hatRoof(r * 1.45, 3.0, h, rnd.range(0.55, 0.95) * (rnd() < 0.5 ? -1 : 1), c.roof[seed % c.roof.length], rnd));
-  list.push(...door(theme, [0, 0.12, r * 1.0], 0, 1.05, rnd.pick(['#8a66b0', '#a66b42', '#4f86a8'])));
+  list.push(...door(theme, [0, 0.12, r * 1.0], 0, 1.05, rnd.pick(c.door)));
   for (const a of [0.95, -0.95, 2.4]) list.push(...windowSet(theme, [Math.sin(a) * r * 1.0, 1.35, Math.cos(a) * r * 1.0], a, 0.85, rnd));
-  if (tall > 1.2) list.push(...windowSet(theme, [0, h - 0.65, r * 0.96], 0, 0.8, rnd));
+  if (tall > 1.2) list.push(...clockFace(theme, [0, h - 0.62, r * 0.98]));
   return merge(list);
 }
 
@@ -239,7 +262,7 @@ function tree(theme, seed, lite) {
   list.push(paint(tube([[0, -0.2, 0], [b * 0.3, 0.7, 0], [b, 1.7, 0.05], [b * 1.3, 2.5, 0]], 0.3, 0.15, { seg: 12, rad: 9 }), c.wood[0], WOOD));
   list.push(paint(tube([[b * 0.8, 1.5, 0], [b + 0.5, 2.0, 0.1], [b + 0.85, 2.3, 0.1]], 0.12, 0.07, { seg: 7 }), c.wood[0], WOOD));
   const leaf = c.leaf[seed % c.leaf.length];
-  const top = new THREE.Color(leaf).lerp(new THREE.Color('#fff2a8'), 0.32);
+  const top = new THREE.Color(leaf).lerp(new THREE.Color('#bfe6ff'), 0.32);
   const blobs = [[0, 3.1, 0, 1.15], [0.85, 2.65, 0.2, 0.78], [-0.85, 2.7, -0.1, 0.82], [0.2, 2.55, 0.8, 0.75], [-0.1, 2.6, -0.85, 0.75], [0.35, 3.85, 0.1, 0.72]];
   for (const [x, y, z, r] of blobs) {
     const k = rnd.range(0.9, 1.12);
@@ -260,7 +283,7 @@ function pine(theme, seed) {
   const c = theme.colors;
   const list = [paint(tube([[0, -0.2, 0], [0.03, 0.6, 0], [0, 1.3, 0]], 0.24, 0.17), c.wood[2], WOOD)];
   const base = c.pine[seed % 2];
-  const top = new THREE.Color(base).lerp(new THREE.Color('#d9f2b0'), 0.3);
+  const top = new THREE.Color(base).lerp(new THREE.Color('#a8dcf0'), 0.3);
   for (let i = 0; i < 4; i++) {
     const r = 1.4 - i * 0.29;
     const g = turn([[0.01, 0.12], [r * 0.7, -0.02], [r, -0.14], [r * 0.92, 0.1], [r * 0.5, 0.62], [0.12, 1.2], [0.001, 1.32]], { seg: 28, lobes: 7, lobeAmp: 0.09, bend: rnd.range(-0.06, 0.12) });
@@ -311,13 +334,13 @@ function props(theme, rnd) {
   at(barrel(), -7.6, 3.4, 0, 1); at(barrel(), -8.4, 2.8, 1, 0.9); at(barrel(), 7.9, -3.2, 0.4, 1);
   for (let i = 0; i < 16; i++) {
     const a = rnd() * TAU; const r = rnd.range(7.6, 15);
-    at(mushroom(rnd.pick(['#d8604a', '#e0993f', '#8a66b0'])), Math.cos(a) * r, Math.sin(a) * r, a, rnd.range(0.8, 1.7));
+    at(mushroom(rnd.pick(theme.colors.mushroom)), Math.cos(a) * r, Math.sin(a) * r, a, rnd.range(0.8, 1.7));
   }
   at(fence(6), 3.0, 11.2, -0.35); at(fence(6), -5.8, 11.0, 0.35); at(fence(5), 9.2, 1.6, -1.5); at(fence(5), -9.0, 0.6, 1.5);
   // 水井
   at([
     paint(turn([[0.8, 0], [0.86, 0.35], [0.8, 0.75], [0.62, 0.78], [0.58, 0.4]], { seg: 22 }), c.stone[0], { grain: 3 }),
-    paint(turn([[0.001, 0.5], [0.62, 0.5]], { seg: 20, rings: 3 }), '#4f86c8'),
+    paint(turn([[0.001, 0.5], [0.62, 0.5]], { seg: 20, rings: 3 }), theme.colors.water),
     paint(tube([[-0.72, 0.5, 0], [-0.7, 1.3, 0], [-0.68, 1.95, 0]], 0.09, 0.09), c.wood[0], WOOD),
     paint(tube([[0.72, 0.5, 0], [0.7, 1.3, 0], [0.68, 1.95, 0]], 0.09, 0.09), c.wood[0], WOOD),
     ...hatRoof(1.05, 1.1, 1.85, 0.15, c.roof[0], rnd),
@@ -384,6 +407,9 @@ export function buildVillage(theme, material, { lite = false, ink = null } = {})
     m.scale.setScalar(rnd.range(1.02, 1.16));
     if (k % 2 === 0) smoke.push(m.localToWorld(new THREE.Vector3(0.8, 4.6, -0.6)));
   });
+  // 屋簷之間的燈串，繞過廣場後方
+  const eaves = [[9.6, 3.9, -4.6], [6.3, 4.6, -8.4], [0.2, 4.0, -9.3], [-6.3, 4.6, -8.4], [-9.6, 3.9, -4.6]];
+  add(merge(eaves.slice(1).flatMap((p, i) => lightString(theme, eaves[i], p, 0.75))), { cast: false, receive: false });
   // 村口兩側
   for (const [x, z, k, s] of [[8.2, 14.2, 1, 0.95], [-8.4, 14.6, 4, 0.95]]) {
     const m = add(kinds[k]);

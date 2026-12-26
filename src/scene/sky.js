@@ -168,6 +168,27 @@ export function createFire(theme) {
   };
 }
 
+/** 飄在廣場上的月光微粒 */
+export function createMotes(theme, count) {
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < pos.length; i++) pos[i] = Math.random();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const u = { uTime: { value: 0 }, px: { value: 1 }, k: { value: 1 }, c: { value: new THREE.Color(theme.colors.mote) }, c2: { value: new THREE.Color(theme.colors.gold) } };
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: u,
+    vertexShader: `uniform float uTime, px; varying float a, w; void main(){ float t = uTime * .05;
+      vec3 p = vec3((position.x - .5) * 24., fract(position.y + t * (.3 + position.z)) * 6.5, (position.z - .5) * 34. + 4.);
+      p.x += sin(uTime * .5 + position.z * 40.) * .5; p.z += cos(uTime * .4 + position.x * 40.) * .4;
+      w = step(.82, fract(position.x * 57.)); a = smoothstep(0., .8, p.y) * smoothstep(6.5, 4.5, p.y) * (.55 + .45 * sin(uTime * 1.6 + position.x * 90.));
+      vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = min(px * (34. + 70. * fract(position.z * 31.)) / -mv.z, 16. * px + 6.); }`,
+    fragmentShader: 'uniform vec3 c, c2; uniform float k; varying float a, w; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(c, c2, w) * (smoothstep(.5, .05, d) * .55 + smoothstep(.2, .1, d) * .6) * a * k, 1.); }',
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 7;
+  return { mesh: m, u };
+}
+
 export function createSmoke(points) {
   const n = points.length * 7;
   const pos = new Float32Array(n * 3);
