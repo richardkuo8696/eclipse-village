@@ -79,6 +79,24 @@ test('噤聲的人天亮後一段時間不能說話，之後恢復', () => {
   assert.equal(game.act('x1', { type: 'say', text: '嗨' }, until).ok, true);
 });
 
+test('狼人、爪牙、守夜人入夜時認得同伴，其他人沒有消息', () => {
+  const game = rig(['werewolf', 'hushwolf', 'minion', 'twins', 'twins', 'hunter', 'seer', 'mayor', 'villager']);
+  const at = next(game);
+  const news = (id) => { const [r] = game.viewFor(id, at).reveals; return [r.kind, r.targets]; };
+  assert.deepEqual(news('x0'), ['pack', ['p:x1']]);
+  assert.deepEqual(news('x1'), ['pack', ['p:x0']]);
+  assert.deepEqual(news('x2'), ['masters', ['p:x0', 'p:x1']]);
+  assert.deepEqual(news('x3'), ['partner', ['p:x4']]);
+  assert.deepEqual(news('x5'), ['calm', []]);
+  assert.equal(game.viewFor('x2', at).players[0].known, 'werewolf');
+  assert.equal(game.viewFor('x0', at).players[2].known, null, '狼不知道誰是爪牙');
+});
+
+test('疾月的討論時間是平常的三分之二', () => {
+  const dayOf = (moon) => { const game = rig(FIVE, { moon }); night(game); const at = next(game); return ends(game) - at; };
+  assert.ok(Math.abs(dayOf('swift') / dayOf('calm') - 2 / 3) < 0.02);
+});
+
 test('報曉雞和明月公開底牌，鏡月對調兩人', () => {
   const crow = rig(['rooster', 'werewolf', 'villager', 'seer', 'hunter', 'thief']);
   const at = night(crow, [{ x0: 'c:1' }]);
