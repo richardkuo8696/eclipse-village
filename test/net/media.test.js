@@ -1,6 +1,6 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { host, join, startHarness, until } from './harness.js';
+import { host, join, listen, startHarness, until } from './harness.js';
 
 let h;
 before(async () => { h = await startHarness(); });
@@ -152,4 +152,25 @@ test('八人通話全部接通', async () => {
   await Promise.all(pages.map((p) => until(p, () => Object.values(room.voice.peers).filter((s) => s === 'connected').length === 7, null, 45000)));
   assert.equal(ids.length, 8);
   await closeAll(...pages);
+});
+
+test('十二人同時通話，每個人都收到其他十一人的聲音', async () => {
+  const tones = Array.from({ length: 12 }, (_, i) => 400 + i * 150);
+  const pages = await Promise.all(tones.map((tone) => h.device({ tone })));
+  await Promise.all(pages.map((p) => p.route('**/assets/voice/**', (route) => route.fulfill({ status: 404 }))));
+  const code = await host(pages[0], h.opts);
+  await Promise.all(pages.slice(1).map((p) => join(p, h.opts, code)));
+  await Promise.all(pages.map((p) => talk(p)));
+  await Promise.all(pages.map((p) => until(p, () => Object.values(room.voice.peers).filter((s) => s === 'connected').length === 11, null, 45000)));
+  const heard = await Promise.all(pages.map((p) => listen(p, tones, 3000)));
+  heard.forEach(({ played }, i) => assert.deepEqual(played, tones.filter((_, k) => k !== i), `第 ${i} 位`));
+  await closeAll(...pages);
+});
+
+test('兩邊網路無法直連時，加入會說明原因', async () => {
+  const [a, b] = await Promise.all([h.device(), h.device()]);
+  const code = await host(a, h.opts);
+  const blocked = { ...h.opts, config: { iceServers: [], iceTransportPolicy: 'relay' } };
+  assert.deepEqual(await join(b, blocked, code), { error: 'connect-failed' });
+  await closeAll(a, b);
 });
