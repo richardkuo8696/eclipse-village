@@ -30,11 +30,11 @@ export function createHost({ now, onChange, seed = () => Math.floor(Math.random(
 
   return {
     get running() { return game !== null; },
-    // pace：'timed' 有倒數；'wait' 等真人做完才往下。lesson：正在上第一課的玩家代號
-    start({ players, mode, moon, pace = 'timed', lesson }) {
+    // pace：'timed' 有倒數；'wait' 等真人做完才往下。talk：討論幾秒。lesson：正在上第一課的玩家代號
+    start({ players, mode, moon, pace = 'timed', talk, lesson }) {
       game = createGame({
         players: players.map(({ id, name, isBot }) => ({ id, name, isBot: !!isBot })),
-        mode: fitMode(mode, players.length), moon, scores, seed: seed(), pace, lesson,
+        mode: fitMode(mode, players.length), moon, scores, seed: seed(), pace, talk, lesson,
       });
       away.clear();
       watcher = players[0].id;

@@ -15,6 +15,8 @@ export function nextBotTime(s) {
 // 進入新階段時，替每個電腦玩家排好這個階段要做的事
 export function planBots(s, rng, now, only) {
   s.bots ??= {};
+  // 輪流開口，讓發言平均分散在整段討論裡
+  const order = s.phase === 'day' ? rng.shuffle(s.players.filter((p) => p.isBot)).map((p) => p.id) : [];
   for (const p of s.players) {
     if (only && !only.includes(p.id)) continue;
     if (!p.isBot) { delete s.bots[p.id]; continue; }
@@ -30,9 +32,14 @@ export function planBots(s, rng, now, only) {
       else add('tap', 1.5 * SECOND, Math.min(6 * SECOND, left * 0.6));
     }
     if (s.phase === 'day') {
-      add('claim', left * 0.05, left * 0.4);
-      add('accuse', left * 0.45, left * 0.7);
-      add('accuse', left * 0.75, left * 0.92);
+      const turn = (what, from, to) => {
+        const slice = (left * (to - from)) / order.length;
+        const start = left * from + slice * order.indexOf(p.id);
+        add(what, start, start + slice);
+      };
+      const rounds = Math.max(2, Math.round(left / (60 * SECOND)));
+      turn('claim', 0.02, 0.4);
+      for (let i = 0; i < rounds; i++) turn('accuse', 0.42 + (0.52 * i) / rounds, 0.42 + (0.52 * (i + 1)) / rounds);
       if (rng.next() < 0.35) add('whisper', left * 0.4, left * 0.8);
     }
     if (s.phase === 'vote' && quick) add('vote', SECOND, 3 * SECOND);
@@ -68,7 +75,7 @@ export function botsHeard(s, rng, entry, now) {
     if (entry.to && entry.to !== p.id) continue;
     const bot = s.bots[p.id];
     const kind = accuse === p.id ? 'defend' : asked.includes(p.id) || entry.to === p.id ? 'answer' : null;
-    if (!kind || bot.replies >= 3) continue;
+    if (!kind || bot.replies >= Math.max(3, Math.round(s.times.day / (45 * SECOND)))) continue;
     bot.replies++;
     bot.plan.push({ what: 'reply', kind, to: entry.to ? entry.from : null, at: now + between(rng, 2, 5) * SECOND });
     bot.plan.sort((a, b) => a.at - b.at);
@@ -106,13 +113,20 @@ const DO = {
     const goal = goalOf(view, mind);
     const target = chooseTarget(view, goal, mind, rng);
     const chance = target ? mind.wolf[target] ?? 0 : 0;
-    const talk = view.comms.canText;
+    const used = view.log.map((e) => e.text);
+    const say = (kind, name) => { if (view.comms.canText) act({ type: 'say', text: line(kind, rng, name, used) }); };
+    // 沒有懷疑的人時也會開口：問還沒表態的真人，或說說想法
+    const chat = () => {
+      const quiet = others(view).filter((p) => !p.isBot && !p.claim && !p.silenced);
+      if (quiet.length && rng.next() < 0.5) say('ask', rng.pick(quiet).name);
+      else say('unsure');
+    };
     if (!target || (goal === 'village' && chance < 0.3)) {
-      if (talk && goal === 'village' && mind.clear > 0.5) act({ type: 'say', text: line('peace', rng) });
+      if (goal === 'village' && mind.clear > 0.5) say('peace'); else chat();
       return;
     }
     if (view.players.find((p) => p.id === view.me.id).point !== target) act({ type: 'point', target: slot(target) });
-    if (talk && rng.next() < 0.6) act({ type: 'say', text: line(chance > 0.75 ? 'sure' : 'accuse', rng, nameIn(view, target)) });
+    if (rng.next() < 0.7) say(chance > 0.75 ? 'sure' : 'accuse', nameIn(view, target)); else chat();
   },
 
   whisper({ view, rng, do: act }) {

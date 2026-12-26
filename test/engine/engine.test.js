@@ -344,6 +344,35 @@ test('自己玩沒有倒數：不動就一直等，照著按就能玩完，電�
   assert.deepEqual(idle.viewFor('x0', 1e9).next, { done: false, waiting: 1 });
 });
 
+test('自己玩指定討論時間：只有討論會倒數，電腦的發言分散在整段時間', () => {
+  for (const talk of [180, 300]) {
+    for (let seed = 0; seed < 8; seed++) {
+      const players = people(5).map((p, i) => ({ ...p, isBot: i > 0 }));
+      const game = createGame({ players, pace: 'wait', talk, seed });
+      game.start(0);
+      let at = 0;
+      while (game.viewFor('x0', at).phase !== 'day') {
+        const v = game.viewFor('x0', at);
+        assert.equal(v.endsAt, null);
+        game.act('x0', v.next ? { type: 'next' } : { type: 'skip' }, at);
+        at += 500;
+        game.tick(at);
+      }
+      const { since, endsAt } = game.viewFor('x0', at);
+      assert.equal(endsAt - since, talk * 1000);
+      for (let t = at; t < endsAt; t += 1000) game.tick(t);
+      const { log, phase } = game.viewFor('x0', endsAt - 1);
+      assert.equal(phase, 'day');
+      const times = [since, ...log.filter((e) => e.from).map((e) => e.at), endsAt];
+      const gaps = times.slice(1).map((t, i) => t - times[i]);
+      assert.ok(Math.max(...gaps) < 65e3, `最長安靜 ${Math.max(...gaps) / 1000} 秒`);
+      game.tick(endsAt);
+      assert.equal(game.viewFor('x0', endsAt).phase, 'vote');
+      assert.equal(game.viewFor('x0', endsAt).endsAt, null);
+    }
+  }
+});
+
 test('第一課：一定是預言家、電腦裡一定有狼、夜晚只有一拍', () => {
   for (let seed = 0; seed < 100; seed++) {
     const { game, seen } = playSolo({ lesson: 'me', mode: 'eclipse', moon: 'bright', seed });

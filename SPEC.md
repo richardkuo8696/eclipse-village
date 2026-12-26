@@ -63,7 +63,7 @@
 
 ```js
 export const MODES;  // { [modeId]: { name, line, minPlayers, maxPlayers } }
-export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores, pace, lesson }); // moon 可為 'random'
+export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores, pace, talk, lesson }); // moon 可為 'random'
 game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
@@ -74,7 +74,8 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 
 `createGame` 另有兩個選項：
 
-- `pace: 'timed' | 'wait'`。`timed`（連線）有倒數。`wait`（自己玩）沒有倒數，`endsAt` 一律 `null`，等真人做完才往下。
+- `pace: 'timed' | 'wait'`。`timed`（連線）有倒數。`wait`（自己玩）等真人做完才往下，`endsAt` 是 `null`，只有給了 `talk` 的討論階段會倒數。
+- `talk: 秒數`。討論多久。自己玩可選 3 或 5 分鐘，預設 5 分鐘，按「投票」可提早結束。
 - `lesson: 玩家代號`。第一課：固定新手玩法、平靜月，該玩家一定是預言家，其他人之中一定有狼，夜晚只有一拍。
 
 夜晚是所有人同步的幾拍，拍數看 `view.step.total`，再由引擎依固定順序結算：
@@ -194,7 +195,7 @@ state = {
 dispatch 事件：
 
 ```js
-{ type: 'solo' }                    // 立刻和電腦玩
+{ type: 'solo', name, minutes? }    // 立刻和電腦玩。minutes 是討論時間 3 或 5，會記在 state.profile.minutes
 { type: 'create', name } { type: 'join', name, code } { type: 'leave' } { type: 'retry' }
 { type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'roleNames', names: { [roleId]: string } }   // 房主自訂稱呼，整份送出，空白代表預設
 { type: 'start' } { type: 'again' }

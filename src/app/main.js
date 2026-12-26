@@ -13,6 +13,7 @@ import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
 import { createHost, commsFrom } from './host.js';
 
 const SOLO_BOTS = 4;
+const SOLO_MINUTES = [3, 5]; // 自己玩可選的討論時間，預設 5 分鐘
 const BOT_NAMES = ['阿柴', '小鹿', '麥子', '石頭', '杏仁', '阿燈', '鈴鐺', '栗子', '霧霧', '豆豆', '松果', '青苔'];
 const SETTINGS_KEY = 'eclipse-village:profile';
 const LESSON_KEY = 'eclipse-village:lesson-done';
@@ -112,7 +113,7 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  const pacing = solo ? { pace: 'wait', lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
+  const pacing = solo ? { pace: 'wait', talk: soloMinutes() * 60, lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
   host.start({ players, mode: setup.mode, moon: setup.moon, ...pacing });
 }
 
@@ -125,6 +126,11 @@ function finishLesson() {
   if (learned) return;
   learned = true;
   try { localStorage.setItem(LESSON_KEY, '1'); } catch { /* 無痕模式：這次開著的期間記得就好 */ }
+}
+
+function soloMinutes() {
+  const { minutes } = store.get().profile;
+  return SOLO_MINUTES.includes(minutes) ? minutes : 5;
 }
 
 function startSolo() {
@@ -204,7 +210,11 @@ async function setCamera(on) {
 }
 
 const handlers = {
-  solo: ({ name }) => { if (name) saveProfile({ name }); startSolo(); },
+  solo: ({ name, minutes }) => {
+    if (name) saveProfile({ name });
+    if (SOLO_MINUTES.includes(minutes)) saveProfile({ minutes });
+    startSolo();
+  },
   create: ({ name }) => enter(() => net.createRoom({ name, peerOptions }), name),
   join: ({ name, code }) => enter(() => net.joinRoom({ name, code, peerOptions }), name),
   leave,

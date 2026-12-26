@@ -96,10 +96,11 @@ const SECOND = 1000;
 
 // 各階段長度只由模式、月相、人數和節奏決定，和任何人的身分無關。
 // 看牌、看結果的階段是上限，真人都按了「看完了」就提早結束。
-// 節奏 'wait'（自己玩）沒有倒數，也不必為了藏身分而多等。
-export function phaseTimes(modeId, moonId, n, pace) {
+// 節奏 'wait'（自己玩）除了討論都沒有倒數，也不必為了藏身分而多等。
+// talk 是指定的討論秒數，沒有就依模式、月相、人數計算。
+export function phaseTimes(modeId, moonId, n, pace, talk = null) {
   const day = Math.min(300, 75 + 20 * n) * MODES[modeId].dayScale * (moonId === 'swift' ? 2 / 3 : 1);
-  const seconds = Math.round(Math.max(45, day));
+  const seconds = talk ?? Math.round(Math.max(45, day));
   const hold = pace === 'wait' ? 0 : 1;
   return {
     deal: 45 * SECOND,

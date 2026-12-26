@@ -23,21 +23,23 @@ const slot = (id) => `p:${id}`;
 const idOf = (target) => target.slice(2);
 
 // pace：'timed' 有倒數；'wait' 沒有倒數，等真人做完才往下。
+// talk：討論幾秒。給了就一定倒數，'wait' 也一樣。
 // lesson：正在上第一課的玩家代號。固定用新手玩法，他一定是預言家，其他人之中一定有狼。
-export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {}, pace = 'timed', lesson = null }) {
+export function createGame({ players, mode = DEFAULT_MODE, moon = 'random', seed = 1, deck, scores = {}, pace = 'timed', talk = null, lesson = null }) {
   if (lesson !== null) { mode = DEFAULT_MODE; moon = 'calm'; }
   if (!Object.hasOwn(MODES, mode)) throw new Error(`沒有這個模式：${mode}`);
   const n = players.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`需要 ${MIN_PLAYERS} 到 ${MAX_PLAYERS} 人`);
   if (new Set(players.map((p) => p.id)).size !== n) throw new Error('玩家代號重複');
   if (!PACES.includes(pace)) throw new Error(`沒有這種節奏：${pace}`);
+  if (talk !== null && !(talk >= 30 && talk <= 1800)) throw new Error('討論時間要在 30 秒到 30 分鐘之間');
   if (lesson !== null && !players.some((p) => p.id === lesson)) throw new Error('上課的玩家不在名單裡');
   const list = lesson !== null ? lessonDeck(n) : deck ? [...deck] : deckFor(mode, n);
   const problem = checkDeck(list, n);
   if (problem) throw new Error(problem);
   if (moon !== 'random' && !Object.hasOwn(MOONS, moon)) throw new Error(`沒有這個月相：${moon}`);
 
-  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, phase: 'lobby', pace, lesson, simple: !!MODES[mode].simple };
+  const s = { v: VERSION, rng: seed >>> 0, mode, deck: list, scores: { ...scores }, phase: 'lobby', pace, talk, lesson, simple: !!MODES[mode].simple };
   s.beats = beatsFor(list, s.simple);
   const rng = makeRng(s);
   // 指定的月相若人數不夠，就改成平靜月
@@ -51,7 +53,7 @@ export function restoreGame(json) {
   const s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json);
   if (s?.v !== VERSION) throw new Error('存檔版本不符');
   // 舊版存檔沒有這些欄位，照當時的規則繼續
-  return wrap({ pace: 'timed', lesson: null, simple: false, beats: 3, ...s });
+  return wrap({ pace: 'timed', talk: null, lesson: null, simple: false, beats: 3, ...s });
 }
 
 function wrap(s) {
@@ -97,13 +99,14 @@ function enter(s, rng, phase, now, length, step = null) {
   s.phase = phase;
   s.step = step;
   s.since = now;
-  s.endsAt = length === null || s.pace === 'wait' ? null : now + length;
+  const open = s.pace === 'wait' && !(phase === 'day' && s.talk);
+  s.endsAt = length === null || open ? null : now + length;
   s.done = {};
   planBots(s, rng, now);
 }
 
 function deal(s, rng, now) {
-  s.times = phaseTimes(s.mode, s.moon, s.players.length, s.pace);
+  s.times = phaseTimes(s.mode, s.moon, s.players.length, s.pace, s.talk);
   const cards = dealCards(s, rng);
   s.dealt = cards;
   s.now = structuredClone(cards);
