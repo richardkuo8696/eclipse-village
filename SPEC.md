@@ -54,6 +54,8 @@
 - 階段：`deal → night → dawn → day → vote → result`
 - 目標代號：玩家 `p:<玩家 id>`，底牌（畫面上叫月石）`c:0` `c:1` `c:2`
 
+房主可以自己輸入角色稱呼（最多 6 字）。欄位預設空白，用原本名稱當提示文字，不提供任何預設套組。整合程式會改寫 `ROLES[id].name`、記在房主裝置並同步給全房間，所以名稱要在使用當下讀取，不要在載入時存成常數。
+
 ## 引擎 `src/engine/index.js`
 
 純邏輯，不碰 DOM、網路、計時器。時間由外部傳入毫秒。只在房主端執行。
@@ -170,7 +172,7 @@ state = {
   voice: { mic, denied, levels: { id: 0..1 } },
   video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
-  net: { status, error? }
+  net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
 
@@ -178,8 +180,9 @@ dispatch 事件：
 
 ```js
 { type: 'solo' }                    // 立刻和電腦玩
-{ type: 'create', name } { type: 'join', name, code } { type: 'leave' }
-{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'start' } { type: 'again' }
+{ type: 'create', name } { type: 'join', name, code } { type: 'leave' } { type: 'retry' }
+{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'roleNames', names: { [roleId]: string } }   // 房主自訂稱呼，整份送出，空白代表預設
+{ type: 'start' } { type: 'again' }
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }

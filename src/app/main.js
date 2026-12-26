@@ -7,6 +7,7 @@ import { startPractice } from '../guide/index.js';
 import * as net from '../net/index.js';
 import { createStore } from '../shared/emitter.js';
 import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
+import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
 import { createHost, commsFrom } from './host.js';
 
 const SOLO_BOTS = 4;
@@ -18,7 +19,7 @@ const params = new URLSearchParams(location.search);
 const peerOptions = params.has('peer') ? {
   host: params.get('peer').split(':')[0],
   port: Number(params.get('peer').split(':')[1]),
-  path: '/', secure: false,
+  path: '/', secure: false, config: { iceServers: [] },
 } : undefined;
 
 const noVideo = () => ({ active: false, denied: false, self: null, streams: {} });
@@ -41,13 +42,13 @@ let solo = null;        // 單機玩家名單
 let lastComms = '';
 const clips = new Map();
 const recorder = { current: null };
-const setup = { mode: DEFAULT_MODE, moon: 'random', together: false };
+const setup = { mode: DEFAULT_MODE, moon: 'random', together: false, roleNames: cleanRoleNames(store.get().profile.roleNames) };
 
 function loadProfile() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? { name: '' }; } catch { return { name: '' }; }
 }
-function saveProfile(name) {
-  const profile = { ...store.get().profile, name };
+function saveProfile(patch) {
+  const profile = { ...store.get().profile, ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(profile)); } catch { /* 無痕模式 */ }
   store.set({ profile });
 }
@@ -70,7 +71,11 @@ function describeRoom() {
     ...room.settings,
   };
 }
-const refreshRoom = () => store.set({ room: describeRoom() });
+function refreshRoom() {
+  const next = describeRoom();
+  setRoleNames(next?.roleNames ?? setup.roleNames);
+  store.set({ room: next });
+}
 
 function onHostChange() {
   if (!host) return;
@@ -78,6 +83,15 @@ function onHostChange() {
   const comms = JSON.stringify(commsFrom(host, room.players));
   if (host.running && comms !== lastComms) { lastComms = comms; room.setComms(JSON.parse(comms)); }
   room.pushViews();
+  saveSoon();
+}
+
+// 房主重新整理後能接續，每秒最多存一次
+let savedAt = 0;
+function saveSoon() {
+  if (Date.now() - savedAt < 1000) return;
+  savedAt = Date.now();
+  room.saveState(host.serialize());
 }
 
 function makeHost(now) { host = createHost({ now, onChange: onHostChange }); }
@@ -87,7 +101,7 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  host.start({ players, mode: setup.mode, moon: setup.moon });
+  host.start({ players, mode: setup.mode, moon: setup.moon, roleNames: setup.roleNames });
 }
 
 function startSolo() {
@@ -102,13 +116,14 @@ function startSolo() {
 
 async function enter(connect, name) {
   leave();
-  if (name) saveProfile(name);
+  if (name) saveProfile({ name });
   store.set({ net: { status: 'connecting' } });
   try {
     room = await connect();
   } catch (error) { fail(error); return; }
+  if (!room) { store.set({ net: { status: 'idle' } }); return; }
   wireRoom();
-  store.set({ net: { status: 'online' } });
+  store.set({ net: { status: 'connected' } });
   refreshRoom();
 }
 
@@ -127,10 +142,11 @@ function wireRoom() {
   room.video.on('streams', refreshVideo);
   room.video.on('state', refreshVideo);
   if (room.isHost) {
-    room.setSettings(setup);
+    if (room.appState) Object.assign(setup, room.settings); else room.setSettings(setup);
     makeHost(() => room.now());
     room.onAction((id, action) => host.act(id, action));
     room.setViewProvider((id) => host.viewFor(id));
+    if (room.appState) host.restore(room.appState);
   }
 }
 
@@ -144,31 +160,32 @@ function leave() {
 
 const act = (action) => (solo ? host.act(solo[0].id, action) : room?.sendAction(action));
 
+// 連線層失敗時回傳 { ok: false, error }，不丟例外；沒有麥克風權限時仍可收聽。
 async function setMic(on) {
   if (!room) return;
-  try {
-    if (on) { await room.voice.join(); room.voice.setMuted(false); } else room.voice.setMuted(true);
-    store.set((s) => ({ voice: { ...s.voice, mic: on, denied: false } }));
-  } catch {
-    store.set((s) => ({ voice: { ...s.voice, mic: false, denied: true } }));
+  let mic = false;
+  let denied = false;
+  if (on) {
+    const joined = await room.voice.join();
+    denied = !joined.ok || joined.mic === false;
+    mic = !denied;
   }
+  room?.voice.setMuted(!mic);
+  store.set((s) => ({ voice: { ...s.voice, mic, denied } }));
 }
 
 async function setCamera(on) {
   if (!room) return;
-  try {
-    if (on) await room.video.start(); else room.video.stop();
-    store.set((s) => ({ video: { ...s.video, denied: false } }));
-  } catch {
-    store.set((s) => ({ video: { ...s.video, denied: true } }));
-  }
+  const started = on ? await room.video.start() : (room.video.stop(), { ok: true });
+  store.set((s) => ({ video: { ...s.video, denied: !started.ok } }));
 }
 
 const handlers = {
-  solo: ({ name }) => { if (name) saveProfile(name); startSolo(); },
+  solo: ({ name }) => { if (name) saveProfile({ name }); startSolo(); },
   create: ({ name }) => enter(() => net.createRoom({ name, peerOptions }), name),
   join: ({ name, code }) => enter(() => net.joinRoom({ name, code, peerOptions }), name),
   leave,
+  retry: () => room?.retry(),
   addBot() {
     if (roster().length >= MAX_PLAYERS) return;
     room?.addBot({ name: nextBotName() });
@@ -178,6 +195,12 @@ const handlers = {
     Object.assign(setup, patch);
     if (room?.isHost) room.setSettings(setup);
     refreshRoom();
+  },
+  // 房主自訂角色稱呼：記在這台裝置，下次開房自動套用，並同步給同房間的人
+  roleNames({ names }) {
+    const roleNames = cleanRoleNames(names);
+    saveProfile({ roleNames });
+    handlers.settings({ roleNames });
   },
   start: begin,
   again: () => {
@@ -201,6 +224,7 @@ const handlers = {
     if (!store.get().recording) return;
     store.set({ recording: false });
     const clip = await recorder.current.stop();
+    if (!clip) return; // 錄不到半秒
     if (solo) {
       clips.set(clip.clipId, clip);
       host.act(solo[0].id, { type: 'clip', clipId: clip.clipId, ms: clip.ms, to });
@@ -216,8 +240,11 @@ function dispatch(event) {
   Promise.resolve(handler(event)).catch(fail);
 }
 
+setRoleNames(setup.roleNames);
 const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
+
+enter(() => net.restoreRoom({ peerOptions })); // 重新整理後回到原本的房間
 
 const PRACTICED_KEY = 'eclipse-village:practiced';
 function practiceOnce() {
