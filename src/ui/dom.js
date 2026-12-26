@@ -17,6 +17,8 @@ const EXTRA = {
   camera: '<rect x="8" y="18" width="34" height="29" rx="9" fill="currentColor"/><path d="M45 29l9-6c2-1 4 0 4 2v16c0 2-2 3-4 2l-9-6z" fill="currentColor"/>',
   cameraOff: '<rect x="8" y="18" width="34" height="29" rx="9" fill="currentColor"/><path d="M45 29l9-6c2-1 4 0 4 2v16c0 2-2 3-4 2l-9-6z" fill="currentColor"/><path d="M12 10l42 45" stroke="var(--ev-cut)" stroke-width="11" stroke-linecap="round"/><path d="M12 10l42 45" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
   flip: '<path d="M14 30a18 18 0 0 1 32-9m4-9v11H39M50 34a18 18 0 0 1-32 9m-4 9V41h11" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  sound: '<path d="M10 25h10l15-12v38L20 39H10c-2 0-3-1-3-3v-8c0-2 1-3 3-3z" fill="currentColor"/><path d="M43 23c5 5 5 13 0 18M50 15c10 9 10 25 0 34" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+  soundOff: '<path d="M10 25h10l15-12v38L20 39H10c-2 0-3-1-3-3v-8c0-2 1-3 3-3z" fill="currentColor"/><path d="M44 25l14 14M58 25L44 39" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/>',
   plus: '<path d="M32 14v36M14 32h36" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>',
   fire: '<path d="M33 6c3 11 17 16 17 32a18 18 0 0 1-36 0c0-8 5-12 7-19 4 2 6 5 7 9 5-6 6-14 5-22z" fill="currentColor"/><path d="M32 53a9 9 0 0 1-9-9c0-6 6-8 8-14 5 4 10 8 10 14a9 9 0 0 1-9 9z" fill="var(--ev-cut)"/>',
   house: '<path d="M7 32L29 11c2-2 4-2 6 0l22 21c2 2 1 5-2 5h-4v13c0 3-2 5-5 5H18c-3 0-5-2-5-5V37H9c-3 0-4-3-2-5z" fill="currentColor"/><path d="M26 55V43a6 6 0 0 1 12 0v12z" fill="var(--ev-cut)"/>',

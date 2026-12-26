@@ -20,6 +20,8 @@ export function App(p) {
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
+    ${state.sound && !p.card && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
+    ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} />`}
     ${state.net?.status === 'connecting' && html`<div class="wait" role="status" aria-label="連線中"><i></i></div>`}`;
 }
@@ -128,6 +130,19 @@ function Sheet({ label, close, children, class: cls = '' }) {
     <section class=${`sheet ${cls}`} role="dialog" aria-label=${label}>
       <button type="button" class="mini x" aria-label="關閉" onClick=${close}><${Icon} name="close" /></button>${children}
     </section>`;
+}
+
+/** 聲音設定，只影響這台裝置 */
+function Sound({ state, dispatch, close }) {
+  const s = state.sound;
+  const set = (patch) => dispatch({ type: 'sound', ...patch });
+  return html`<${Sheet} label="聲音" close=${close} class="setup">
+    <h3>聲音${state.room?.together && html`<small>同桌玩時，音樂和旁白由房主的裝置播放</small>`}</h3>
+    <div class="pair">
+      ${[[true, 'sound', '開'], [false, 'soundOff', '關']].map(([on, icon, t]) => html`<button type="button" class=${`tile ${s.on === on ? 'on' : ''}`} aria-pressed=${s.on === on} onClick=${() => set({ on })}><${Icon} name=${icon} /><b>${t}</b></button>`)}
+    </div>
+    <div class="vols">${[['music', '音樂'], ['sfx', '音效'], ['voice', '旁白']].map(([k, t]) => html`<label><b>${t}</b><input type="range" min="0" max="1" step="0.05" value=${s[k]} disabled=${!s.on} onInput=${(e) => set({ [k]: +e.target.value })} /></label>`)}</div>
+  </${Sheet}>`;
 }
 
 function Invite({ room, close }) {

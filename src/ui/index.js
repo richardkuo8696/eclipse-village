@@ -16,6 +16,14 @@ export function createUI({ root, dispatch }) {
   const params = new URLSearchParams(location.search);
   const scene = createScene({ canvas, quality: params.get('quality') ?? 'auto' });
 
+  // 按鈕的聲音對所有角色都一樣，能不能播由 audio 決定
+  const sfx = (name) => dispatch({ type: 'sfx', name });
+  hud.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) sfx(b.matches('.x, .shade') ? 'cancel' : b.matches('.go, .main, .yes') ? 'confirm' : 'click');
+  });
+  touch.addEventListener('click', (e) => { if (e.target.closest('.ev-target')) sfx('tap'); });
+
   let state = null;
   let prev = {};
   let peeking = false;
@@ -30,6 +38,7 @@ export function createUI({ root, dispatch }) {
     layer: touch, anchorOf,
     onCommit(targets) {
       coach.done('pick');
+      sfx('confirm');
       send(targets.length ? { type: 'pick', targets } : { type: 'skip' });
     },
     onChange(ids) { picked = ids; people(); },
@@ -118,7 +127,11 @@ export function createUI({ root, dispatch }) {
     const list = v?.players ?? room?.players ?? [];
     const phase = v?.phase ?? (room ? 'lobby' : 'home');
     const changed = phase !== prev.phase;
-    for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) seen.set(l.id, changed && !prev.phase ? 0 : performance.now());
+    for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) {
+      const old = changed && !prev.phase;
+      seen.set(l.id, old ? 0 : performance.now());
+      if (!old && l.from && l.from !== (v?.me.id ?? room?.me) && ['say', 'clip', undefined].includes(l.kind)) sfx('message');
+    }
 
     last = trackPick(v, last);
     const card = stepNow()?.key ?? null;
