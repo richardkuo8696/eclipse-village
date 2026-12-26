@@ -113,12 +113,19 @@ export async function join(p, code) {
   await p.page.fill('input[aria-label="房號"]', code);
   try { await button(p, '進村', { wait: 2000 }); } catch (e) { (p.trouble ??= new Set()).add(e.message); await p.page.press('input[aria-label="房號"]', 'Enter'); }
 }
+/** 大廳裡房主換玩法 */
+export async function chooseMode(host, id) {
+  await press(host, '.mode-now'); await sleep(700);
+  await press(host, `[data-mode="${id}"]`); await sleep(300);
+  if (await host.page.$('.sheet .x')) await press(host, '.sheet .x');
+  await until(host, (m) => window.__game.store.get().room.mode === m, id, 5000, '換玩法');
+}
 export const count = (p, n) => until(p, (k) => window.__game.store.get().room?.players.length === k, n, 30000, `${n} 人`);
 
 /** 點光圈中心，再確認選到的就是他。光圈重疊時由遊戲決定離手指最近的人 */
 async function pick(p, target) {
   const sel = `.ev-target[data-target="${target}"]`;
-  await p.page.waitForSelector(sel, { timeout: 3000 });
+  await p.page.waitForSelector(sel, { timeout: 9000 }); // 入夜的過場演完才出現
   const [x, y] = await p.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel);
   if (p.touch) await p.page.touchscreen.tap(x, y); else await p.page.mouse.click(x, y);
   const on = await p.page.evaluate(() => [...document.querySelectorAll('.ev-target[aria-pressed=true]')].map((b) => b.dataset.target));
@@ -129,20 +136,23 @@ async function pick(p, target) {
 export async function turn(p) {
   const { view: v } = await get(p);
   if (!v || v.phase === 'result') return v?.phase ?? null;
-  const key = `${v.gameId ?? ''}${v.phase}:${v.step?.index}:${v.step?.kind}`;
+  const key = `${v.gameId ?? ''}${v.long?.round ?? 0}:${v.phase}:${v.step?.index}:${v.step?.kind}`;
   if (p.did === key) return v.phase;
   try {
     // 看完說明的卡片都有一顆按鈕；同桌時改成按住看
-    if (['deal', 'dawn'].includes(v.phase) || ['open', 'vision'].includes(v.step?.kind)) {
+    if (v.step?.kind !== 'shot' && (['deal', 'dawn', 'verdict'].includes(v.phase) || ['open', 'vision'].includes(v.step?.kind))) {
       const card = await p.page.evaluate(() => ({ go: !!document.querySelector('.card-foot .go'), who: !!document.querySelector('.card-foot [data-guide=who]'), off: document.querySelector('.card-foot .go')?.disabled }));
       if (!card.go) return v.phase; // 過場動畫中，或已經看完在等別人
       if (card.who && card.off) await press(p, '.card-foot [data-guide=who]', { hold: 700, wait: 3000 });
       await press(p, '.card-foot .go', { wait: 3000 });
       p.did = key;
     }
-    if (v.phase === 'day') { await press(p, '[data-guide=ready]', { wait: 3000 }); p.did = key; }
-    if (v.prompt && !v.prompt.done && ['night', 'vote'].includes(v.phase)) {
-      const list = v.prompt.targets.filter((t) => t !== 'peace').sort(() => Math.random() - 0.5);
+    if (v.phase === 'day' && !v.me.out) { await press(p, '[data-guide=ready]', { wait: 3000 }); p.did = key; }
+    if (v.prompt?.max > 0 && !v.prompt.done && (['night', 'vote'].includes(v.phase) || v.prompt.ability === 'shoot')) {
+      // 女巫有時不用藥；其他時候隨便點一個人
+      if (v.prompt.ability === 'potion' && Math.random() < 0.4) { await press(p, '#ui ~ * .ev-dock button, .ev-dock button', { text: '跳過', wait: 3000 }); p.did = key; return v.phase; }
+      const plan = p.plan?.(v)?.filter((t) => v.prompt.targets.includes(t)) ?? []; // 測試想看特定情況時，先點這些
+      const list = [...plan, ...v.prompt.targets.filter((t) => t !== 'peace' && !plan.includes(t)).sort(() => Math.random() - 0.5)];
       for (const t of list.slice(0, Math.max(1, v.prompt.max))) await pick(p, t);
       p.did = key;
     }
@@ -150,14 +160,15 @@ export async function turn(p) {
   return v.phase;
 }
 /** 玩到結果。onPhase(階段) 在每個新階段、大家動作之前呼叫 */
-export async function playOut(players, { onPhase, limit = 300000 } = {}) {
+export async function playOut(players, { onPhase, onTick, limit = 300000 } = {}) {
   const seen = new Set();
   const end = Date.now() + limit;
   for (const p of players) p.did = null;
   for (;;) {
     const { view } = await get(players[0]);
-    const tag = view && (view.phase === 'night' ? `night${view.step?.index}${view.step?.kind ?? ''}` : view.phase);
+    const tag = view && (view.long ? `${view.long.round}-` : '') + (view.phase === 'night' ? `night${view.step?.index}${view.step?.kind ?? ''}` : view.phase + (view.long ? view.step?.kind ?? '' : ''));
     if (tag && !seen.has(tag)) { seen.add(tag); await onPhase?.(tag); }
+    await onTick?.();
     const phases = await Promise.all(players.map(turn));
     if (phases.every((x) => x === 'result')) return [...seen];
     if (Date.now() > end) throw new Error(`超過時間，停在 ${phases}`);
@@ -165,7 +176,7 @@ export async function playOut(players, { onPhase, limit = 300000 } = {}) {
   }
 }
 export function sameResult(views) {
-  const pick = (r) => JSON.stringify([r.final, r.votes, r.out, r.winners, r.winnerIds, r.scores, r.swaps]);
+  const pick = (r) => JSON.stringify([r.final, r.votes, r.out, r.winners, r.winnerIds, r.scores, r.swaps, r.round, r.last, r.history]);
   return new Set(views.map((v) => pick(v.result))).size === 1;
 }
 
