@@ -20,7 +20,7 @@
 - 版面、顏色和亮度不因陣營改變。狼人畫面不能變紅。
 - 身分和夜晚得到的資訊，每個人在同一時間、用同樣的「按住才看」動作查看，放開就蓋住。
 - 選中與結果的動畫，對所有角色長度相同。
-- 房間設定 `together: true`（同桌）時，語音通話預設關閉，旁白和音樂只由房主的裝置播放。
+- 房間設定 `together: true`（同桌）時，通話和鏡頭預設關閉，旁白和音樂只由房主的裝置播放。
 
 ## 分工
 
@@ -127,19 +127,24 @@ room = { code, me, isHost, players: [{ id, name, profile, online, isBot, isHost,
   now(),                        // 房主時鐘，倒數一律用它
   sendAction(action),           // → { ok, error }
   sendChat({ text, to }),       // 只用在大廳。遊戲中的對話走 sendAction 的 say / whisper / claim
-  sendClip(...), setProfile(), leave(), on(event, fn), voice }
-// 事件：players view chat clip status comms closed
+  sendClip(...), setProfile(), leave(), on(event, fn),
+  settings, clips, voice, video }
+// 事件：players view chat clip status settings comms closed
 
 // 房主專用
 room.onAction((playerId, action) => result)
 room.setViewProvider((id) => game.viewFor(id, now)); room.pushViews()
 room.setLocked(true); room.addBot(); room.removePlayer(id); room.saveState(json)
-room.setComms({ voice, chat, whisper, silenced: [ids], groups: [[ids], [ids]] })
+room.setSettings({ mode, moon, together })   // 同步給所有人
+room.setComms({ voice, video, chat, whisper, silenced: [ids], groups: [[ids], [ids]] })
 
-room.voice = { join(), leave(), setMuted(b), setVolume(id, 0..1), on('speaking', fn) }
+room.voice = { join(), leave(), setMuted(b), setVolume(id, 0..1), resume(), on('speaking' | 'blocked', fn) }
+room.video = { start(), stop(), flip(), active, self, streams: { id: MediaStream }, on('streams' | 'state', fn) }
 createClipRecorder() → { start(), stop() → Promise<{ clipId, mime, data, ms }>, play(clip) }  // 最長 15 秒
 speak(text, { voiceSeed })      // 用裝置內建中文語音唸出訊息
 ```
+
+`together` 變成 true 時，所有人的通話和鏡頭自動關掉，之後仍可手動開啟。`sendClip` 會先問引擎能不能送。錯誤代碼的中文在 `ERROR_TEXT`。
 
 被噤聲時麥克風必須真的停送，不能只改圖示。同組以外的人的聲音必須靜音。遊戲中的對話只有一個來源：`view.log`，這樣電腦玩家也聽得到。
 
@@ -157,6 +162,7 @@ state = {
   view: null | 引擎的 view,
   lobbyLog: [{ id, at, from, text }],
   voice: { mic, denied, levels: { id: 0..1 } },
+  video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
   net: { status, error? }
 }
@@ -169,7 +175,7 @@ dispatch 事件：
 { type: 'create', name } { type: 'join', name, code } { type: 'leave' }
 { type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'start' } { type: 'again' }
 { type: 'act', action }             // 原樣交給引擎
-{ type: 'mic', on } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
+{ type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
 { type: 'guide' }
 ```
@@ -189,7 +195,7 @@ startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
 - 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
-- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic chat clip ready guide again`。
+- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic camera chat clip ready guide again`。
 - 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。
 
 ## 美術檔案
