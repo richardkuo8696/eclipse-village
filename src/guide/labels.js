@@ -29,6 +29,26 @@ export const STEPS = [
   ['tap', '投票', '點出現在的狼人'],
 ];
 
+/** 多夜玩法（狼人殺）的步驟 */
+export const LONG_STEPS = [
+  ['hold', '看身分', '按住牌，看你是誰'],
+  ['calm', '夜晚', '狼人咬一個人，其他人用能力或猜'],
+  ['sun', '天亮', '公布誰出局，翻開他的身分'],
+  ['chat', '白天', '一起討論，可以說謊'],
+  ['tap', '投票', '票最多的人出局'],
+  ['replay', '再一夜', '重複下去，直到分出勝負'],
+];
+export const LONG_ENDS = [
+  ['villager', '村民這邊贏', '狼人全部出局'],
+  ['werewolf', '狼人這邊贏', '狼人和其他人一樣多'],
+];
+export const LONG_RULES = [
+  ['sleep', '第一晚', '平安夜，沒有人會出局'],
+  ['heal', '解藥', '女巫點被咬的人，救他一次'],
+  ['poison', '毒藥', '女巫點別人，那個人出局'],
+  ['person', '出局後', '繼續看，和出局的人打字'],
+];
+
 /** 任何圖示的 { name, line }；沒有文字的圖示回傳 null */
 export function textFor(id) {
   const shared = ROLES[id] || MOONS[id];

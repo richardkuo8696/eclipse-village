@@ -5,6 +5,7 @@
 import { ROLES, TEAMS } from '../shared/roles.js';
 import { MOONS } from '../shared/moons.js';
 import { claimText } from '../engine/speech.js';
+import { longGoal, longKnown, longNews, longStep } from './longSteps.js';
 
 const GOAL = {
   village: '把狼人投出去，你就贏',
@@ -41,12 +42,13 @@ export function identity(v) {
     role,
     title: `${swapped ? '你現在是' : '你是'}${roleName(role)}`,
     team: role === 'scapegoat' ? '自己一邊' : `${TEAMS[ROLES[role].team].name}這一邊`,
-    lines: [ROLES[role].line, GOAL[ROLES[role].team]],
+    lines: [ROLES[role].line, v.long ? longGoal(role) : GOAL[ROLES[role].team]],
   };
 }
 
 /** 一則夜晚情報變成一句話 */
 export function newsLine(r, v) {
+  if (v.long) return longNews(r, v);
   const name = namer(v);
   const t = r.targets ?? [];
   const names = list(t.map(name));
@@ -86,16 +88,17 @@ function afterPick(ability, target, n, v) {
 
 /** 整局知道的事，放在「我是誰」裡隨時回來看 */
 export function knownLines(v) {
+  if (v.long) return longKnown(v);
   return (v.reveals ?? []).filter((r) => r.kind !== 'crow').map((r) => newsLine(r, v)?.filter((_, i, a) => a.length === 1 || i < a.length - 1)).filter(Boolean).flat();
 }
 
 /**
  * 白天一鍵發言。好人說實話；狼人和皮匠不能說實話，改成假裝好人。
- * 回傳 { text, action, bluff }，已經說過就是 null。action 直接交給引擎。
+ * 回傳 { text, action, bluff }，已經說過就是 null（多夜玩法每天可以說一次）。action 直接交給引擎。
  */
 export function suggestFor(v) {
   if (v.phase !== 'day' || !v.comms?.canText || !v.me.truth) return null;
-  if (v.log.some((l) => l.kind === 'claim' && l.from === v.me.id)) return null;
+  if (v.long ? v.me.told : v.log.some((l) => l.kind === 'claim' && l.from === v.me.id)) return null;
   const bluff = ROLES[v.me.role].team !== 'village';
   const mask = ['villager', 'hunter', 'mayor'].find((id) => v.deck.includes(id)) ?? v.deck.find((id) => ROLES[id].team === 'village');
   const action = bluff ? { type: 'claim', role: mask } : { ...v.me.truth, type: 'claim' };
@@ -123,6 +126,7 @@ const secretOf = ([title, ...lines], extra = {}) => ({ title, lines, ...extra })
  * mode card：停下來看，按 button 才往下。mode banner：不擋畫面，直接操作。
  */
 export function stepFor(v, { solo = false, last = null } = {}) {
+  if (v.long) return longStep(v, { solo, say: suggestFor(v) });
   const key = `${v.phase}:${v.step?.index ?? 0}:${v.step?.kind ?? ''}`;
   // 單人和遠端時，哪一句該用最大的字：這幾段最重要的是 secret
   const big = v.phase === 'deal' || (v.phase === 'night' && v.step.kind !== 'open' && !(v.step.kind === 'tap' && v.prompt?.done)) ? 'secret' : 'public';

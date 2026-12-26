@@ -1,4 +1,4 @@
-// 16 個角色的無文字能力動畫。舞台 240x180：
+// 每個角色的無文字能力動畫。舞台 240x180：
 //   A（左上）、B（右上）是別人，ME（下方中央，亮色）是你，月池三張牌在中間。
 // 每個動畫有一格 poster：停住不動時也要能看懂。
 import { createScene, ramp, pulse, arc, clamp } from './scene.js';
@@ -138,6 +138,23 @@ export const DEMOS = {
     s.card('p0', ...POOL[0]); s.card('p2', ...POOL[2]);
     s.card('p1', ...POOL[1], { face: 'werewolf', c: 'wolf', flip, s: 1 + 0.3 * flip, glow: flip });
     s.icon('ro', 'rooster', CM[0] + 4, 130, { size: 36, c: 'accent' });
+  } },
+  // 前半段救左邊的人，後半段毒右邊的人
+  witch: { dur: 5.6, poster: 1.5, draw(s, t) {
+    const bite = pulse(t, 0.2, 1.5), cure = ramp(t, 1.2, 1.6), f = ramp(t, 3.9, 4.3);
+    people(s, { a: { fall: 0.45 * ramp(t, 0.4, 0.7) * (1 - cure) }, b: { fall: f } });
+    s.icon('wolf', 'werewolf', A[0] + 34, A[1] - 16, { size: 32, c: 'wolf', o: bite });
+    s.icon('heal', 'heal', A[0] + 34, A[1] - 12, { size: 34, c: 'village', o: pulse(t, 1.3, 2.6) });
+    s.icon('poison', 'poison', B[0] - 34, B[1] - 12, { size: 34, c: 'wolf', o: pulse(t, 3.5, 5.3) });
+    s.icon('w', 'witch', CM[0] + 4, 132, { size: 36, c: 'accent' });
+    tap(s, A, t, 1.1); tap(s, B, t, 3.4);
+  } },
+  guard: { dur: 3.8, poster: 2.5, draw(s, t) {
+    people(s);
+    const k = tap(s, A, t, 0.8), hit = ramp(t, 1.7, 2.2), back = ramp(t, 2.2, 2.9);
+    s.icon('shield', 'guard', A[0], A[1] + 6, { size: 46 + 8 * pulse(t, 2.1, 2.6), c: 'accent', o: k * (1 - ramp(t, 3.5, 3.8)) });
+    s.icon('wolf', 'werewolf', 130 - 42 * hit + 42 * back, 40, { size: 34, c: 'wolf', o: pulse(t, 1.4, 3.1) });
+    s.icon('g', 'guard', CM[0] + 4, 132, { size: 36, c: 'accent' });
   } },
   mayor: { dur: 3.2, poster: 1.9, draw(s, t) {
     people(s);
