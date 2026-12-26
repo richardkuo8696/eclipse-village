@@ -1,0 +1,1 @@
+IFS=, read -ra A <<<"$1"; n=$(( (${#A[@]}+2)/3 )); for ((i=0;i<${#A[@]};i+=n)); do node export.mjs $(IFS=,; echo "${A[*]:i:n}") 2>&1 | grep "tris\|FAIL\|ERR" | sed 's/tex.*| *Face/Face/; s/ 01_Body.*| Body/| Body/' | cut -c1-260 & done; wait

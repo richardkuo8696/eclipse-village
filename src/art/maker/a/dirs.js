@@ -1,0 +1,19 @@
+// 四種動漫方向：配色、光線、背景
+export const DIRS={
+ A:{name:'月夜奇幻',sub:'銀藍月光・金邊・飄逸',bg:0,c:['#070b2c','#1b3f9c','#8fd0ff','#ffe6a8'],shade:'#7f86cf',skinShade:'#e9a9b4',line:'#0c0d2c',lineSkin:'#7a3a4c',rim:'#a8dcff',rimK:.8,key:['#fff4e6',2.5],amb:['#8f9ff0',.75],back:['#7fc0ff',2.4],bloom:.5,ink:'#fff',acc:'#ffd98a',
+  wolf:{hair:['#3a4470','#9fb0dc','#f4f8ff'],eye:['#3a1a00','#ff9a10','#fff0a0'],coat:['#1a2452','#0e1436','#080b22'],trim:'#d9b266',lining:'#3f6fd0',fur:['#5a6a9c','#eef4ff'],top:['#0a0e26','#1b2550','#33427c'],fx:'#7fd0ff'},
+  seer:{hair:['#2a2a7a','#7f7ae0','#e6e0ff'],eye:['#1a0a5a','#6a5cff','#c8f0ff'],coat:['#f4f6ff','#cfdcff','#6f8fe8'],trim:'#d8a848',lining:'#2b3aa0',dress:['#141a5c','#2f3fa8','#7f9cf0'],skirt:['#2f3fa8','#1b2470','#10154a'],fx:'#8fe6ff'},
+  hunter:{hair:['#2c1a24','#7a4a3a','#e0b080'],eye:['#06302c','#1fae8c','#c8ffe0'],coat:['#23406a','#182c50','#0e1a36'],trim:'#c8d4e8',lining:'#a83a3a',top:['#1a2338','#c8d0e0','#ffffff'],scarf:['#c83a3a','#7a1828'],fx:'#a8f0d8'}},
+ B:{name:'暗黑血月',sub:'黑紅對比・銳利陰影・壓迫感',bg:1,c:['#060206','#4a0410','#ff1a2e','#ffd0b0'],shade:'#5a3a5a',skinShade:'#b06a80',line:'#050104',rim:'#ff3a48',rimK:1.3,key:['#ffece4',2.7],amb:['#7a4a6a',.45],back:['#ff2038',4],bloom:.7,ink:'#fff',acc:'#ff2a3c',
+  wolf:{hair:['#0a0a10','#2a2832','#8a8494'],eye:['#3a0000','#ff1a1a','#ffc0a0'],coat:['#1c1a22','#100e14','#3a0810'],trim:'#b01828',lining:'#8a0a18',fur:['#141218','#5a5462'],top:['#08060a','#1a161e','#3a3440'],fx:'#ff2038'},
+  seer:{hair:['#8a8a9a','#dcdce6','#ffffff'],eye:['#3a0008','#e01030','#ffb0b0'],coat:['#1a1218','#120a10','#5a0a18'],trim:'#d8a050',lining:'#9a0a1c',dress:['#0c080c','#241a22','#5a4a54'],skirt:['#1a1016','#100a0e','#4a0814'],fx:'#ff4050'},
+  hunter:{hair:['#1a0c0c','#5a1a1a','#c84a3a'],eye:['#2a1a00','#e0a020','#fff0b0'],coat:['#2a2226','#181216','#0c080a'],trim:'#a89a90',lining:'#7a0a14',top:['#0e0a0c','#8a8084','#e8dcd8'],scarf:['#c01020','#5a0410'],fx:'#ffb050'}},
+ C:{name:'霓虹幻夜',sub:'青紫霓虹・發光紋路・最酷炫',bg:2,c:['#0a0424','#4a12a8','#00e8ff','#ff3ad8'],shade:'#5f4ab8',skinShade:'#d88ac8',line:'#0a0420',lineSkin:'#5a1a5a',rim:'#ff4adf',rimK:1.3,key:['#e8f4ff',2.4],amb:['#7a5ae0',.75],back:['#00e0ff',3.4],bloom:.9,ink:'#fff',acc:'#00f0ff',glowTrim:1,
+  wolf:{hair:['#1a1050','#5a4ae0','#8ff0ff'],eye:['#003a4a','#00e0ff','#ffffff'],coat:['#1a1238','#120a2a','#0a061c'],trim:'#00f0ff',lining:'#d81ab8',fur:['#3a1a9a','#8ae8ff'],top:['#080614','#1c1438','#3a2c6a'],fx:'#00f0ff'},
+  seer:{hair:['#7a1a8a','#ff5ad0','#ffd8ff'],eye:['#4a0040','#ff30c8','#c0ffff'],coat:['#241452','#1a0c40','#10082c'],trim:'#ff4ae0',lining:'#00b8e0',dress:['#120a30','#3a2a8a','#8a78f0'],skirt:['#241452','#160c3c','#4a1090'],fx:'#ff6af0'},
+  hunter:{hair:['#0c2a3a','#1a8a9a','#c0fff0'],eye:['#3a2a00','#ffd020','#ffffe0'],coat:['#142a4a','#0c1a34','#080e20'],trim:'#ffe040',lining:'#7a20d8',top:['#0a1020','#a0b0e0','#ffffff'],scarf:['#ff2a9a','#7a10a0'],fx:'#ffe84a'}},
+ D:{name:'熱血王道',sub:'明亮飽和・速度線・少年漫畫',bg:3,c:['#ff5a10','#ffb020','#fff2b0','#1a50d8'],shade:'#b08ab8',skinShade:'#f0a890',line:'#1c0c1c',lineSkin:'#8a3a2c',rim:'#ffe0a0',rimK:.5,key:['#fff6e8',2.9],amb:['#c0b0e8',.8],back:['#ffc060',2.6],bloom:.16,ink:'#fff',acc:'#ffe040',
+  wolf:{hair:['#2a4aa8','#6a9cf0','#eaf6ff'],eye:['#5a2000','#ffb000','#fffac0'],coat:['#c82a20','#a01a1c','#5a0c1c'],trim:'#ffd040',lining:'#241a3a',fur:['#7a8ac8','#ffffff'],top:['#141428','#2a2c50','#4a5084'],fx:'#5ac0ff'},
+  seer:{hair:['#8a3408','#e88018','#ffdc80'],eye:['#0a2a7a','#2a90ff','#d0ffff'],coat:['#fffaf0','#ffe8d0','#ffb070'],trim:'#e08a10',lining:'#e0486a',dress:['#7a1a5a','#d8407a','#ffb0c0'],skirt:['#d8407a','#a82868','#6a1450'],fx:'#fff080'},
+  hunter:{hair:['#1a1a24','#3a3a50','#a0a8c8'],eye:['#0a3a1a','#20b850','#d8ffb0'],coat:['#1f7a50','#145a40','#0c3a30'],trim:'#ffe080',lining:'#e07a20',top:['#2a2030','#f0e8d8','#ffffff'],scarf:['#ffc020','#e06a10'],fx:'#a0ff70'}},
+};
