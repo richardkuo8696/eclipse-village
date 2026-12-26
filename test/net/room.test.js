@@ -24,6 +24,20 @@ test('開房、加入、名單、重名與錯誤房號', async () => {
   await closeAll(a, b, c);
 });
 
+test('加入時連線訊息遺失，會自動再試一次', async () => {
+  const [host, guest] = await Promise.all([h.device(), h.device()]);
+  const code = await host.evaluate(async (peerOptions) => { window.room = await net.createRoom({ name: '房主', peerOptions }); return room.code; }, h.opts);
+  const joined = await guest.evaluate(async ({ peerOptions, code: c }) => {
+    const send = WebSocket.prototype.send;
+    let lost = 0;
+    WebSocket.prototype.send = function (data) { if (!lost && String(data).includes('"OFFER"')) { lost++; return; } send.call(this, data); };
+    window.room = await net.joinRoom({ code: c, name: '來賓', peerOptions });
+    return { lost, status: room.status };
+  }, { peerOptions: h.opts, code });
+  assert.deepEqual(joined, { lost: 1, status: 'connected' });
+  await host.waitForFunction(() => room.players.length === 2);
+});
+
 test('每人只收到自己的畫面，動作有回覆，設定會同步', async () => {
   const [a, b] = await Promise.all([h.device(), h.device()]);
   const code = await host(a, h.opts);

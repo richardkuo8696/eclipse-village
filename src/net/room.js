@@ -622,7 +622,11 @@ export class GuestRoom extends Room {
     room.signal = new Signal(() => `ev-${randomString(20)}`, peerOptions);
     try {
       await room.signal.open();
-      await room.#connect(15000);
+      // 建立連線的訊息偶爾會遺失，等不到就自動重來一次，不必讓玩家自己再按。
+      try { await room.#connect(8000); } catch (err) {
+        if (err.code !== 'connect-failed') throw err;
+        await room.#connect(15000);
+      }
     } catch (err) {
       room.close(err.code);
       throw err;
