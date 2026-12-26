@@ -197,7 +197,7 @@ test('大廳文字、遊戲中的悄悄話與語音訊息', async () => {
     HTMLMediaElement.prototype.play = function () { this.addEventListener('ended', () => { window.__heard = this.duration; }); return play.call(this); };
   });
   await c.click('.log .clip');
-  await until(c, () => window.__heard > 0.8);
+  await until(c, () => window.__heard > 0.8).catch(async (e) => { console.log(await c.evaluate(() => ({ n: document.querySelectorAll('.log .clip').length, h: String(window.__heard), log: __game.store.get().view.log.filter((l) => l.kind === 'clip'), err: __game.store.get().net }))); throw e; });
 
   // 快按一下：不能留下一支一直在錄的麥克風。
   await rec.dispatchEvent('pointerdown', { pointerId: 1 });

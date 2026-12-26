@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
-import { createRoleDemo, openBook } from '../guide/index.js';
+import { openBook, identity, knownLines } from '../guide/index.js';
 import { MODES } from '../engine/index.js';
 import { MOONS } from '../shared/moons.js';
 import { ROLES, ROLE_IDS, TEAMS, MAX_ROLE_NAME, defaultRoleName } from '../shared/roles.js';
 import { html, Icon, Btn, Face, roleName } from './dom.js';
-import { STAGE, TASK, CALM, lobbyLine, lineFor, newsLine, swapLine, outLine, whyLine, mineLine } from './explain.js';
+import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine } from './explain.js';
 
 export function App(p) {
   const { state } = p;
@@ -20,6 +20,8 @@ export function App(p) {
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
+    ${state.sound && !p.card && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
+    ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} at=${state.net.at} />`}
     ${state.room && ['reconnecting', 'lost'].includes(state.net?.status) && html`<div class="offline" role="status">
       ${state.net.status === 'lost' ? html`<span>連不上房主</span><button type="button" onClick=${() => p.dispatch({ type: 'retry' })}>再試一次</button>` : html`<span>連線中斷，正在重新連線…</span>`}
@@ -33,12 +35,15 @@ function Toast({ text, at }) {
   return on && html`<div class="toast" role="alert">${text}</div>`;
 }
 
+const SOLO_MINUTES = [5, 3];
+
 // ── 首頁 ───────────────────────────────────────────
 function Home({ state, dispatch }) {
   const invited = state.inviteCode;
   const [name, setName] = useState(state.profile?.name ?? '');
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
+  const [solo, setSolo] = useState(false);
   const who = name.trim() || '村民';
   const go = (c) => c && dispatch({ type: 'join', name: who, code: c.trim().toUpperCase() });
   return html`<div class="home">
@@ -55,12 +60,16 @@ function Home({ state, dispatch }) {
           <div class="row">
             ${invited
               ? html`<${Btn} name="door" label="進村" sub="朋友在等你" show size="xl" class="main" guide="join" onClick=${() => go(invited)} />`
-              : html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${() => dispatch({ type: 'solo', name: who })} />
+              : html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${() => setSolo(true)} />
                 <${Btn} name="fire" label="開房間" sub="找朋友來玩" show size="xl" class="main" guide="create" onClick=${() => dispatch({ type: 'create', name: who })} />
                 <${Btn} name="door" label="加入" sub="輸入房號" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
           </div>`}
     </div>
     <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+    ${solo && html`<${Sheet} label="討論時間" close=${() => setSolo(false)} class="setup">
+      <h3>白天要討論多久？<small>想好了可以提早投票</small></h3>
+      <div class="pair">${SOLO_MINUTES.map((n) => html`<button type="button" class=${`tile minutes ${n === (state.profile?.minutes ?? 5) ? "on" : ""}`} data-guide=${`solo-${n}`} onClick=${() => dispatch({ type: 'solo', name: who, minutes: n })}><b>${n} 分鐘</b><small>${n === 5 ? '慢慢想，第一次玩選這個' : '玩快一點'}</small></button>`)}</div>
+    </${Sheet}>`}
   </div>`;
 }
 
@@ -131,6 +140,19 @@ function Sheet({ label, close, children, class: cls = '' }) {
     <section class=${`sheet ${cls}`} role="dialog" aria-label=${label}>
       <button type="button" class="mini x" aria-label="關閉" onClick=${close}><${Icon} name="close" /></button>${children}
     </section>`;
+}
+
+/** 聲音設定，只影響這台裝置 */
+function Sound({ state, dispatch, close }) {
+  const s = state.sound;
+  const set = (patch) => dispatch({ type: 'sound', ...patch });
+  return html`<${Sheet} label="聲音" close=${close} class="setup">
+    <h3>聲音${state.room?.together && html`<small>同桌玩時，音樂和旁白由房主的裝置播放</small>`}</h3>
+    <div class="pair">
+      ${[['musicOn', s.on && s.musicOn, 'music', 'musicOff', '背景音樂'], ['on', s.on, 'sound', 'soundOff', '全部聲音']].map(([k, on, yes, no, t]) => html`<button type="button" class=${`tile ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set(k === 'musicOn' && !on ? { on: true, musicOn: true } : { [k]: !on })}><${Icon} name=${on ? yes : no} /><b>${t}</b><small>${on ? '開著，點一下關掉' : '關著，點一下打開'}</small></button>`)}
+    </div>
+    <div class="vols">${[['music', '音樂'], ['sfx', '音效'], ['voice', '旁白']].map(([k, t]) => html`<label><b>${t}</b><input type="range" min="0" max="1" step="0.05" value=${s[k]} disabled=${!s.on || (k === 'music' && !s.musicOn)} onInput=${(e) => set({ [k]: +e.target.value })} /></label>`)}</div>
+  </${Sheet}>`;
 }
 
 function Invite({ room, close }) {
@@ -291,31 +313,46 @@ function Game(p) {
   const v = state.view;
   const me = v.players.find((q) => q.id === v.me.id) ?? {};
   const hush = v.comms && !v.comms.canVoice;
+  const together = !!state.room.together;
+  const { step } = p;
   return html`
     <div class="top">
       <${Btn} name="close" label="離開" show size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
-    ${phase !== 'result' && html`<${Line} text=${lineFor(v, p.looked)} />`}
-    ${phase === 'deal' ? html`<div class="dock"><${Who} hold=${p.hold} big seen=${p.looked} /></div>` : phase !== 'result' && html`<div class="me-key"><${Who} hold=${p.hold} /></div>`}
-    ${phase === 'day' && html`<div class="dock">
+    ${phase !== 'result' && !p.card && (p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
+    ${phase !== 'result' && !p.card && html`<div class="me-key">${together
+      ? html`<${Who} hold=${p.hold} />`
+      : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
+    ${p.card && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
+    ${phase === 'day' && !p.card && html`<div class="dock">
       <${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
       ${state.room.code
         ? html`<${Mic} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`
         : html`<${Hold} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`}
-      <${Btn} name="check" label=${me.ready ? `等大家 ${v.players.filter((q) => q.ready).length}/${v.players.length}` : '準備投票'} show on=${!!me.ready} class="yes" guide="ready" onClick=${() => send({ type: 'ready' })} />
+      <${Btn} name="check" label=${me.ready ? `等大家 ${v.players.filter((q) => q.ready).length}/${v.players.length}` : '投票'} show on=${!!me.ready} class="yes" guide="ready" onClick=${() => send({ type: 'ready' })} />
     </div>
     <div class="side">
       ${state.room.code && html`<${Hold} state=${state} dispatch=${dispatch} size="sm" show off=${hush} />`}
       <${Cam} state=${state} dispatch=${dispatch} /><${BackToFire} scene=${scene} />
     </div>`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
-    ${peeking && html`<${Peek} v=${v} nameOf=${p.nameOf} scene=${scene} />`}
+    ${peeking && !p.card && html`${!together && html`<div class="shade" onClick=${() => p.hold(false)}></div>`}<div class="peek info" onClick=${() => !together && p.hold(false)}>
+      <${Identity} v=${v} />
+      ${together && step?.headline === 'secret' && step.secret ? html`<h4>現在要做</h4><${Secret} s=${step.secret} nameOf=${p.nameOf} scene=${scene} />` : html`<h4>你知道的事</h4><${Secret} s=${{ title: '', lines: knownLines(v).length ? knownLines(v) : ['還沒有查到線索'] }} nameOf=${p.nameOf} scene=${scene} />`}
+      ${!together && html`<button type="button" class="go">關上</button>`}</div>`}
     ${p.sheet === 'roles' && html`<${Book} v=${v} over=${p.over} scene=${scene} close=${() => setSheet(null)} />`}`;
 }
 /** 上方的說明：第一行要做什麼，第二行補充 */
-const Line = ({ text }) => html`<p class="guide-line" role="status"><b>${text[0]}</b>${text[1] && html`<small>${text[1]}</small>`}</p>`;
+const Line = ({ text, over, mine }) => html`<p class="guide-line" role="status">${over && html`<i>${over}</i>`}<b>${text[0]}</b>${text[1] && html`<small>${text[1]}</small>`}${mine?.length > 0 && html`<small class="mine">${mine.join('。')}</small>`}</p>`;
+
+/** 進行中的一句話。自己玩和遠端直接寫出自己的任務；同桌時只寫公開的部分 */
+function Banner({ step, together }) {
+  const { secret } = step;
+  if (step.headline === 'secret' && secret) return together ? html`<${Line} text=${[step.title, '按住「我是誰」，看你要做什麼']} />` : html`<${Line} over=${step.title} text=${[secret.title, secret.lines[0]]} />`;
+  return html`<${Line} text=${[step.title, step.lines[0]]} mine=${!together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2) : []} />`;
+}
 
 let leaveAt = 0;
 /** 連點兩下才離開，避免誤觸，也不用跳出文字對話框 */
@@ -337,14 +374,14 @@ function Clock({ v }) {
   if (ref.current.vn !== v.now) { ref.current.vn = v.now; ref.current.at = performance.now(); }
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t); }, []);
   const left = v.endsAt ? Math.max(0, v.endsAt - v.now - (performance.now() - ref.current.at)) : 0;
-  const k = Math.max(0, Math.min(1, left / ref.current.total));
+  const k = v.endsAt ? Math.max(0, Math.min(1, left / ref.current.total)) : 1;
   const s = Math.ceil(left / 1000);
   const mark = { deal: 'eye', night: 'sleep', dawn: 'sun', day: 'chat', vote: 'tap' }[v.phase];
-  return html`<div class=${`clock ${v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role="timer" aria-label=${`剩下 ${s} 秒`}>
+  return html`<div class=${`clock ${v.endsAt && v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role=${v.endsAt ? 'timer' : 'presentation'} aria-label=${v.endsAt ? `剩下 ${s} 秒` : STAGE[v.phase]}>
     <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="ev-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
       <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
       <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>
-    <b>${s}</b>
+    ${v.endsAt && html`<b class=${s >= 100 ? 'long' : ''}>${s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s}</b>`}
     ${v.phase === 'night' && v.step ? html`<span class="steps"><small>${STAGE.night} ${v.step.index + 1}/${v.step.total}</small>${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} /><small>${STAGE[v.phase]}</small>${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</span>`}
   </div>`;
 }
@@ -356,33 +393,37 @@ function Hold({ state, dispatch, size, show, off }) {
   return html`<${Btn} name="voice" label=${on ? '放開送出' : '按住錄音'} show=${show} size=${size} on=${on} disabled=${off} class="rec" guide="clip" onPointerDown=${start} onPointerUp=${stop} onPointerCancel=${stop} onContextMenu=${(e) => e.preventDefault()} />`;
 }
 
-// ── 按住才看 ───────────────────────────────────────
-function Demo({ role }) {
-  const r = useRef();
-  useEffect(() => { const d = createRoleDemo(role, { caption: false }); r.current.replaceChildren(d.el ?? d); d.play?.(); return () => d.destroy?.(); }, [role]);
-  return html`<div class="demo" ref=${r}></div>`;
-}
+// ── 自己才能看的內容 ───────────────────────────────
 
 const chip = (t, nameOf, scene) => html`<span class="who" style=${`--c:${t.startsWith('p:') ? scene.colorOf(t) : 'var(--ev-person)'}`}>${t.startsWith('p:') ? nameOf(t) : html`<${Icon} name="bright" />`}</span>`;
 
-/** 每個人看到的卡片大小、底色、亮度都一樣，內容才不同 */
-function Peek({ v, nameOf, scene }) {
-  const role = v.me.role;
-  const kind = v.step?.kind;
-  const task = kind === 'tap' && TASK[v.prompt?.ability];
-  const news = v.reveals?.findLast?.((r) => r.kind !== 'crow');
-  const known = v.players.filter((p) => p.known && p.id !== v.me.id).slice(0, 5);
-  const told = !task && (kind || v.phase === 'dawn') && v.phase !== 'deal';
-  // 最上面一定是「你是誰」，接著才是這一刻要做的事或剛看到的消息
-  return html`<div class="peek">
-    <div class="id"><${Face} role=${role} full class="hero" />
-      <div class="peek-side"><small>你是</small><b>${roleName(role)}</b><span>${ROLES[role].line}</span><small class="side-of">${ROLES[role].team === 'scapegoat' ? '自己一邊' : `${TEAMS[ROLES[role].team].name}這邊`}</small></div></div>
-    ${task ? html`<h4>現在要做</h4><div class="todo"><${Icon} name=${task[0]} /><span><b>${task[1]}</b><small>${task[2]}</small></span></div>`
-      : told ? html`<h4>剛才看到</h4>${news && news.kind !== 'calm' ? html`<div class="news"><${News} r=${news} nameOf=${nameOf} scene=${scene} /></div>`
-        : html`<div class="todo"><${Icon} name="calm" /><span><b>一夜無事</b><small>${CALM}</small></span></div>`}`
-      : html`<h4>你會做的事</h4><${Demo} role=${role} />`}
-    ${known.length > 0 && !told && html`<div class="known"><small>你知道他們的身分</small>${known.map((p) => html`<span>${chip(`p:${p.id}`, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
-  </div>`;
+/** 你是誰：圖、名稱、哪一邊、能力、怎麼贏 */
+function Identity({ v }) {
+  const me = identity(v);
+  return html`<div class="id"><${Face} role=${me.role} full class="hero" />
+    <div class="peek-side"><small>${me.title.replace(roleName(me.role), '')}</small><b>${roleName(me.role)}</b><small class="side-of">${me.team}</small>${me.lines.map((t) => html`<span>${t}</span>`)}</div></div>`;
+}
+/** 只有自己能看的一段：一句大字、補充，查到的人放上頭像 */
+function Secret({ s, nameOf, scene }) {
+  return html`<div class="secret">
+    ${s.targets?.length > 0 && s.roles && html`<div class="news-row">${s.targets.filter((t) => s.roles[t]).map((t) => html`<span class="news-one"><${Face} role=${s.roles[t]} />${chip(t, nameOf, scene)}</span>`)}</div>`}
+    ${s.title && html`<b>${s.title}</b>`}${s.lines.map((t) => html`<span>${t}</span>`)}</div>`;
+}
+
+/** 中央大卡片。看完按按鈕才繼續。同桌玩時要按住才看得到內容，每個人的卡片外觀都一樣 */
+function Card({ v, step, together, peeking, hold, looked, next, nameOf, scene }) {
+  const open = !together || peeking;
+  const deal = v.phase === 'deal';
+  return html`<div class="shade soft"></div><section class=${`peek card ${step.headline === 'secret' ? 'mine-first' : ''}`} role="dialog" aria-label=${step.title}>
+    <h3>${step.title}</h3>
+    ${step.lines.map((t) => html`<p class="tip">${t}</p>`)}
+    <div class="inside">${!open ? html`<div class="secret"><span class="lock"><${Icon} name="eye" /></span><b>別讓旁邊的人看到</b><span>按住左邊的按鈕才會顯示</span></div>`
+      : deal ? html`<${Identity} v=${v} />` : html`${step.headline === 'public' && html`<h4>只有你知道</h4>`}<${Secret} s=${step.secret} nameOf=${nameOf} scene=${scene} />`}</div>
+    <div class="card-foot">
+      ${together && html`<${Who} hold=${hold} big seen=${looked} />`}
+      <button type="button" class="go" disabled=${together && !looked} onClick=${next}>${step.button}</button>
+    </div>
+  </section>`;
 }
 
 /** 按住看自己是誰。整局都在同一個位置，每個人的畫面都一樣 */
@@ -396,19 +437,9 @@ function Who({ hold, big, seen }) {
     return () => { removeEventListener('blur', off); document.removeEventListener('visibilitychange', off); off(); };
   }, []);
   const key = (e) => e.key === ' ' || e.key === 'Enter';
-  return html`<${Btn} name="eye" label=${big ? (seen ? '按住，再看一次' : '按住，看你是誰') : '我是誰'} show size=${big ? 'xl' : 'sm'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
+  return html`<${Btn} name="eye" label=${big ? (seen ? '按住再看' : '按住看') : '我是誰'} show size=${big ? 'lg' : 'sm'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
     onPointerDown=${(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); set(true); }} onPointerUp=${() => set(false)} onPointerCancel=${() => set(false)} onLostPointerCapture=${() => set(false)}
     onKeyDown=${(e) => { if (key(e)) { e.preventDefault(); set(true); } }} onKeyUp=${(e) => key(e) && set(false)} onContextMenu=${(e) => e.preventDefault()} />`;
-}
-
-function News({ r, nameOf, scene }) {
-  const role = (t) => r.roles?.[t] ?? (r.targets.length === 1 ? r.role : null);
-  return html`
-    ${r.kind === 'bells' && html`<span class="tally"><${Icon} name="swap" /><b class="num">${r.value}</b></span>`}
-    ${r.targets?.length > 0 && html`<div class="news-row">${r.targets.map((t) => html`<span class="news-one">${role(t) && html`<${Face} role=${role(t)} /><b>${roleName(role(t))}</b>`}${chip(t, nameOf, scene)}</span>`)}</div>`}
-    ${r.kind === 'compare' && html`<${Icon} name=${r.value === 'same' ? 'check' : 'close'} /><b>${r.value === 'same' ? '同一邊' : '不同邊'}</b>`}
-    ${r.kind === 'steal' && html`<${Icon} name="swap" />`}
-    <small>${newsLine(r)}</small>`;
 }
 
 /** 圖示說明書：公開資訊，每個人看到的都一樣 */

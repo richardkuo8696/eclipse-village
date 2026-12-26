@@ -1,7 +1,7 @@
 // 介面進入點。把狀態變成 3D 場景的樣子與畫面上的按鈕，不存遊戲狀態、不寫角色規則。
 import { render as mount } from 'preact';
 import { createScene } from '../scene/index.js';
-import { createPicker, createPeek, createCoach } from '../guide/index.js';
+import { createPicker, createPeek, createCoach, stepFor, trackPick } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
 import { html } from './dom.js';
 import { App, SWAP_MS } from './app.js';
@@ -16,10 +16,17 @@ export function createUI({ root, dispatch }) {
   const params = new URLSearchParams(location.search);
   const scene = createScene({ canvas, quality: params.get('quality') ?? 'auto' });
 
+  // 按鈕的聲音對所有角色都一樣，能不能播由 audio 決定
+  const sfx = (name) => dispatch({ type: 'sfx', name });
+  hud.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) sfx(b.matches('.x, .shade') ? 'cancel' : b.matches('.go, .main, .yes') ? 'confirm' : 'click');
+  });
+  touch.addEventListener('click', (e) => { if (e.target.closest('.ev-target')) sfx('tap'); });
+
   let state = null;
   let prev = {};
   let peeking = false;
-  let peeked = null; // 這一拍已經看過要做什麼
   let picked = [];
   // 結果畫面自己的進度：看票 → 出局 → 換回真相 → 勝利
   let act = 0;
@@ -31,18 +38,22 @@ export function createUI({ root, dispatch }) {
     layer: touch, anchorOf,
     onCommit(targets) {
       coach.done('pick');
+      sfx('confirm');
       send(targets.length ? { type: 'pick', targets } : { type: 'skip' });
     },
     onChange(ids) { picked = ids; people(); },
   });
-  let looked = false; // 這一局看過自己的身分了沒
-  function openCard() { peeking = true; peeked = prev.step; draw(); }
+  let looked = false; // 同桌玩時，這張卡片按住看過了沒
+  let closed = null; // 已經按掉的卡片
+  let last = null; // 這一拍選了誰，結果卡會用到
+  const stepNow = () => (state?.view ? stepFor(state.view, { solo: !state.room?.code, last }) : null);
+  const cardOpen = () => { const s = stepNow(); return s?.mode === 'card' && closed !== s.key; };
+  const next = () => { closed = stepNow().key; peeking = false; send({ type: 'next' }); sync(); draw(); };
+  function openCard() { peeking = true; draw(); }
   function closeCard(ms) {
     peeking = false;
-    if (ms > 350) {
-      coach.done('peek'); coach.done('task');
-      if (state?.view?.phase === 'deal' && !looked) { looked = true; send({ type: 'seen' }); sync(); }
-    }
+    if (ms > 350) looked = true;
+    sync();
     draw();
   }
   let heldAt = 0;
@@ -102,13 +113,10 @@ export function createUI({ root, dispatch }) {
     actTimers = [];
     act = 0;
     const swaps = v.result.swaps?.length ?? 0;
-    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; reveal(v); people(); draw(); }, ms));
+    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; people(); draw(); }, ms));
     at(2200, 1);
     at(4800, 2);
     at(6900 + swaps * SWAP_MS, 3);
-  }
-  function reveal(v) {
-    if (act >= 3) for (const p of v.players) scene.setRole(p.id, v.result.final[p.id], ROLES[v.result.final[p.id]]?.team);
   }
 
   function sync() {
@@ -116,17 +124,22 @@ export function createUI({ root, dispatch }) {
     const list = v?.players ?? room?.players ?? [];
     const phase = v?.phase ?? (room ? 'lobby' : 'home');
     const changed = phase !== prev.phase;
-    for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) seen.set(l.id, changed && !prev.phase ? 0 : performance.now());
+    for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) {
+      const old = changed && !prev.phase;
+      seen.set(l.id, old ? 0 : performance.now());
+      if (!old && l.from && l.from !== (v?.me.id ?? room?.me) && ['say', 'clip', undefined].includes(l.kind)) sfx('message');
+    }
 
+    last = trackPick(v, last);
+    const card = stepNow()?.key ?? null;
+    if (card !== prev.card) { looked = false; peeking = false; if (phase === 'deal') closed = null; }
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
-      if (phase === 'deal') looked = false;
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       scene.setWalkable(phase === 'lobby' || phase === 'day');
       if (phase !== 'day' && phase !== 'lobby' && scene.shot === 'walk') scene.setShot('ring');
       if ((phase === 'night' || phase === 'dawn') && !scene.flying) scene.glance();
-      if (prev.phase === 'result') list.forEach((p) => scene.setRole(p.id, null));
       if (phase === 'result') results(v); else { actTimers.forEach(clearTimeout); act = 0; }
     }
     // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
@@ -135,37 +148,38 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : 208;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150 : phase === 'deal' ? 190 : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : 228;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
-    if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
-    const prompt = (phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote' ? v.prompt : null;
+    const prompt = ((phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote') && !cardOpen() ? v.prompt : null;
     const turn = `${phase}:${v?.step?.index ?? 0}`;
     // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
     const decoys = prompt && phase === 'night'
       ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
-    picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
+    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
-    // 按住自己看身分。所有人都在同一個位置做同一個動作
+    // 同桌玩時也可以按住自己看身分，每個人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
-    const canPeek = v && phase !== 'result' && !(prompt?.targets ?? []).includes(self);
-    if (canPeek) peek.show(self, '按住看自己的身分'); else { peek.hide(); peeking = false; }
+    if (v && room?.together && phase !== 'result' && !cardOpen() && !(prompt?.targets ?? []).includes(self)) peek.show(self, '按住看自己的身分'); else peek.hide();
+    // 卡片開著時不留任何可以點的光圈
+    touch.hidden = cardOpen();
+    if (v && !cardOpen()) scene.endGlance();
 
-    if (phase === 'deal' || v?.step?.kind === 'open' || v?.step?.kind === 'vision') coach.hint('peek', self, 'hold');
-    else if (phase === 'night' && prompt && !prompt.done && peeked !== turn && !picked.length) coach.hint('task', self, 'hold');
+    if (cardOpen()) coach.clear();
     else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
     else if (phase === 'day') coach.hint('point', v.players.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
-    prev = { phase, step: turn };
+    root.classList.toggle('has-card', cardOpen());
+    prev = { phase, step: turn, card };
   }
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
   }
 
   // 文字說完後嘴巴要停，定時補一次
