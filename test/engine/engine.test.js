@@ -58,7 +58,7 @@ test('換牌依盜賊、搗蛋鬼、醉漢的順序結算', () => {
   assert.deepEqual(result.winners, ['village']);
 });
 
-test('占星師、獨狼、煉金師、聽鐘人的情報正確', () => {
+test('預言家、獨狼、煉金師、聽鐘人的情報正確', () => {
   const game = rig(['werewolf', 'seer', 'alchemist', 'bellringer', 'thief', 'hunter', 'werewolf', 'villager']);
   const at = night(game, [{ x0: 'c:0', x1: 'c:2', x2: 'p:x0', x4: 'p:x1' }, { x2: 'p:x1' }]);
   const find = (id, kind) => game.viewFor(id, at).reveals.find((r) => r.kind === kind);
@@ -253,7 +253,7 @@ test('離線由電腦接手', () => {
 
 test('讀懂真人打的字', () => {
   const list = people(4);
-  assert.equal(readText('我是占星師', list, 'x0').claim, 'seer');
+  assert.equal(readText(`我是${ROLES.seer.name}`, list, 'x0').claim, 'seer');
   assert.equal(readText('玩家2是狼！', list, 'x0').accuse, 'x2');
   assert.equal(readText('我覺得3號很可疑', list, 'x0').accuse, 'x2');
   assert.equal(readText('玩家2不是狼', list, 'x0').trust, 'x2');
