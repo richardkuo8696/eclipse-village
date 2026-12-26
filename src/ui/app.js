@@ -247,10 +247,10 @@ function Effects({ state, dispatch, close, tryFx }) {
   </${Sheet}>`;
 }
 
-/** 怎麼玩：兩段動畫、動手練習、圖示說明 */
+/** 怎麼玩：兩段教學動畫、動手練習、圖示說明 */
 const LESSONS = [
-  ['calm', '看動畫', '只有一夜的玩法', (p) => p.dispatch({ type: 'intro', mode: 'short' })],
-  ['werewolf', '看動畫', `${MODES.long.name}，玩好幾夜`, (p) => p.dispatch({ type: 'intro', mode: 'long' })],
+  ['calm', '教學動畫', '只有一夜的玩法', (p) => p.dispatch({ type: 'intro', mode: 'short' })],
+  ['werewolf', '教學動畫', `${MODES.long.name}，玩好幾夜`, (p) => p.dispatch({ type: 'intro', mode: 'long' })],
   ['tap', '動手練習', '跟著手指點一次', (p) => p.dispatch({ type: 'guide' })],
   ['help', '圖示說明', '角色和按鈕的意思', (p) => openBook({ mount: p.over })],
 ];

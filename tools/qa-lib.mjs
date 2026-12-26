@@ -49,6 +49,8 @@ export async function openLab({ fps = 3, models = true, shots } = {}) {
         WebGL2RenderingContext.prototype[k] = function (...a) { if (window.__draw) real.apply(this, a); };
       }
     }, false);
+    // 測試玩法時不播教學動畫
+    await context.addInitScript(() => localStorage.setItem('eclipse-village:intro-seen', '["short","long"]'));
     if (!models) await context.route('**/*.glb', (r) => r.abort());
     const page = await context.newPage();
     const p = { name, page, context, touch: !!size.hasTouch };

@@ -74,6 +74,8 @@ export async function startHarness({ app = false } = {}) {
       const context = await browser.newContext({ permissions, viewport });
       // 假麥克風的嗶嗶聲會被瀏覽器當雜音消掉，改用穩定的音調，「聽不聽得到」才測得準。
       // 每台裝置的音調不同，才分得出聽到的是誰。speech 則改播一段真的人聲。
+      // 測試玩法時不播教學動畫。about:blank 沒有儲存空間
+      await context.addInitScript(() => { try { localStorage.setItem('eclipse-village:intro-seen', '["short","long"]'); } catch { /* 空白頁 */ } });
       await context.addInitScript(({ tone: hz, speech: file }) => {
         // 測試可以把時鐘往前撥，不用真的等完一整局。
         // 沒有顯示卡時畫 3D 很慢，一秒畫四張就夠測試用。

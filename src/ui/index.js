@@ -162,7 +162,7 @@ export function createUI({ root, dispatch: emit }) {
     root.classList.add('showing');
     frameIntro();
     intro = createIntro({
-      layer: over, scene, mode,
+      layer: over, scene, mode, voiced: !!state.sound?.on && state.sound.voice > 0,
       kill(id, kind, text) {
         const n = (killing?.n ?? 0) + 1;
         scene.kill(id, kind);

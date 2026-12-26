@@ -36,6 +36,7 @@ const problems = [];
 const pages = [];
 for (const { name, ...options } of DEVICES) {
   const context = await browser.newContext({ ...options, permissions: ['microphone', 'camera'] });
+  await context.addInitScript(() => localStorage.setItem('eclipse-village:intro-seen', '["short","long"]')); // 不播教學動畫
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   await page.goto(`http://127.0.0.1:${port}/?debug&peer=127.0.0.1:${peerPort}`);
