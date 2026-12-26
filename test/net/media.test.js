@@ -7,8 +7,10 @@ before(async () => { h = await startHarness(); });
 after(() => h?.close());
 const closeAll = (...pages) => Promise.all(pages.map((p) => p.context().close()));
 
-async function group(n, options = []) {
-  const pages = await Promise.all(Array.from({ length: n }, (_, i) => h.device(options[i])));
+// 測試用的聲音是固定音調，AI 會把它當雜音消掉，所以測「聽不聽得到」時不載入模型。
+async function group(n, { ai = false } = {}) {
+  const pages = await Promise.all(Array.from({ length: n }, () => h.device()));
+  if (!ai) await Promise.all(pages.map((p) => p.route('**/assets/voice/**', (route) => route.fulfill({ status: 404 }))));
   const code = await host(pages[0], h.opts, 'P0');
   const ids = [await pages[0].evaluate(() => room.id)];
   for (let i = 1; i < n; i++) ids.push(await join(pages[i], h.opts, code, `P${i}`));
@@ -31,7 +33,6 @@ test('三人通話：互相聽得到，噤聲、分組、靜音都真的停', as
   const { pages: [a, b, c], ids: [ia, ib, ic] } = await group(3);
   const r = await Promise.all([talk(a), talk(b), talk(c)]);
   assert.ok(r.every((x) => x.ok && x.mic));
-  assert.equal(await a.evaluate(() => room.voice.cleaning), true, 'AI 去雜音要有啟動');
   await Promise.all([hears(a, ib), hears(a, ic), hears(b, ia), hears(b, ic), hears(c, ia), hears(c, ib)]);
 
   await a.evaluate((id) => room.setComms({ silenced: [id] }), ib);
@@ -77,14 +78,17 @@ test('重新整理後，通話接得回來', async () => {
   await closeAll(a, b);
 });
 
-test('AI 去雜音的檔案不在時，通話照常', async () => {
+test('AI 去雜音：有檔案就啟動，沒有就照常通話', async () => {
   const { pages: [a, b], ids: [ia] } = await group(2);
-  await a.route('**/assets/voice/**', (route) => route.fulfill({ status: 404 }));
   assert.equal((await talk(a)).mic, true);
   assert.equal(await a.evaluate(() => room.voice.cleaning), false);
   await talk(b);
   await hears(b, ia);
-  await closeAll(a, b);
+  const { pages: [c, d] } = await group(2, { ai: true });
+  await Promise.all([talk(c), talk(d)]);
+  assert.equal(await c.evaluate(() => room.voice.cleaning), true);
+  await until(d, () => Object.values(room.voice.peers)[0] === 'connected');
+  await closeAll(a, b, c, d);
 });
 
 test('視訊：看得到畫面、分組會收掉、關鏡頭會消失、同桌自動關閉', async () => {

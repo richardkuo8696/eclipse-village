@@ -1,1 +1,168 @@
-export function createUI({ root }) { root.textContent = '月蝕村'; return { render() {}, anchorOf() { return null; }, destroy() {} }; }
+// 介面進入點。把狀態變成 3D 場景的樣子與畫面上的按鈕，不存遊戲狀態、不寫角色規則。
+import { render as mount } from 'preact';
+import { createScene } from '../scene/index.js';
+import { createPicker, createPeek, createCoach } from '../guide/index.js';
+import { ROLES } from '../shared/roles.js';
+import { html } from './dom.js';
+import { App } from './app.js';
+
+const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vote', result: 'dawn' };
+
+export function createUI({ root, dispatch }) {
+  root.classList.add('ev-ui');
+  root.innerHTML = '<div class="hud"></div><div class="touch"></div><div class="over"></div>';
+  const [hud, touch, over] = root.children;
+  const canvas = document.getElementById('scene') ?? document.body.insertBefore(document.createElement('canvas'), root);
+  const params = new URLSearchParams(location.search);
+  const scene = createScene({ canvas, quality: params.get('quality') ?? 'auto' });
+
+  let state = null;
+  let prev = {};
+  let peeking = false;
+  let peeked = null; // 這一拍已經看過要做什麼
+  let picked = [];
+  // 結果畫面自己的進度：看票 → 出局 → 換回真相 → 勝利
+  let act = 0;
+  let actTimers = [];
+
+  const send = (action) => dispatch({ type: 'act', action });
+  const anchorOf = (t) => scene.anchorOf(t);
+  const picker = createPicker({
+    layer: touch, anchorOf,
+    onCommit(targets) {
+      coach.done('pick');
+      send(targets.length ? { type: 'pick', targets } : { type: 'skip' });
+    },
+    onChange(ids) { picked = ids; people(); },
+  });
+  const peek = createPeek({
+    layer: touch, anchorOf,
+    onOpen() { peeking = true; peeked = prev.step; draw(); },
+    onClose(ms) { peeking = false; if (ms > 350) { coach.done('peek'); coach.done('task'); } draw(); },
+  });
+  const coach = createCoach({ layer: touch, anchorOf });
+
+  const nameOf = (t) => {
+    if (t === 'peace') return '今天不投任何人';
+    if (t?.startsWith('c:')) return `月石 ${+t.slice(2) + 1}`;
+    const id = t?.replace(/^p:/, '');
+    return (state?.view?.players ?? state?.room?.players ?? []).find((p) => p.id === id)?.name ?? '';
+  };
+
+  scene.onTap((target) => {
+    const v = state?.view;
+    if (v?.phase !== 'day' || !target?.startsWith('p:')) return false;
+    const id = target.slice(2);
+    if (id === v.me.id) return false;
+    send({ type: 'point', target: id });
+    coach.done('point');
+    return true;
+  });
+
+  function people() {
+    const v = state?.view;
+    const list = v?.players ?? state?.room?.players ?? [];
+    const levels = state?.voice?.levels ?? {};
+    const asleep = v?.phase === 'night';
+    const speaker = list.reduce((a, p) => ((levels[p.id] ?? 0) > (levels[a] ?? 0.12) ? p.id : a), null) ?? talking();
+    for (const p of list) {
+      const talk = levels[p.id] ?? (talking() === p.id ? 0.7 : 0);
+      scene.setPerson(p.id, {
+        sleep: asleep && !picked.includes(`p:${p.id}`) ? 1 : 0,
+        talk: talk > 0.08 ? Math.min(1, talk * 1.5) : 0,
+        pop: picked.includes(`p:${p.id}`) ? 1 : talk > 0.12 ? 0.45 : 0,
+        raise: p.point || (v?.phase === 'vote' && p.voted) || (v?.phase === 'result' && act >= 3 && won(p.id)) ? 1 : 0,
+        out: v?.result && act >= 1 && v.result.out.includes(p.id) ? 1 : 0,
+      });
+      scene.lookAt(p.id, p.point ?? (speaker !== p.id ? speaker : null));
+    }
+  }
+  const won = (id) => { const r = state.view.result; return r?.winnerIds?.includes(id) ?? r?.winners.includes(ROLES[r.final[id]]?.team); };
+  /** 剛剛用文字說話的人，讓人物動嘴巴 */
+  const talking = () => {
+    const l = state?.view?.log?.at(-1) ?? state?.lobbyLog?.at(-1);
+    return l && l.from && (l.kind ?? 'say') === 'say' && performance.now() - (seen.get(l.id) ?? 0) < 1200 + (l.text?.length ?? 0) * 110 ? l.from : null;
+  };
+  const seen = new Map();
+
+  function results(v) {
+    actTimers.forEach(clearTimeout);
+    actTimers = [];
+    act = 0;
+    const swaps = v.result.swaps?.length ?? 0;
+    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; reveal(v); people(); draw(); }, ms));
+    at(1900, 1);
+    at(3700, 2);
+    at(5000 + Math.min(swaps, 6) * 1100, 3);
+  }
+  function reveal(v) {
+    if (act >= 3) for (const p of v.players) scene.setRole(p.id, v.result.final[p.id], ROLES[v.result.final[p.id]]?.team);
+  }
+
+  function sync() {
+    const { room, view: v } = state;
+    const list = v?.players ?? room?.players ?? [];
+    const phase = v?.phase ?? (room ? 'lobby' : 'home');
+    const changed = phase !== prev.phase;
+    for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) seen.set(l.id, changed && !prev.phase ? 0 : performance.now());
+
+    if (room) scene.setPlayers(list, v?.me.id ?? room.me);
+    if (changed) {
+      scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
+      if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
+      scene.setWalkable(phase === 'lobby' || phase === 'day');
+      if (phase !== 'day' && phase !== 'lobby' && scene.shot === 'walk') scene.setShot('ring');
+      if ((phase === 'night' || phase === 'dawn') && !scene.flying) scene.glance();
+      if (prev.phase === 'result') list.forEach((p) => scene.setRole(p.id, null));
+      if (phase === 'result') results(v); else { actTimers.forEach(clearTimeout); act = 0; }
+    }
+    // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
+    const H = innerHeight;
+    const flat = H <= 500; // 橫拿手機時按鈕在兩側
+    scene.setInset({ top: (flat ? (phase === 'result' ? 118 : 62) : phase === 'result' ? 230 : 150) / H, bottom: (flat ? 8 : (phase === 'night' || phase === 'vote' ? 112 : 172) + (H <= 700 && innerWidth < H && (phase === 'day' || phase === 'lobby') ? 52 : 0)) / H, side: flat ? 0.24 : 0.05 });
+    scene.setStones(phase === 'night' || phase === 'result');
+
+    // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
+    const prompt = (phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote' ? v.prompt : null;
+    const turn = `${phase}:${v?.step?.index ?? 0}`;
+    // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
+    const decoys = prompt && phase === 'night'
+      ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
+    picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
+
+    // 按住自己看身分。所有人都在同一個位置做同一個動作
+    const self = v && `p:${v.me.id}`;
+    const canPeek = v && phase !== 'result' && !(prompt?.targets ?? []).includes(self);
+    if (canPeek) peek.show(self, '按住看自己的身分'); else { peek.hide(); peeking = false; }
+
+    if (phase === 'deal' || v?.step?.kind === 'open' || v?.step?.kind === 'vision') coach.hint('peek', self, 'hold');
+    else if (phase === 'night' && prompt && !prompt.done && peeked !== turn && !picked.length) coach.hint('task', self, 'hold');
+    else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
+    else if (phase === 'day') coach.hint('point', v.players.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'tap');
+    else coach.clear();
+    root.dataset.phase = phase;
+    prev = { phase, step: turn };
+  }
+
+  function draw() {
+    if (!state) return;
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} />`, hud);
+  }
+
+  // 文字說完後嘴巴要停，定時補一次
+  const beat = setInterval(() => { if (state) people(); }, 250);
+
+  return {
+    render(next) { state = next; sync(); people(); draw(); },
+    anchorOf,
+    setHighlight(ids) { picked = ids; people(); },
+    scene,
+    destroy() {
+      clearInterval(beat);
+      actTimers.forEach(clearTimeout);
+      picker.destroy(); peek.destroy(); coach.destroy();
+      mount(null, hud);
+      scene.destroy();
+    },
+  };
+}

@@ -11,7 +11,7 @@ export function readClaims(view) {
   for (const entry of view.log) {
     if (entry.kind === 'claim') claims[entry.from] = { role: entry.role, targets: entry.targets ?? [], result: entry.result };
     else if (entry.kind === 'say' && entry.text) {
-      const { claim } = readText(entry.text, view.players, entry.from, view.roleNames);
+      const { claim } = readText(entry.text, view.players, entry.from);
       if (claim && claims[entry.from]?.role !== claim) claims[entry.from] = { role: claim, targets: [] };
     }
   }
@@ -22,7 +22,7 @@ export function readAccusations(view) {
   const points = {};
   for (const entry of view.log) {
     if (entry.kind !== 'say' || !entry.text) continue;
-    const { accuse } = readText(entry.text, view.players, entry.from, view.roleNames);
+    const { accuse } = readText(entry.text, view.players, entry.from);
     if (accuse) points[entry.from] = accuse;
   }
   for (const p of view.players) if (p.point) points[p.id] = p.point;
