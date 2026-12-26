@@ -9,6 +9,8 @@ import { clayMaterial, inkMaterial, shared } from './material.js';
 import { buildVillage, groundHeight, pathX } from './village.js';
 import { createSky, createClouds, createFire, createSmoke, createMotes } from './sky.js';
 import { createVillager } from './villager.js';
+import { createBurst } from './death.js';
+import { KILL } from '../shared/reveal.js';
 import { createModels } from './models.js';
 import { ball, turn, paint, merge } from './shapes.js';
 
@@ -38,8 +40,9 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const clouds = createClouds(mat);
   const fire = createFire(theme);
   const puffs = createSmoke(smoke);
+  const burst = createBurst();
   const motes = createMotes(theme, lite ? 60 : 150);
-  scene.add(sky.mesh, clouds, fire.group, puffs.mesh, motes.mesh);
+  scene.add(sky.mesh, clouds, fire.group, puffs.mesh, motes.mesh, burst.mesh);
 
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   const sun = new THREE.DirectionalLight('#fff', 2);
@@ -268,14 +271,72 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     else if (SWEEPS[name]) flight = { t: 0, sweep: SWEEPS[name], dur: SWEEPS[name].dur, open: name === 'result' || name === 'win' };
   }
   /** 跳過過場，鏡頭直接滑回圓圈 */
-  function endCine() { if (!flight?.pos) flight = null; }
+  function endCine() { showAll(); if (!flight?.pos) flight = null; }
+
+  const showAll = () => { for (const p of people.values()) p.v.root.visible = true; };
+  /** 擊殺的鏡頭：貼近那個人，命中時震動，倒地時跟著往下。找一個不會被別人或營火擋住的角度 */
+  function kill(id, kind, { camera: follow = true } = {}) {
+    const p = people.get(id);
+    if (!p) return;
+    showAll();
+    p.v.kill(kind);
+    const at = p.v.root.position;
+    const inward = Math.atan2(-at.x, -at.z);
+    const portrait = w / h < 0.8;
+    const dist = portrait ? 5 : h < 500 ? 4.7 : 3.9;
+    burst.start(at, V(Math.sin(inward), 0, Math.cos(inward)).multiplyScalar(kind === 'vote' ? 0.3 : -0.6), kind);
+    if (!follow || shot !== 'ring') return;
+    let best = -Infinity;
+    let pos = null;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const c = V(at.x + Math.sin(a) * dist, 1.75, at.z + Math.cos(a) * dist);
+      const front = Math.cos(a - inward); // 1 是正面
+      let score = front * 1.6 - Math.max(0, Math.hypot(c.x, c.z) - 6.2) * 1.4;
+      for (const [oid, o] of people) {
+        if (oid === id) continue;
+        score -= Math.max(0, 1.15 - toSegment(o.goTo, at, c)) * 3;
+      }
+      score -= Math.max(0, 1.5 - toSegment({ x: 0, z: 0 }, at, c)) * 3 + Math.max(0, 2.6 - Math.hypot(c.x, c.z)) * 3; // 離營火遠一點
+      if (score > best) { best = score; pos = c; }
+    }
+    flight = { t: 0, kill: true, dur: KILL.end, at: at.clone(), mid: at.clone(), v: p.v, from: pos, side: (order.indexOf(id) % 2 ? 1 : -1) };
+  }
+  /** 地面上一點到線段的距離 */
+  function toSegment(p, a, b) {
+    const dx = b.x - a.x; const dz = b.z - a.z;
+    const k = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+    return Math.hypot(p.x - a.x - dx * k, p.z - a.z - dz * k);
+  }
 
   const want = { pos: V(), look: V() };
   let roll = 0;
   function moveCamera(dt) {
     roll = 0;
     if (!drag.on && shot === 'ring') { drag.yaw = damp(drag.yaw, 0, 1.6, dt); drag.pitch = damp(drag.pitch, 0, 1.6, dt); }
-    if (flight?.glance) {
+    if (flight?.kill) {
+      const f = flight;
+      f.t += dt;
+      f.v.center(tmp);
+      for (const a of ['x', 'z']) f.mid[a] = damp(f.mid[a], tmp[a], f.t < KILL.hit ? 14 : 5, dt);
+      if (f.t < KILL.hit) burst.mesh.position.copy(f.v.root.position);
+      const o = f.from.clone().sub(f.at);
+      // 慢慢逼近、命中時猛然推近、倒地後壓低
+      const punch = smoothstep(f.t, KILL.hit - 0.06, KILL.hit + 0.05) * (1 - smoothstep(f.t, KILL.hit + 0.15, KILL.hit + 0.7));
+      const low = smoothstep(f.t, KILL.knee - 0.2, KILL.ground + 0.1);
+      o.multiplyScalar(1.08 - 0.1 * smoothstep(f.t, 0, KILL.hit) - punch * 0.24 + low * 0.04);
+      o.applyAxisAngle(V(0, 1, 0), f.side * (0.22 - f.t * 0.12));
+      cam.pos.copy(f.mid).add(o);
+      cam.pos.y = 1.75 - low * 0.35;
+      cam.look.copy(f.mid).setY(1.25 - low * 0.75);
+      const jolt = Math.exp(-Math.max(0, f.t - KILL.hit) * 7) * (f.t > KILL.hit) * 0.16 + Math.exp(-Math.max(0, f.t - KILL.ground) * 9) * (f.t > KILL.ground) * 0.09;
+      cam.pos.x += Math.sin(f.t * 83) * jolt;
+      cam.pos.y += Math.sin(f.t * 71) * jolt;
+      roll = f.side * (0.03 + punch * 0.13);
+      // 擋在鏡頭前的人先藏起來
+      for (const o of people.values()) if (o.v !== f.v) o.v.root.visible = f.t >= f.dur || toSegment(o.v.root.position, f.mid, cam.pos) > 0.95;
+      if (f.t >= f.dur) flight = null;
+    } else if (flight?.glance) {
       const f = flight;
       f.t += dt / f.dur;
       const k = smoothstep(f.t, 0, 0.34) * (1 - smoothstep(f.t, 0.62, 1));
@@ -325,7 +386,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const dz = to.z - pos.z;
       const d = Math.hypot(dx, dz);
       let moving = 0;
-      if (d > 0.06) {
+      if (d > 0.06 && !p.v.fallen) {
         const sp = Math.min(3.4 * dt, d);
         pos.x += (dx / d) * sp;
         pos.z += (dz / d) * sp;
@@ -339,7 +400,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const host = p.visit && people.get(p.visit)?.v.root.position;
       const face = moving > 0.2 ? Math.atan2(dx, dz) : host ? Math.atan2(host.x - pos.x, host.z - pos.z) : Math.atan2(-pos.x, -pos.z);
       const da = Math.atan2(Math.sin(face - p.v.root.rotation.y), Math.cos(face - p.v.root.rotation.y));
-      p.v.root.rotation.y += da * Math.min(1, dt * 7);
+      if (!p.v.fallen) p.v.root.rotation.y += da * Math.min(1, dt * 7);
       p.v.state.walk = damp(p.v.state.walk, moving, 8, dt);
       p.v.update(t, dt);
     }
@@ -403,12 +464,13 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uFlat.value = 0.72 + 0.28 * (1 - env.stars); shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
     puffs.u.uTime.value = t; puffs.u.c.value.copy(env.horizon).lerp(env.sky, 0.4); puffs.u.px.value = (h * pr) / 900;
     motes.u.uTime.value = t; motes.u.px.value = (h * pr) / 900; motes.u.k.value = 0.25 + 0.75 * env.stars;
+    burst.update(dt, (h * pr) / 900);
     fire.update(t, env, (h * pr) / 900, composer ? 0.45 : 1);
     clouds.rotation.y = t * 0.006;
 
     for (const s of stones) {
       s.up = damp(s.up, stonesOn ? 1 : 0, 3.2, dt);
-      s.g.visible = s.up > 0.02;
+      s.g.visible = s.up > 0.02 && !flight?.kill; // 演出時不要擋住鏡頭
       s.g.position.set((s.i - 1) * 1.02, -0.8 + s.up * 2.62 + Math.sin(t * 1.6 + s.i * 1.3) * 0.05 * s.up, 0.6);
       s.g.rotation.y = Math.sin(t * 0.8 + s.i) * 0.22;
     }
@@ -446,7 +508,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   function headOf(id) {
     if (id.startsWith('c:')) { const a = stones[+id.slice(2)]; return a.up > 0.4 ? project(tmp2.copy(a.g.position).setY(a.g.position.y + 0.42), 0.5) : null; }
     const p = people.get(idOf(id));
-    return p && shot !== 'home' ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + (p.v.goal.out ? 0.9 : p.v.height + (p.v.height > 1.98 ? 0.06 : 0))), 0.5) : null;
+    return p && shot !== 'home' ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + (p.v.goal.out ? 0.75 : p.v.height + (p.v.height > 1.98 ? 0.06 : 0))), 0.5) : null;
   }
   function targetAt(x, y) {
     let best = null;
@@ -493,7 +555,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   if (loop) raf = requestAnimationFrame(pump);
 
   return {
-    frame, anchorOf, headOf, targetAt, setShot, cine, endCine, renderer,
+    frame, anchorOf, headOf, targetAt, setShot, cine, endCine, kill, renderer,
     get shot() { return shot; },
     /** 鏡頭在飛，名牌先藏起來。揭曉時要看得到名字，所以不算 */
     get flying() { return !!flight && !flight.open; },

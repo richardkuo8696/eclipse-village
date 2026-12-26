@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
 import { openBook, identity, knownLines } from '../guide/index.js';
+import { SWAP as REVEAL_SWAP } from '../shared/reveal.js';
 import { DEFAULT_MODE, MIN_PLAYERS, MODES } from '../engine/index.js';
 import { claimText } from '../engine/speech.js';
 import { MOONS } from '../shared/moons.js';
 import { ROLES, ROLE_IDS, TEAMS, MAX_ROLE_NAME, defaultRoleName } from '../shared/roles.js';
 import { html, Icon, Btn, Face, roleName } from './dom.js';
-import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine, nightOrder, orderTip } from './explain.js';
+import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine, killLine, nightOrder, orderTip } from './explain.js';
 
 export function App(p) {
   const { state } = p;
@@ -22,6 +23,7 @@ export function App(p) {
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
     ${p.cine && html`<${Cine} key=${p.cine.id} name=${p.cine.name} skip=${p.skip} />`}
+    ${p.killing && html`<${Kill} key=${p.killing.n} ...${p.killing} text=${killLine(p.killing, state.view, p.nameOf)} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
     ${state.sound && !p.card && !p.cine && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
@@ -69,6 +71,23 @@ function Cine({ name, skip }) {
     ${name === 'win' && html`<span class="petals" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => html`<i style=${`--x:${(i * 37) % 100};--d:${(i * 13) % 10};--r:${(i * 71) % 360}`}></i>`)}</span>`}
     ${text && html`<b aria-hidden="true">${[...text[0]].map((c, i) => html`<span style=${`--i:${i}`}>${c}</span>`)}</b><small>${text[1]}</small>`}
     ${name !== 'win' && html`<em>點一下跳過</em>`}
+  </div>`;
+}
+
+// ── 擊殺 ───────────────────────────────────────────
+/** 畫面上的攻擊特效，和 src/scene/death.js 的動作對齊：0.9 秒命中。viewBox 的中心就是那個人 */
+const FANGS = (y, s) => html`<g class=${s > 0 ? 'jaw up' : 'jaw low'}><path d=${`M-160 ${y - 400 * s}H160V${y - 14 * s}L128 ${y + 6 * s}L112 ${y - 16 * s}L84 ${y + 20 * s}L66 ${y - 12 * s}L34 ${y + 46 * s}L14 ${y - 8 * s}L0 ${y + 8 * s}L-14 ${y - 8 * s}L-34 ${y + 46 * s}L-66 ${y - 12 * s}L-84 ${y + 20 * s}L-112 ${y - 16 * s}L-128 ${y + 6 * s}L-160 ${y - 14 * s}Z`} /></g>`;
+const ATTACK = {
+  vote: html`<g class="blade"><path d="M-92 -120C10 -96 74 -22 96 96C40 20 -24 -40 -92 -120Z" /></g><path class="cut" d="M-170 -128Q6 -14 170 124Q-10 2 -170 -128Z" /><path class="cut late" d="M-150 -96Q10 6 150 128Q-4 18 -150 -96Z" />`,
+  bite: html`<g class="eyes"><path d="M-46 -62L-16 -48L-40 -44Z" /><path d="M46 -62L16 -48L40 -44Z" /></g>${FANGS(-20, 1)}${FANGS(20, -1)}${[-26, 0, 26].map((x, i) => html`<path class="cut claw" style=${`--i:${i}`} d=${`M${x + 44} -92Q${x + 14} -6 ${x - 40} 92Q${x - 2} -2 ${x + 44} -92Z`} />`)}`,
+  shot: html`<g class="scope"><circle r="34" /><path d="M0 -48V-22M0 48V22M-48 0H-22M48 0H22" /></g><path class="tracer" d="M-190 -34L4 -2L-190 -26Z" /><path class="star" d="M0 -58L9 -14L44 -40L18 -6L64 4L18 12L36 46L6 18L-6 60L-10 16L-46 36L-18 8L-60 -4L-18 -10L-36 -44L-8 -16Z" />`,
+};
+const KILLED = { vote: '處決', bite: '遇害', shot: '擊倒' };
+function Kill({ kind, text }) {
+  return html`<div class=${`kill kill-${kind}`} role="status" aria-label=${text.join('，')}>
+    <i class="mood"></i><i class="lines"></i><svg viewBox="-100 -100 200 200" aria-hidden="true">${ATTACK[kind]}</svg><i class="flash"></i>
+    <i class="bar"></i><i class="bar low"></i>
+    <p><small>${text[0]}</small><b>${[...KILLED[kind]].map((c, i) => html`<span style=${`--i:${i}`}>${c}</span>`)}</b><small>${text[1]}</small></p>
   </div>`;
 }
 
@@ -256,7 +275,7 @@ function Setup({ room, dispatch, close }) {
   </${Sheet}>`;
 }
 
-export const SWAP_MS = 1700;
+const SWAP_MS = REVEAL_SWAP * 1000;
 
 // ── 頭上的名牌、視訊、對話泡泡 ─────────────────────
 function Tags({ state, scene, act, phase, seen }) {
@@ -570,7 +589,7 @@ function Roster({ v, act }) {
 }
 
 // ── 結果 ───────────────────────────────────────────
-function Result({ state, dispatch, act, nameOf }) {
+function Result({ state, dispatch, act, nameOf, killing }) {
   const r = state.view.result;
   const teams = r.winners;
   const won = r.winnerIds ? r.winnerIds.includes(state.view.me.id) : teams.includes(ROLES[r.final[state.view.me.id]]?.team);
@@ -579,6 +598,7 @@ function Result({ state, dispatch, act, nameOf }) {
   const step = useSwapStep(act, swaps.length);
   const roster = act >= 2 && useRoster(state.view.players.length);
   if (act < 3) {
+    if (killing) return null; // 演出時不要有字擋住
     const s = swaps[step - 1];
     return html`${roster && html`<div class="why"><${Roster} v=${state.view} act=${act} /></div>`}<${Line} text=${act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
       : s ? ['夜裡身分被換過', swapLine(s, nameOf, r.initial)] : ['翻開大家一開始的身分', swaps.length ? '接著看夜裡換了什麼' : '夜裡沒有人被換過']} />`;

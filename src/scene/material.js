@@ -61,9 +61,10 @@ export function clayMaterial(theme, model = null) {
   const m = new THREE.MeshToonMaterial({ vertexColors: !model, gradientMap: (ramp ??= rampTexture(theme.material)), ...model });
   // 個別物件的高亮（被選中、正在說話）
   m.userData.uPop = { value: 0 };
+  m.userData.uDead = { value: 0 }; // 出局後失去顏色
   m.userData.uPopColor = { value: new THREE.Color(theme.accent) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uPop: m.userData.uPop, uPopColor: m.userData.uPopColor });
+    Object.assign(s.uniforms, shared, { uPop: m.userData.uPop, uDead: m.userData.uDead, uPopColor: m.userData.uPopColor });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aux; varying vec3 vAux; varying vec3 vWp; uniform float uTime;`)
@@ -75,7 +76,7 @@ export function clayMaterial(theme, model = null) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vAux; varying vec3 vWp;
-        uniform float uGlow, uRim, uMottle, uPop, uFlat; uniform vec3 uRimColor, uPopColor;
+        uniform float uGlow, uRim, uMottle, uPop, uFlat, uDead; uniform vec3 uRimColor, uPopColor;
         float ev_h(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
         float ev_n(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
           return mix(mix(mix(ev_h(i),ev_h(i+vec3(1,0,0)),f.x),mix(ev_h(i+vec3(0,1,0)),ev_h(i+vec3(1,1,0)),f.x),f.y),
@@ -97,6 +98,7 @@ export function clayMaterial(theme, model = null) {
         if (vAux.x > 5.5) outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.0, .95, .94) * uFlat * 1.04, .68);
         if (vAux.x > 3.5 && vAux.x < 4.5) outgoingLight = diffuseColor.rgb * uFlat;
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * (.35 + 1.25 * uGlow), vAux.y);
+        outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(.3, .59, .11))) * vec3(.62, .68, .9), uDead);
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'ev-clay';

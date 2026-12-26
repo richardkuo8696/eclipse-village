@@ -31,6 +31,16 @@ export function outLine(r, nameOf) {
   return [`${voted.map((id) => nameOf(`p:${id}`)).join('、')}被投出去了`, shot[0] ?? (voted.length > 1 ? '同票，一起出局' : null) ?? (r.tally ? `拿到 ${Math.max(...voted.map((id) => r.tally[id] ?? 0))} 票，票數最高` : '票數最高')];
 }
 
+/** 擊殺演出的兩行字：誰、為什麼。只說公開的事，不說是誰做的 */
+export function killLine({ kind, ids }, v, nameOf) {
+  const who = ids.map((id) => nameOf(`p:${id}`)).join('、');
+  if (kind === 'bite') return [who, '昨晚出局了']; // 是被咬還是被毒不公開
+  if (kind === 'shot') return [who, `被${role('hunter')}帶走了`];
+  const tally = v?.result?.tally ?? v?.long?.vote?.tally;
+  const n = tally && Math.max(...ids.map((id) => tally[id] ?? 0));
+  return [who, n ? `拿到 ${n} 票，被大家投出去了` : '被大家投出去了'];
+}
+
 /** 結果：為什麼這一邊贏 */
 export function whyLine(r, nameOf) {
   const names = (ids) => ids.map((id) => nameOf(`p:${id}`)).join('、');

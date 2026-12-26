@@ -1,6 +1,8 @@
 // 還沒揭曉身分的村民：動漫比例、尖角髮束、大眼睛、斗篷。會眨眼、會睡覺、說話時嘴巴會動。
 // 每個人只有座位顏色、髮型與配件不同，看不出身分。
 import * as THREE from 'three';
+import { deathPose, DEAD } from './death.js';
+import { KILL } from '../shared/reveal.js';
 import { puff, ball, turn, tube, place, paint, merge, deform } from './shapes.js';
 
 const dark = (c, k) => new THREE.Color(c).multiplyScalar(k);
@@ -252,6 +254,7 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
   const s = { sleep: 0, talk: 0, pop: 0, join: 0, walk: 0, raise: 0, out: 0, blink: 1 + seat * 0.6 };
   const goal = { sleep: 0, talk: 0, pop: 0, raise: 0, out: 0 };
   let special = null;
+  let dead = null; // { t, kind }：被殺後過了幾秒
   let look = null;
 
   let avatar = null; // 揭曉前的模型
@@ -278,7 +281,13 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
   return {
     root, color: p.color, state: s, goal,
     get height() { return (role ?? avatar)?.height ?? 1.98; },
+    /** 已經被擊中，不再走動或轉身 */
+    get fallen() { return !!dead && dead.t > KILL.hit - 0.15; },
     lookAt(v) { look = v; },
+    /** 身體中心的位置，倒下後鏡頭要跟著 */
+    center(out) { return root.localToWorld(out.set(0, 1.05, 0).applyEuler(bodyG.rotation).add(bodyG.position)); },
+    /** 開始演被殺。沒有呼叫過就出局的人，直接是躺著的樣子 */
+    kill(kind) { dead = { t: 0, kind }; goal.out = 1; },
     setRole(roleId, team) {
       if ((roleId ?? null) === roleNow) return;
       roleNow = roleId ?? null;
@@ -299,6 +308,8 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
     },
     update(t, dt) {
       for (const k in goal) s[k] += (goal[k] - s[k]) * Math.min(1, dt * (k === 'talk' ? 16 : 5));
+      if (goal.out > 0.5) dead ??= { t: DEAD, kind: 'vote' }; else dead = null;
+      if (dead) dead.t += dt;
       s.join = Math.min(1, s.join + dt * 1.7);
       const o = seat * 1.7;
       // 出現時彈一下
@@ -309,10 +320,24 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
       bodyG.scale.set((2 - sy) * 0.5 + 0.5 * Math.min(1, j * 3), Math.max(0.001, sy), (2 - sy) * 0.5 + 0.5 * Math.min(1, j * 3));
       const hop = s.walk > 0.01 ? Math.abs(Math.sin(t * 9)) * 0.1 * s.walk : 0;
       bodyG.position.y = hop + s.pop * Math.abs(Math.sin(t * 5)) * 0.05;
-      bodyG.rotation.z = Math.sin(t * 9) * 0.07 * s.walk + Math.sin(t * 0.9 + o) * 0.02 + s.out * 1.45 * (seat % 2 ? 1 : -1);
-      // 出局時往旁邊躺下，不會倒向鏡頭
+      bodyG.rotation.z = Math.sin(t * 9) * 0.07 * s.walk + Math.sin(t * 0.9 + o) * 0.02;
       bodyG.rotation.x = s.walk * 0.1;
-      bodyG.position.y += s.out * 0.3;
+      bodyG.position.x = bodyG.position.z = 0;
+      bodyG.rotation.y = 0;
+      const d = dead && deathPose(dead.kind, dead.t);
+      if (d) {
+        bodyG.scale.setScalar(1);
+        // 跪下後以膝蓋為軸倒下，身體不會陷進地面
+        bodyG.rotation.set(d.tilt, d.yaw * 1.15 * (seat % 2 ? 1 : -1), d.roll, 'YXZ');
+        bodyG.position.set(0, d.drop, 0).applyEuler(bodyG.rotation).multiplyScalar(-1);
+        bodyG.position.y += d.lift;
+        bodyG.position.z += d.back;
+        d.shut = dead.t > KILL.knee ? 1 : 0;
+        d.gasp = dead.t < KILL.ground ? Math.min(1, dead.t * 1.4) : 0.15;
+      } else bodyG.rotation.order = 'XYZ';
+      const gray = dead ? Math.min(1, Math.max(0, (dead.t - KILL.hit) / 1.3)) * 0.72 : 0;
+      for (const m of [avatar, role]) m?.setDead(gray);
+      mat.userData.uDead.value = gray;
       ry = Math.sin(t * 0.5 + o * 2) * 0.22;
       if (look) {
         const a = Math.atan2(look.x - root.position.x, look.z - root.position.z) - root.rotation.y;
@@ -325,7 +350,7 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
       if (s.blink < -0.13) s.blink = 2 + ((seat * 7 + Math.floor(t * 10)) % 30) / 10;
       const closed = s.sleep > 0.5 || s.blink < 0 || s.out > 0.5;
       const model = role ?? avatar;
-      if (model) { turnTo += (ry * (1 - s.sleep) - turnTo) * Math.min(1, dt * 4); model.update(t, s, turnTo, closed); model.setPop(s.pop); return; }
+      if (model) { turnTo += (ry * (1 - s.sleep) - turnTo) * Math.min(1, dt * 4); model.update(t, s, turnTo, closed, d); model.setPop(s.pop); return; }
       open.visible = !closed;
       shut.visible = closed;
       const m = 0.24 + s.talk * (0.9 + 0.7 * Math.sin(t * 21 + o));
