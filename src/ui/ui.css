@@ -107,6 +107,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 [data-phase="day"] .me-key { bottom: calc(var(--safe-b) + 248px); } .rb.tell .rb-label small { max-width: 11em; margin-inline: auto; white-space: normal; text-wrap: balance; }
 .pool { padding-top: 5px; margin-top: 2px; border-top: 1px solid rgb(240 203 124 / .35); }
 @media (max-width: 360px) { .home .row { gap: 10px; } .home .rb-label small { max-width: 7em; margin-inline: auto; white-space: normal; } }
+/* 大卡片打開時，後面的名牌不露出來 */
+.has-card .tags { display: none; }
 /* 揭曉名單 */
 .tags.away { display: none; } .aim { position: absolute; right: -2%; top: 14%; width: 1px; height: 1px; }
 .why:has(.roster) { padding: 10px 12px; max-width: min(calc(100vw - 16px), 620px); }
