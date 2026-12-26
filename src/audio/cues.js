@@ -3,12 +3,22 @@
 // 不洩漏身分的關鍵在 publicPart：後面的程式只看得到它挑出來的公開資料，
 // 拿不到 view.me、view.prompt、view.reveals，所以聲音不可能因角色而不同。
 
+/** 夜晚的小段，或多夜玩法裡獵人出局後的開槍（shot）與結果（after）。不含是誰，聲音用不到 */
+function stepOf(view) {
+  if (!view?.step) return null;
+  const { kind, index, total } = view.step;
+  if (view.phase === 'night') return { kind, index, total };
+  return kind === 'shot' || kind === 'after' ? { kind } : null;
+}
+
 export function publicPart(state) {
   const { room, view } = state;
   const result = view?.phase === 'result' ? view.result : null;
   return {
     phase: view?.phase ?? (room ? 'lobby' : 'home'),
-    step: view?.phase === 'night' && view.step ? { kind: view.step.kind, index: view.step.index, total: view.step.total } : null,
+    step: stepOf(view),
+    // 多夜玩法：剛才有沒有人出局（那時已公開翻牌）、是否正在快轉到結局
+    long: view?.long ? { fell: view.long.news.length > 0, rush: view.long.rush } : null,
     lamps: view?.players.some((p) => p.lanterns !== null) ?? false, // 新手玩法沒有送燈
     endsAt: view?.endsAt ?? null,
     left: view?.endsAt ? view.endsAt - view.now : null,
@@ -19,12 +29,18 @@ export function publicPart(state) {
   };
 }
 
-export const stageOf = (p) => (p.step ? `${p.phase}:${p.step.index}:${p.step.kind}` : p.phase);
+export const stageOf = (p) => (p.step ? `${p.phase}:${p.step.index ?? ''}:${p.step.kind}` : p.phase);
 
-const MUSIC = { home: 'village', lobby: 'village', deal: 'night', night: 'night', dawn: null, day: 'day', vote: 'vote', result: null };
+/** 真人都出局後快轉，每段不到一秒，只留一首音樂，不播提示 */
+const rushing = (p) => !!p.long?.rush && p.phase !== 'result';
+
+const MUSIC = { home: 'village', lobby: 'village', deal: 'night', night: 'night', dawn: null, verdict: null, day: 'day', vote: 'vote', result: null };
 
 /** 這個階段的背景音樂。結果畫面先安靜，揭曉完再由 cue 接回村莊音樂 */
-export const musicFor = (p) => (p.speaker ? MUSIC[p.phase] ?? null : null);
+export function musicFor(p) {
+  if (!p.speaker) return null;
+  return rushing(p) ? 'night' : MUSIC[p.phase] ?? null;
+}
 
 const sfx = (name, at = 0) => ({ type: 'sfx', name, at });
 const say = (name, at = 0) => ({ type: 'say', name, at });
@@ -39,14 +55,29 @@ const NIGHT = {
   vision: () => [sfx('vision'), say('look', 0.7)],
 };
 
+/** 第二晚起沒有「入夜」那一段，所以在當晚第一拍宣布天黑 */
+const laterNight = () => [sfx('nightfall'), sfx('title', TITLE), say('night-again', 0.9)];
+
+const longDawn = ({ fell }) => [sfx('dawn'), sfx('title', TITLE), ...(fell ? [sfx('out', 1.6), say('dawn-out', 2.2)] : [say('dawn-safe', 1.6)])];
+
+/** 投票結果。先有鼓聲，再公布有沒有人出局 */
+const verdict = ({ fell }) => [sfx('reveal'), ...(fell ? [sfx('out', REVEAL.out), say('verdict-out', REVEAL.out + 0.6)] : [say('verdict-none', REVEAL.out)])];
+
+/** 出局的人已經翻牌，可以帶走一個人。不說角色名稱，因為房主可以改 */
+const LAST_SHOT = {
+  shot: () => [sfx('beat'), say('shot', 0.4)],
+  after: ({ fell }) => (fell ? [sfx('arrow'), sfx('out', 0.45), say('shot-out', 1.2)] : [say('shot-none', 0.4)]),
+};
+
 /** 揭曉的秒數。要和 src/ui 的 results() 與 SWAP_MS 一致，否則旁白會比畫面早說出誰贏；測試有檢查 */
 export const REVEAL = { out: 2.2, swaps: 4.8, done: 6.9, swap: 1.7 };
 
-function resultCues({ winners, out, swaps }) {
+function resultCues({ winners, out, swaps }, long) {
   const end = REVEAL.done + swaps * REVEAL.swap;
   const who = winners.length > 1 ? 'many' : winners[0] ?? 'none';
-  const list = [sfx('reveal'), say('result', 0.1)];
-  if (out) list.push(sfx('out', REVEAL.out));
+  // 多夜玩法的出局早就公布過，結束時也不一定剛投完票
+  const list = [sfx('reveal'), say(long ? 'finish' : 'result', 0.1)];
+  if (out && !long) list.push(sfx('out', REVEAL.out));
   for (let i = 1; i <= swaps; i++) list.push(sfx('swap', REVEAL.swaps + i * REVEAL.swap));
   return [...list, sfx(`win-${winners[0] ?? 'none'}`, end + TITLE), say(who, end + 1.2), music('village', end + 7)];
 }
@@ -60,20 +91,25 @@ export function cuesFor(prev, next) {
   }
   const late = prev.phase === 'home' && !['lobby', 'deal'].includes(next.phase);
   if (late) return next.phase === 'result' ? [music('village', 1)] : [];
+  if (rushing(next)) return [];
+  if (LAST_SHOT[next.step?.kind]) return LAST_SHOT[next.step.kind](next.long);
   switch (next.phase) {
     case 'deal': return [sfx('deal'), sfx('title', TITLE), say('deal', 2.2)];
-    case 'night': return NIGHT[next.step?.kind]?.(next.step) ?? [];
-    case 'dawn': return [sfx('dawn'), sfx('title', TITLE), say(next.lamps ? 'dawn-lamp' : 'dawn', 1.6)];
+    case 'night':
+      if (prev.phase !== 'night' && next.step?.kind === 'tap') return laterNight();
+      return NIGHT[next.step?.kind]?.(next.step) ?? [];
+    case 'verdict': return verdict(next.long);
+    case 'dawn': return next.long ? longDawn(next.long) : [sfx('dawn'), sfx('title', TITLE), say(next.lamps ? 'dawn-lamp' : 'dawn', 1.6)];
     case 'day': return [say('day', 0.3)];
     case 'vote': return [sfx('vote-open', TITLE), say('vote', 1)];
-    case 'result': return resultCues(next.result);
+    case 'result': return resultCues(next.result, !!next.long);
     default: return [];
   }
 }
 
 /** 倒數提示。夜晚不倒數，才不會催促正在選的人 */
 export function countdownFor(p) {
-  if (!p.speaker || p.left === null || !['day', 'vote'].includes(p.phase)) return [];
+  if (!p.speaker || rushing(p) || p.left === null || !['day', 'vote'].includes(p.phase)) return [];
   const left = p.left / 1000;
   const list = [];
   if (p.phase === 'day' && left > 40) list.push(sfx('hurry', left - 30), say('hurry', left - 29.2));

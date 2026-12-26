@@ -109,6 +109,10 @@ def out():
 def swap():
     s = band(12); run(s, 'harp', 0.02, 'D5 F5 A5 C6', 0.05, 0.6, 58)
     return s.render(0.9) + fit(air(0.55, 500, 3200, lambda u: 0.16 * np.sin(np.pi * u) ** 2, pan=(-0.9, 0.9)), 0.9), 0.2
+def arrow():
+    """箭離弦、飛過、命中"""
+    s = band(18); s.add('pizz', 0, 'D3', 0.2, 118); s.add('wood', 0.42, 'G4', 0.1, 100); s.add('timp', 0.42, 'A2', 0.6, 90)
+    return s.render(1.0) + fit(air(0.42, 900, 5200, lambda u: 0.22 * np.sin(np.pi * u) ** 1.5, pan=(-0.9, 0.9)), 1.0), 0.2
 def win_village():
     s = band(13, 60)
     run(s, 'harp', 0, 'C4 F4 A4 C5 F5 A5 C6 F6', 0.05, 1.5, 70, 3)
@@ -149,8 +153,8 @@ def win_none():
 
 SOUNDS = {f.__name__.replace('_', '-'): f for f in (
     tap, confirm, cancel, click, join, leave, message, title, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
-    reveal, out, swap, win_village, win_wolf, win_scapegoat, win_none)}
-QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6}
+    reveal, out, swap, arrow, win_village, win_wolf, win_scapegoat, win_none)}
+QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6, 'arrow': -6}
 
 
 def make(name):

@@ -14,8 +14,9 @@ export const PERSONAL = ['tap', 'confirm', 'cancel', 'click', 'message'];
 
 /** 全場都聽得到的提示，只由 cues.js 依公開資訊決定何時播放 */
 export const PUBLIC = ['join', 'leave', 'title', 'deal', 'nightfall', 'beat', 'vision', 'dawn', 'vote-open', 'tick', 'hurry',
-  'reveal', 'out', 'swap', 'win-village', 'win-wolf', 'win-scapegoat', 'win-none'];
+  'reveal', 'out', 'arrow', 'swap', 'win-village', 'win-wolf', 'win-scapegoat', 'win-none'];
 
 /** 旁白。台詞在 tools/audio/narrate.py，對所有人都一樣 */
 export const LINES = ['deal', 'open', 'tap', 'tap-more', 'tap-lamp', 'look', 'dawn', 'dawn-lamp', 'day', 'hurry', 'vote', 'result',
+  'night-again', 'dawn-out', 'dawn-safe', 'verdict-out', 'verdict-none', 'shot', 'shot-out', 'shot-none', 'finish', // 多夜玩法
   'village', 'wolf', 'scapegoat', 'none', 'many'];
