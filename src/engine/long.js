@@ -390,8 +390,10 @@ function canTalk(s, id) {
   if (isOut(s, id)) return s.phase !== 'deal';
   return ['day', 'vote', 'verdict', 'result'].includes(s.phase);
 }
+// 獵人選好要帶走誰之前，不能先看到大家的身分，也不能看到其他出局的人說的話
+const seesAll = (s, id) => isOut(s, id) && s.shooter !== id;
 const isGhostTalk = (s, id) => isOut(s, id) && s.phase !== 'result' && !lastWords(s, id);
-function hearsNow(s, id) { return isGhostTalk(s, id) ? Object.keys(s.out) : null; }
+function hearsNow(s, id) { return isGhostTalk(s, id) ? Object.keys(s.out).filter((x) => seesAll(s, x)) : null; }
 function audienceOf(s, id) {
   const hears = hearsNow(s, id);
   return s.players.filter((p) => p.id !== id && (!hears || hears.includes(p.id))).map((p) => p.id);
@@ -549,7 +551,7 @@ export function viewFor(s, id, now) {
   const claims = {};
   for (const e of log) if (e.kind === 'claim') claims[e.from] = e.role;
   const mates = isWolf(s.role[id]) ? wolvesOf(s) : [];
-  const known = (pid) => (over || ghost || isOut(s, pid) || (pid !== id && mates.includes(pid)) ? s.role[pid] : s.sides[id][pid] === 'wolf' ? 'werewolf' : null);
+  const known = (pid) => (over || seesAll(s, id) || isOut(s, pid) || (pid !== id && mates.includes(pid)) ? s.role[pid] : s.sides[id][pid] === 'wolf' ? 'werewolf' : null);
   const outOf = (pid) => (isOut(s, pid) ? { round: s.out[pid].round, by: ['bite', 'poison'].includes(s.out[pid].by) ? 'night' : s.out[pid].by, role: s.role[pid] } : null);
   const talk = canTalk(s, id);
   return structuredClone({
