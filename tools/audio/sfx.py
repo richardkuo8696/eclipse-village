@@ -1,0 +1,161 @@
+"""音效與過場短曲。執行：python tools/audio/sfx.py docs/assets/audio"""
+import sys
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+from synth import SR, Score, fade_out, filt, fit, reverb, save, stereo, t
+
+
+def band(seed=1, bpm=60):
+    s = Score(bpm, seed)
+    for name, program, volume, pan in (
+        ('harp', 46, 96, 50), ('cel', 8, 90, 76), ('box', 10, 90, 64), ('glock', 9, 70, 84), ('bell', 14, 84, 64), ('str', 48, 70, 60),
+        ('choir', 52, 70, 68), ('horn', 60, 86, 80), ('low', 57, 80, 44), ('timp', 47, 110, 64), ('pizz', 45, 96, 50), ('clar', 71, 84, 76),
+        ('bassoon', 70, 88, 46), ('wood', 115, 90, 64), ('flute', 73, 74, 72)):
+        s.part(name, program, volume, pan)
+    return s
+
+
+def run(s, part, at, notes, step, length, vel, grow=0):
+    for i, n in enumerate(notes.split()):
+        s.add(part, at + i * step, n, length, vel + grow * i, 0.004)
+
+
+def chord(s, part, at, notes, length, vel):
+    for n in notes.split():
+        s.add(part, at, n, length, vel, 0.01)
+
+
+def air(seconds, lo, hi, shape, seed=2, pan=(0, 0)):
+    """會移動的氣流聲。shape 是 0..1 的音量曲線函式"""
+    x = t(seconds)
+    u = x / seconds
+    noise = filt(np.random.default_rng(seed).normal(size=len(x)), 'band', [lo, hi], 2)
+    p = (pan[0] + (pan[1] - pan[0]) * u + 1) * np.pi / 4
+    return np.stack([noise * np.cos(p), noise * np.sin(p)], 1) * shape(u)[:, None]
+
+
+def ping(seconds, partials, decay, gain=0.3):
+    """清脆的合成音：(頻率, 音量) 疊加，自然衰減"""
+    x = t(seconds)
+    y = sum(a * np.sin(2 * np.pi * f * x) * np.exp(-x * decay * (1 + i * 0.6)) for i, (f, a) in enumerate(partials))
+    return stereo(y * np.minimum(1, x / 0.002) * gain)
+
+
+# ── 操作 ──
+def tap():
+    return ping(0.16, [(880, 1), (1760, 0.35)], 34), 0.1
+def confirm():
+    s = band(); run(s, 'cel', 0, 'A5 D6', 0.08, 0.5, 90)
+    return s.render(0.8), 0.15
+def cancel():
+    s = band(); run(s, 'cel', 0, 'D6 A5', 0.08, 0.3, 70)
+    return s.render(0.6), 0.12
+def click():
+    return ping(0.09, [(520, 1), (1040, 0.3)], 60), 0
+def join():
+    s = band(); run(s, 'box', 0, 'F5 A5 C6', 0.09, 0.8, 88)
+    return s.render(1.1), 0.2
+def leave():
+    s = band(); run(s, 'box', 0, 'C6 F5', 0.12, 0.8, 70)
+    return s.render(1.0), 0.2
+def message():
+    return ping(0.3, [(1175, 1), (2350, 0.2)], 16, 0.25), 0.2
+
+
+# ── 公開的流程提示 ──
+def deal():
+    s = band(2); run(s, 'harp', 0, 'D4 F4 A4 D5 F5 A5 D6 F6', 0.055, 1.6, 62, 4); s.add('glock', 0.5, 'A6', 1.5, 60)
+    return s.render(2.4), 0.35
+def nightfall():
+    s = band(3); s.add('bell', 0, 'D4', 4, 88); run(s, 'harp', 0.5, 'A5 F5 E5 D5 A4 F4 D4 A3', 0.13, 2, 64, -3)
+    chord(s, 'choir', 0.4, 'D4 A4 E5', 2.6, 44)
+    return s.render(4.2) + fit(air(3.5, 250, 900, lambda u: 0.03 * np.sin(np.pi * u) ** 2, pan=(-0.8, 0.8)), 4.2), 0.45
+def beat():
+    s = band(4); s.add('bell', 0, 'A4', 2, 62); s.add('cel', 0, 'A5', 1.2, 70)
+    return s.render(1.8), 0.35
+def vision():
+    s = band(5); run(s, 'cel', 0, 'D5 A5 E6 A6', 0.1, 1.4, 66); chord(s, 'choir', 0, 'A4 E5', 0.9, 40)
+    return s.render(2.2), 0.45
+def dawn():
+    s = band(6); chord(s, 'str', 0, 'F3 C4 A4', 3.6, 62); chord(s, 'horn', 0.9, 'F4 C5', 2.6, 58)
+    run(s, 'harp', 0.3, 'F4 A4 C5 F5 A5 C6 F6 A6', 0.14, 2, 56, 3); run(s, 'flute', 1.5, 'C6 F6 A6', 0.22, 0.4, 62)
+    s.add('bell', 1.5, 'F4', 3, 60)
+    return s.render(5.0), 0.35
+def vote_open():
+    s = band(7); s.add('timp', 0, 'D2', 2, 110); s.add('bell', 0, 'D4', 3, 100); chord(s, 'low', 0.02, 'D3 A3', 1.2, 70)
+    return s.render(3.0), 0.35
+def tick():
+    s = band(8); s.add('wood', 0, 'C6', 0.1, 84)
+    return s.render(0.25), 0.05
+def hurry():
+    s = band(9); run(s, 'bell', 0, 'A4 A4', 0.35, 1.5, 70)
+    return s.render(2.0), 0.25
+
+
+# ── 揭曉。只在結果公開後播放 ──
+def reveal():
+    s = band(10)
+    for i in range(34):
+        s.add('timp', i * 0.052, 'A2', 0.1, 34 + i * 2, 0.004)
+    chord(s, 'str', 0, 'A3 D4 E4', 1.75, 58)
+    return s.render(2.1), 0.2
+def out():
+    s = band(11); s.add('timp', 0, 'D2', 1.5, 122); chord(s, 'low', 0, 'D2 A2 D3', 0.9, 92); s.add('bell', 0, 'D4', 2, 60)
+    return s.render(2.2), 0.35
+def swap():
+    s = band(12); run(s, 'harp', 0.02, 'D5 F5 A5 C6', 0.05, 0.6, 58)
+    return s.render(0.9) + fit(air(0.55, 500, 3200, lambda u: 0.16 * np.sin(np.pi * u) ** 2, pan=(-0.9, 0.9)), 0.9), 0.2
+def win_village():
+    s = band(13, 60)
+    run(s, 'harp', 0, 'C4 F4 A4 C5 F5 A5 C6 F6', 0.05, 1.5, 70, 3)
+    run(s, 'horn', 0.4, 'C4 F4 A4', 0.2, 0.22, 92); chord(s, 'horn', 1.0, 'F4 A4 C5', 0.75, 96); chord(s, 'horn', 1.8, 'F4 Bb4 D5', 0.55, 92); chord(s, 'horn', 2.4, 'G4 C5 E5', 0.55, 94); chord(s, 'horn', 3.0, 'F4 A4 C5 F5', 2, 104)
+    chord(s, 'str', 1.0, 'F3 C4 A4', 0.8, 78); chord(s, 'str', 1.8, 'Bb3 D4 F4', 0.6, 78); chord(s, 'str', 2.4, 'C4 E4 G4', 0.6, 80); chord(s, 'str', 3.0, 'F3 C4 F4 A4', 2.2, 88)
+    for at, n in ((1.0, 'F2'), (1.8, 'Bb2'), (2.4, 'C3'), (3.0, 'F2')):
+        s.add('timp', at, n, 1, 100)
+    run(s, 'glock', 3.0, 'F6 A6 C7', 0.12, 1.5, 78)
+    return s.render(6.0), 0.3
+def howl():
+    """合成的狼嚎：音高上揚、停住、滑落"""
+    x = t(2.6)
+    hz = np.interp(x, [0, 0.35, 0.6, 1.6, 2.6], [290, 520, 585, 560, 330]) * (1 + 0.012 * np.sin(2 * np.pi * 5.2 * x) * np.clip(x - 0.6, 0, 1))
+    ph = 2 * np.pi * np.cumsum(hz) / SR
+    y = np.sin(ph) + 0.42 * np.sin(2 * ph) + 0.16 * np.sin(3 * ph) + 0.06 * np.sin(4 * ph)
+    y += filt(np.random.default_rng(3).normal(size=len(x)), 'band', [500, 1400]) * 0.10
+    return stereo(y * np.interp(x, [0, 0.25, 0.7, 1.7, 2.6], [0, 0.6, 1, 0.8, 0]) * 0.055, -0.15)
+def win_wolf():
+    s = band(14); chord(s, 'low', 0, 'D2 A2 D3 F3', 1.4, 100); chord(s, 'low', 1.5, 'Bb1 F2 Bb2 D3', 1.2, 96); chord(s, 'low', 2.8, 'D2 A2 D3', 2.2, 104)
+    chord(s, 'choir', 0, 'D4 F4 A4', 1.5, 84); chord(s, 'choir', 1.5, 'D4 F4 Bb4', 1.3, 88); chord(s, 'choir', 2.8, 'D4 F4 A4 D5', 2.2, 96)
+    for at in (0, 1.5, 2.8, 2.95):
+        s.add('timp', at, 'D2', 1.5, 118)
+    s.add('bell', 2.8, 'D4', 3, 80)
+    x = s.render(6.4)
+    h = howl()
+    at = int(2.9 * SR)
+    x[at:at + len(h)] += h
+    return x, 0.42
+def win_scapegoat():
+    s = band(15); run(s, 'pizz', 0, 'D4 F4 G#4 A4', 0.2, 0.3, 90); run(s, 'bassoon', 0.8, 'A3 G#3 G3 F#3', 0.2, 0.2, 92)
+    run(s, 'clar', 1.6, 'D5 E5 F5 F#5 G5 G#5', 0.1, 0.12, 80); s.add('clar', 2.2, 'A5', 0.6, 92); chord(s, 'pizz', 2.9, 'D3 A3 D4 F#4', 0.6, 104)
+    s.add('glock', 2.9, 'D6', 1, 84); s.add('timp', 2.9, 'D2', 1, 90)
+    return s.render(4.2), 0.25
+def win_none():
+    s = band(16); run(s, 'box', 0, 'A5 D6 E6 C6 G5', 0.34, 1.6, 74); chord(s, 'str', 0, 'D4 G4 A4', 1.7, 50); chord(s, 'str', 1.7, 'C4 E4 G4 D5', 2.4, 50)
+    return s.render(4.8), 0.4
+
+
+SOUNDS = {f.__name__.replace('_', '-'): f for f in (
+    tap, confirm, cancel, click, join, leave, message, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
+    reveal, out, swap, win_village, win_wolf, win_scapegoat, win_none)}
+QUIET = {'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'vision': -7, 'swap': -6}
+
+
+def make(name):
+    x, wet = SOUNDS[name]()
+    x = filt(reverb(x, wet=wet, seconds=min(2.4, 0.4 + len(x) / SR * 0.5)), 'high', 40)
+    long = len(x) > 2.3 * SR
+    save(fade_out(x, min(0.8, len(x) / SR * 0.3)), f'{sys.argv[1]}/{name}.mp3', peak=QUIET.get(name, -3), kbps=64 if long else 48, mono=not long)
+
+
+if __name__ == '__main__':
+    with ProcessPoolExecutor(4) as pool:
+        list(pool.map(make, SOUNDS))
