@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const HEIGHT = 2.2;
-const HEAD = 1.32; // 頭放大一點，手機上才看得清楚臉
+const HEAD = 1.08; // 頭放大一點，手機上才看得清楚臉
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
 
 /** VRM 檔把骨頭對照表寫在擴充欄位，一般 GLB 直接用節點名稱 */

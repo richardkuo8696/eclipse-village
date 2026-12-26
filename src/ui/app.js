@@ -32,12 +32,15 @@ function Toast({ text }) {
   return on && html`<div class="toast" role="alert">${text}</div>`;
 }
 
+const SOLO_MINUTES = [5, 3];
+
 // ── 首頁 ───────────────────────────────────────────
 function Home({ state, dispatch }) {
   const invited = state.inviteCode;
   const [name, setName] = useState(state.profile?.name ?? '');
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
+  const [solo, setSolo] = useState(false);
   const who = name.trim() || '村民';
   const go = (c) => c && dispatch({ type: 'join', name: who, code: c.trim().toUpperCase() });
   return html`<div class="home">
@@ -54,12 +57,16 @@ function Home({ state, dispatch }) {
           <div class="row">
             ${invited
               ? html`<${Btn} name="door" label="進村" sub="朋友在等你" show size="xl" class="main" guide="join" onClick=${() => go(invited)} />`
-              : html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${() => dispatch({ type: 'solo', name: who })} />
+              : html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${() => setSolo(true)} />
                 <${Btn} name="fire" label="開房間" sub="找朋友來玩" show size="xl" class="main" guide="create" onClick=${() => dispatch({ type: 'create', name: who })} />
                 <${Btn} name="door" label="加入" sub="輸入房號" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
           </div>`}
     </div>
     <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+    ${solo && html`<${Sheet} label="討論時間" close=${() => setSolo(false)} class="setup">
+      <h3>白天要討論多久？<small>想好了可以提早投票</small></h3>
+      <div class="pair">${SOLO_MINUTES.map((n) => html`<button type="button" class=${`tile minutes ${n === (state.profile?.minutes ?? 5) ? "on" : ""}`} data-guide=${`solo-${n}`} onClick=${() => dispatch({ type: 'solo', name: who, minutes: n })}><b>${n} 分鐘</b><small>${n === 5 ? '慢慢想，第一次玩選這個' : '玩快一點'}</small></button>`)}</div>
+    </${Sheet}>`}
   </div>`;
 }
 
@@ -139,9 +146,9 @@ function Sound({ state, dispatch, close }) {
   return html`<${Sheet} label="聲音" close=${close} class="setup">
     <h3>聲音${state.room?.together && html`<small>同桌玩時，音樂和旁白由房主的裝置播放</small>`}</h3>
     <div class="pair">
-      ${[[true, 'sound', '開'], [false, 'soundOff', '關']].map(([on, icon, t]) => html`<button type="button" class=${`tile ${s.on === on ? 'on' : ''}`} aria-pressed=${s.on === on} onClick=${() => set({ on })}><${Icon} name=${icon} /><b>${t}</b></button>`)}
+      ${[['musicOn', s.on && s.musicOn, 'music', 'musicOff', '背景音樂'], ['on', s.on, 'sound', 'soundOff', '全部聲音']].map(([k, on, yes, no, t]) => html`<button type="button" class=${`tile ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set(k === 'musicOn' && !on ? { on: true, musicOn: true } : { [k]: !on })}><${Icon} name=${on ? yes : no} /><b>${t}</b><small>${on ? '開著，點一下關掉' : '關著，點一下打開'}</small></button>`)}
     </div>
-    <div class="vols">${[['music', '音樂'], ['sfx', '音效'], ['voice', '旁白']].map(([k, t]) => html`<label><b>${t}</b><input type="range" min="0" max="1" step="0.05" value=${s[k]} disabled=${!s.on} onInput=${(e) => set({ [k]: +e.target.value })} /></label>`)}</div>
+    <div class="vols">${[['music', '音樂'], ['sfx', '音效'], ['voice', '旁白']].map(([k, t]) => html`<label><b>${t}</b><input type="range" min="0" max="1" step="0.05" value=${s[k]} disabled=${!s.on || (k === 'music' && !s.musicOn)} onInput=${(e) => set({ [k]: +e.target.value })} /></label>`)}</div>
   </${Sheet}>`;
 }
 
@@ -371,7 +378,7 @@ function Clock({ v }) {
     <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="ev-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
       <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
       <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>
-    ${v.endsAt && html`<b>${s}</b>`}
+    ${v.endsAt && html`<b class=${s >= 100 ? 'long' : ''}>${s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s}</b>`}
     ${v.phase === 'night' && v.step ? html`<span class="steps"><small>${STAGE.night} ${v.step.index + 1}/${v.step.total}</small>${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} /><small>${STAGE[v.phase]}</small>${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</span>`}
   </div>`;
 }

@@ -10,7 +10,7 @@ const DECK = ['werewolf', 'hushwolf', 'seer', 'thief', 'trickster', 'drunk', 'in
 export function sample(phase, n, patch = {}) {
   const ids = Array.from({ length: n }, (_, i) => `u${i}`);
   const room = { code: 'K7QM', me: 'u0', hostId: 'u0', invite: 'https://example.com/#K7QM', mode: undefined, moon: 'random', together: false, ...(patch.table ? { together: true } : {}), players: ids.map((id, i) => ({ id, name: NAMES[i], isBot: i > 4, connected: true })) };
-  const state = { room, view: null, lobbyLog: [], voice: { mic: true, denied: false, levels: {} }, video: { active: false, self: null, streams: {} }, recording: false, sound: { on: true, music: 0.6, sfx: 0.8, voice: 1 }, net: { status: 'online' }, profile: { name: '' } };
+  const state = { room, view: null, lobbyLog: [], voice: { mic: true, denied: false, levels: {} }, video: { active: false, self: null, streams: {} }, recording: false, sound: { on: true, musicOn: true, music: 0.6, sfx: 0.8, voice: 1 }, net: { status: 'online' }, profile: { name: '' } };
   if (phase === 'home') return { ...state, room: null, net: { status: 'idle' }, ...patch };
   if (phase === 'lobby') return { ...state, ...patch };
   const deck = DECK.slice(0, n + 3);

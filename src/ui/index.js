@@ -113,13 +113,10 @@ export function createUI({ root, dispatch }) {
     actTimers = [];
     act = 0;
     const swaps = v.result.swaps?.length ?? 0;
-    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; reveal(v); people(); draw(); }, ms));
+    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; people(); draw(); }, ms));
     at(2200, 1);
     at(4800, 2);
     at(6900 + swaps * SWAP_MS, 3);
-  }
-  function reveal(v) {
-    if (act >= 3) for (const p of v.players) scene.setRole(p.id, v.result.final[p.id], ROLES[v.result.final[p.id]]?.team);
   }
 
   function sync() {
@@ -143,7 +140,6 @@ export function createUI({ root, dispatch }) {
       scene.setWalkable(phase === 'lobby' || phase === 'day');
       if (phase !== 'day' && phase !== 'lobby' && scene.shot === 'walk') scene.setShot('ring');
       if ((phase === 'night' || phase === 'dawn') && !scene.flying) scene.glance();
-      if (prev.phase === 'result') list.forEach((p) => scene.setRole(p.id, null));
       if (phase === 'result') results(v); else { actTimers.forEach(clearTimeout); act = 0; }
     }
     // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
@@ -152,10 +148,9 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : phase === 'lobby' ? 208 : 228;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : 228;
     const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
-    if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
