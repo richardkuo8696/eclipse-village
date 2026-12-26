@@ -3,8 +3,9 @@ import { render as mount } from 'preact';
 import { createScene } from '../scene/index.js';
 import { createPicker, createPeek, createCoach, stepFor, trackPick } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
+import { theme } from '../scene/theme.js';
 import { html } from './dom.js';
-import { App, SWAP_MS } from './app.js';
+import { App, SWAP_MS, useRoster } from './app.js';
 
 const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vote', result: 'dawn' };
 
@@ -26,6 +27,20 @@ export function createUI({ root, dispatch }) {
     if (b?.dataset.guide === 'tell' || b?.dataset.guide === 'ready') guide.done(b.dataset.guide);
     if (b) sfx(b.matches('.x, .shade') ? 'cancel' : b.matches('.go, .main, .yes') ? 'confirm' : 'click');
   });
+  // 人多時光圈會疊在一起：手指點到哪裡，就選中心離手指最近的那個
+  touch.addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.detail || !e.target.closest('.ev-target')) return;
+    let best = null;
+    let bd = Infinity;
+    for (const el of touch.querySelectorAll('.ev-target:not([hidden], .hold)')) {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+      if (d < bd) { bd = d; best = el; }
+    }
+    if (!best || best.contains(e.target) || e.target.closest('.hold')) return;
+    e.stopPropagation();
+    best.click();
+  }, true);
   touch.addEventListener('click', (e) => { if (e.target.closest('.ev-target')) sfx('tap'); });
 
   let state = null;
@@ -156,7 +171,7 @@ export function createUI({ root, dispatch }) {
     actTimers = [];
     act = 0;
     const swaps = v.result.swaps?.length ?? 0;
-    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) visit({}); if (n === 3) { scene.setStones(false); play('win'); } people(); draw(); }, ms));
+    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) { visit({}); sync(); } if (n === 3) { scene.setStones(false); play('win'); } people(); draw(); }, ms));
     // 大家同時走到自己投的人身邊，之前不會看到誰投誰
     visit(v.result.votes);
     at(2200, 1);
@@ -180,6 +195,8 @@ export function createUI({ root, dispatch }) {
     if (card !== prev.card) { looked = false; peeking = false; if (phase === 'deal') closed = null; }
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
+      // 先載好這副牌的頭像，揭曉時才不會空一格。整副牌是公開的
+      if (phase === 'deal') for (const id of new Set(v.deck)) new Image().src = theme.roleFace(id);
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       talkTo = null;
@@ -196,8 +213,10 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 262 : short ? 226 : 292) : 228;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
+    const top = flat ? (phase === 'result' ? 100 : 44) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 290 : short ? 226 : 292) : wide ? 262 : short ? 214 : 228;
+    let foot = flat ? (phase === 'result' ? 150 : 74) : tiny ? 128 : phase === 'night' || phase === 'vote' ? (short ? 104 : 126)  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
+    // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
+    if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(phase === 'night' || (phase === 'result' && act < 3));
 
@@ -230,7 +249,7 @@ export function createUI({ root, dispatch }) {
     const v = state.view;
     const me = v?.players.find((p) => p.id === v.me.id);
     const b = v?.phase === 'day' && !me?.ready && !talkTo && !covered && (hud.querySelector('[data-guide=tell]') ?? hud.querySelector('[data-guide=ready]'));
-    if (b) guide.hint(b.dataset.guide, b); else guide.clear();
+    if (b) guide.hint(b.dataset.guide, b.querySelector('.aim')); else guide.clear();
   }
 
   // 文字說完後嘴巴要停，定時補一次

@@ -41,7 +41,7 @@ export const Icon = ({ name }) => html`<i class="ic" aria-hidden="true" dangerou
 /** 圓形大按鈕。label 給螢幕閱讀器；show 為 true 時才在下方顯示文字 */
 export function Btn({ name, label, sub, show, size = '', on, class: cls = '', guide, ...rest }) {
   return html`<button type="button" class=${`rb ${size} ${on ? 'on' : ''} ${cls}`} aria-label=${label} aria-pressed=${on === undefined ? undefined : String(!!on)} data-guide=${guide} ...${rest}>
-    <span class="rb-face"><${Icon} name=${name} /></span>${show && html`<span class="rb-label">${label}${sub && html`<small>${sub}</small>`}</span>`}
+    <span class="rb-face"><${Icon} name=${name} /><i class="aim"></i></span>${show && html`<span class="rb-label">${label}${sub && html`<small>${sub}</small>`}</span>`}
   </button>`;
 }
 

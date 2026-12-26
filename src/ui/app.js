@@ -241,7 +241,9 @@ function Tags({ state, scene, act, phase, seen }) {
         const s = Math.max(0.72, Math.min(1.15, a.r / 30));
         const half = (el.firstElementChild.offsetWidth / 2) * s + 4;
         const x = Math.max(half, Math.min(innerWidth - half, a.x));
-        el.style.transform = `translate(${x}px, ${a.y}px)`;
+        // 泡泡再高也不會跑出畫面上緣
+        const y = Math.max(a.y, el.firstElementChild.offsetHeight * s + 4);
+        el.style.transform = `translate(${x}px, ${y}px)`;
         el.style.zIndex = Math.round(a.y);
         el.style.setProperty('--s', s);
       }
@@ -254,7 +256,8 @@ function Tags({ state, scene, act, phase, seen }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const faces = useFaces(v, act);
-  return html`<div class="tags" ref=${box}>${list.map((p) => {
+  const roster = phase === 'result' && act >= 2 && useRoster(list.length);
+  return html`<div class=${`tags ${roster ? 'away' : ''}`} ref=${box}>${list.map((p) => {
     const last = log.findLast?.((l) => l.from === p.id && ['say', 'clip', 'claim', undefined].includes(l.kind));
     const fresh = last && performance.now() - (seen.get(last.id) ?? 0) < 4200 + (last.text?.length ?? 12) * 90;
     const stream = p.id === me ? state.video?.self : state.video?.streams?.[p.id];
@@ -266,7 +269,7 @@ function Tags({ state, scene, act, phase, seen }) {
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
         ${phase === 'result' && act >= 2 && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
-          ${p.claim && html`<span class="mark claim">${p.id === me ? '你說' : '他說'}：${roleName(p.claim)}</span>`}
+          ${p.claim && html`<span class="mark claim">${list.length > 8 ? `「${roleName(p.claim)}」` : `${p.id === me ? '你說' : '他說'}：${roleName(p.claim)}`}</span>`}
           ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
           ${p.silenced && html`<span class="mark"><${Icon} name="micOff" /></span>`}
         </div>` : null}
@@ -501,6 +504,21 @@ function Book({ v, over, scene, close }) {
   return null;
 }
 
+/** 畫面小或人多時，頭上的頭像會疊在一起，改在下方排成名單 */
+export const useRoster = (n) => n > 6 || innerWidth < 700 || innerHeight <= 500;
+
+function Roster({ v, act }) {
+  const faces = useFaces(v, act);
+  const r = v.result;
+  const n = v.players.length;
+  const won = (id) => act >= 3 && (r.winnerIds ? r.winnerIds.includes(id) : r.winners.includes(ROLES[r.final[id]]?.team));
+  return html`<ul class="roster" style=${`--n:${n <= 6 ? n : Math.ceil(n / 2)}`}>${v.players.map((p) => html`<li key=${p.id} class=${`${won(p.id) ? 'won' : ''} ${r.out.includes(p.id) ? 'gone' : ''}`}>
+    <${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />
+    <b>${p.id === v.me.id ? '你' : p.name}</b><small>${roleName(faces[p.id])}</small>
+    ${act >= 3 && r.scores?.[p.id] ? html`<em><${Icon} name="star" />${r.scores[p.id]}</em>` : null}
+  </li>`)}</ul>`;
+}
+
 // ── 結果 ───────────────────────────────────────────
 function Result({ state, dispatch, act, nameOf }) {
   const r = state.view.result;
@@ -509,9 +527,10 @@ function Result({ state, dispatch, act, nameOf }) {
   const host = !state.room.code || state.room.hostId === state.room.me;
   const swaps = r.swaps ?? [];
   const step = useSwapStep(act, swaps.length);
+  const roster = act >= 2 && useRoster(state.view.players.length);
   if (act < 3) {
     const s = swaps[step - 1];
-    return html`<${Line} text=${act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
+    return html`${roster && html`<div class="why"><${Roster} v=${state.view} act=${act} /></div>`}<${Line} text=${act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
       : s ? ['夜裡身分被換過', swapLine(s, nameOf, r.initial)] : ['翻開大家一開始的身分', swaps.length ? '接著看夜裡換了什麼' : '夜裡沒有人被換過']} />`;
   }
   return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
@@ -519,7 +538,7 @@ function Result({ state, dispatch, act, nameOf }) {
       <b>${teams.length ? `${teams.map((t) => (t === 'scapegoat' ? roleName(t) : TEAMS[t].name)).join('、')}贏了` : '沒有人贏'}</b>
       ${won && html`<i class="rays" aria-hidden="true"></i>`}
     </div>
-    <div class="why"><b>${whyLine(r, nameOf)}</b><small>${mineLine(r, state.view.me.id)}</small>${r.pool?.length > 0 && html`<small class="pool">沒人拿到的牌：${r.pool.map(roleName).join('、')}</small>`}</div>
+    <div class=${`why ${roster ? 'full' : ''}`}>${roster && html`<${Roster} v=${state.view} act=${act} />`}<b>${whyLine(r, nameOf)}</b><small>${mineLine(r, state.view.me.id)}</small>${r.pool?.length > 0 && html`<small class="pool">沒人拿到的牌：${r.pool.map(roleName).join('、')}</small>`}</div>
     <div class="dock">${host
       ? html`<${Btn} name="replay" label="再玩一次" show size="xl" class="main pulse" guide="again" onClick=${() => dispatch({ type: 'again' })} />`
       : html`<${Mic} state=${state} dispatch=${dispatch} show size="xl" />`}</div>`;
