@@ -130,7 +130,7 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
         ? html`<${Btn} name="bot" label="加電腦" show onClick=${() => dispatch({ type: 'addBot' })} />`
         : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
     </div>
-    <div class="side">
+    <div class=${`side ${bot ? 'away' : ''}`}>
       ${host && html`<${Btn} name="chat" label="文字聊天" show size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
       ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" show />`}
       <${Cam} state=${state} dispatch=${dispatch} />
