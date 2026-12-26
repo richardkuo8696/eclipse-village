@@ -276,6 +276,13 @@ test('讀懂真人打的字', () => {
   assert.equal(readText('我覺得3號很可疑', list, 'x0').accuse, 'x2');
   assert.equal(readText('玩家2不是狼', list, 'x0').trust, 'x2');
   assert.deepEqual(readText('玩家1你是誰？', list, 'x0').asked, ['x1']);
+  for (const text of ['玩家1，你是什麼身分？', '玩家1，你昨晚看到什麼了嗎？', '2號，你是誰？']) {
+    const read = readText(text, list, 'x0');
+    assert.deepEqual([read.asked, read.topic], [['x1'], 'self'], text);
+  }
+  assert.equal(readText('玩家1，你覺得是誰？', list, 'x0').topic, 'suspect');
+  assert.equal(readText('玩家1，我是村民', list, 'x0').claim, 'villager');
+  assert.equal(readText('玩家1，你在說謊！', list, 'x0').accuse, 'x1');
 });
 
 test('建議人數', () => {
@@ -414,6 +421,11 @@ test('自己玩：電腦馬上接力表態，玩家說話後兩到四秒內有�
     const after = talk().filter((e) => e.at > told);
     assert.ok(after.some((e) => e.from === 'x2'), '被指控的人會回應');
     assert.ok(new Set(after.map((e) => e.from)).size >= 2, '其他人也會表態');
+    until(told + 10e3);
+    const question = at;
+    game.act('x0', { type: 'say', text: '玩家3，你是什麼身分？' }, at);
+    until(question + 4250);
+    assert.ok(talk().some((e) => e.at > question && e.from === 'x3' && e.kind === 'claim'), '被問的人說出身分');
     until(told + 30e3);
     game.act('x0', { type: 'say', text: '大家覺得呢' }, at);
     const asked = at;

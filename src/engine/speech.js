@@ -73,19 +73,31 @@ function findRole(text) {
   return roleWords().find((r) => text.includes(r.name))?.id ?? null;
 }
 
-// 回傳 { claim, accuse, trust, asked }，看不懂的部分留空。
+// 回傳 { claim, accuse, trust, asked, topic }，看不懂的部分留空。
+// topic 是問題的內容：'self' 問身分或昨晚的事，'suspect' 問懷疑誰
+const isJustName = (part, player) => part.trim() === player.name || /^\d{1,2}\s*號$/.test(part.trim());
+
 export function readText(text, players, selfId) {
-  const out = { claim: null, accuse: null, trust: null, asked: [] };
+  const out = { claim: null, accuse: null, trust: null, asked: [], topic: null };
+  let called = []; // 「阿柴，你是誰？」先叫名字，下一句才是內容
   for (const part of text.split(/[，。,.!！；;\n]+/)) {
     const question = /[?？嗎呢]/.test(part);
-    const who = findPlayers(part, players, selfId);
+    const named = findPlayers(part, players, selfId);
+    if (!question && named.length === 1 && isJustName(part, players.find((p) => p.id === named[0]))) {
+      called = named;
+      continue;
+    }
+    const who = named.length ? named : called;
+    called = [];
     if (question) {
+      if (/覺得|懷疑|認為/.test(part)) out.topic = 'suspect';
+      else if (/身分|身份|角色|你是|是誰|昨晚|看到/.test(part)) out.topic = 'self';
       out.asked.push(...who);
       continue;
     }
     const role = findRole(part);
     const denies = /不是|不可能是|沒有/.test(part);
-    if (/^我(就|才|真的)?是/.test(part.trim()) && role && !who.length) out.claim = role;
+    if (/^我(就|才|真的)?是/.test(part.trim()) && role && !named.length) out.claim = role;
     else if (who.length === 1) {
       const wolfish = role && teamOf(role) === 'wolf';
       if ((wolfish && denies) || (!denies && /好人|相信|信任/.test(part)) || (role && !wolfish && !denies)) out.trust = who[0];

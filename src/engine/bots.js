@@ -72,7 +72,7 @@ export function botsHeard(s, rng, entry, now) {
   if (s.phase !== 'day' || !entry.text) return;
   const speaker = s.players.find((p) => p.id === entry.from);
   if (!speaker || speaker.isBot) return;
-  const { accuse, asked } = readText(entry.text, s.players, entry.from);
+  const { accuse, asked, topic } = readText(entry.text, s.players, entry.from);
   const limit = Math.max(3, Math.round(s.times.day / (45 * SECOND)));
   const free = [];
   const plan = (bot, item, delay) => {
@@ -89,7 +89,7 @@ export function botsHeard(s, rng, entry, now) {
     const kind = accuse === p.id ? 'defend' : asked.includes(p.id) || entry.to === p.id ? 'answer' : null;
     if (!kind) { free.push(bot); continue; }
     answered = true;
-    plan(bot, { what: 'reply', kind, to: entry.to ? entry.from : null }, between(rng, 2, 4) * SECOND);
+    plan(bot, { what: 'reply', kind, topic, to: entry.to ? entry.from : null }, between(rng, 2, 4) * SECOND);
   }
   if (entry.to) return;
   // 表態或指控要有人接話；其他閒聊只要一個人回就好
@@ -159,6 +159,7 @@ const DO = {
 
   reply({ view, rng, bot, detail, do: act }) {
     if (!view.comms.canText) return;
+    if (!detail.to && detail.kind === 'answer' && detail.topic === 'suspect') { DO.accuse({ view, rng, do: act }); return; }
     if (detail.to && view.comms.whispersLeft && view.comms.audience.includes(detail.to)) {
       act({ type: 'whisper', to: detail.to, text: line('answer', rng) });
       return;
@@ -167,7 +168,8 @@ const DO = {
     if (!told) {
       DO.claim({ view, rng, bot, do: act });
       bot.plan = bot.plan.filter((p) => p.what !== 'claim');
-    } else act({ type: 'say', text: line(detail.kind, rng) });
+    } else if (detail.kind === 'answer' && detail.topic === 'self') act(bot.story ?? { type: 'claim', ...told }); // 再說一次自己是誰
+    else act({ type: 'say', text: line(detail.kind, rng) });
   },
 
   // 對真人剛說的話表態：信、懷疑，或再想想
