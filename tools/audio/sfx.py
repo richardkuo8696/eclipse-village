@@ -103,16 +103,9 @@ def reveal():
         s.add('timp', i * 0.052, 'A2', 0.1, 34 + i * 2, 0.004)
     chord(s, 'str', 0, 'A3 D4 E4', 1.75, 58)
     return s.render(2.1), 0.2
-def out():
-    s = band(11); s.add('timp', 0, 'D2', 1.5, 122); chord(s, 'low', 0, 'D2 A2 D3', 0.9, 92); s.add('bell', 0, 'D4', 2, 60)
-    return s.render(2.2), 0.35
 def swap():
     s = band(12); run(s, 'harp', 0.02, 'D5 F5 A5 C6', 0.05, 0.6, 58)
     return s.render(0.9) + fit(air(0.55, 500, 3200, lambda u: 0.16 * np.sin(np.pi * u) ** 2, pan=(-0.9, 0.9)), 0.9), 0.2
-def arrow():
-    """箭離弦、飛過、命中"""
-    s = band(18); s.add('pizz', 0, 'D3', 0.2, 118); s.add('wood', 0.42, 'G4', 0.1, 100); s.add('timp', 0.42, 'A2', 0.6, 90)
-    return s.render(1.0) + fit(air(0.42, 900, 5200, lambda u: 0.22 * np.sin(np.pi * u) ** 1.5, pan=(-0.9, 0.9)), 1.0), 0.2
 def win_village():
     s = band(13, 60)
     run(s, 'harp', 0, 'C4 F4 A4 C5 F5 A5 C6 F6', 0.05, 1.5, 70, 3)
@@ -268,8 +261,8 @@ def kill_poison():
 
 SOUNDS = {f.__name__.replace('_', '-'): f for f in (
     tap, confirm, cancel, click, join, leave, message, title, deal, nightfall, beat, vision, dawn, vote_open, tick, hurry,
-    reveal, out, swap, arrow, win_village, win_wolf, win_scapegoat, win_none, kill_vote, kill_bite, kill_shot, kill_poison)}
-QUIET = {'kill-vote': -2, 'kill-bite': -2, 'kill-shot': -2, 'kill-poison': -2, 'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6, 'arrow': -6}
+    reveal, swap, win_village, win_wolf, win_scapegoat, win_none, kill_vote, kill_bite, kill_shot, kill_poison)}
+QUIET = {'kill-vote': -2, 'kill-bite': -2, 'kill-shot': -2, 'kill-poison': -2, 'tap': -9, 'click': -10, 'cancel': -8, 'message': -10, 'tick': -8, 'confirm': -7, 'join': -6, 'leave': -9, 'beat': -7, 'title': -5, 'vision': -7, 'swap': -6}
 
 
 def make(name):

@@ -14,7 +14,7 @@ export const PERSONAL = ['tap', 'confirm', 'cancel', 'click', 'message'];
 
 /** 全場都聽得到的提示，只由 cues.js 依公開資訊決定何時播放 */
 export const PUBLIC = ['join', 'leave', 'title', 'deal', 'nightfall', 'beat', 'vision', 'dawn', 'vote-open', 'tick', 'hurry',
-  'reveal', 'out', 'arrow',
+  'reveal',
   'kill-vote', 'kill-bite', 'kill-shot', 'kill-poison', // 每段 3.2 秒，0.9 秒命中
   'swap', 'win-village', 'win-wolf', 'win-scapegoat', 'win-none'];
 
