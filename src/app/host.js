@@ -41,19 +41,20 @@ export function createHost({ now, onChange, seed = () => Math.floor(Math.random(
 }
 
 // 由目前的畫面推出誰可以說話、誰聽得到誰。
+// 同桌時的通話開關由連線層處理（預設關閉，仍可手動開啟）。
 export function commsFrom(host, players) {
   const silenced = [];
   const fires = [[], []];
-  let voice = true;
+  let talkingTime = true;
   let split = false;
   for (const { id } of players) {
     const view = host.viewFor(id);
     if (!view) continue;
     const talking = view.phase === 'day' || view.phase === 'result';
-    if (!talking) voice = false;
+    if (!talking) talkingTime = false;
     if (talking && !view.comms.canVoice) silenced.push(id);
     const fire = view.players.find((p) => p.id === id)?.fire;
     if (fire === 0 || fire === 1) { split = true; fires[fire].push(id); }
   }
-  return { voice, chat: true, whisper: true, silenced, groups: split ? fires : [] };
+  return { voice: talkingTime, video: talkingTime, chat: true, whisper: true, silenced, groups: split ? fires : [] };
 }
