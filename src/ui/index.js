@@ -4,7 +4,7 @@ import { createScene } from '../scene/index.js';
 import { createPicker, createPeek, createCoach } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
 import { html } from './dom.js';
-import { App } from './app.js';
+import { App, SWAP_MS } from './app.js';
 
 const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vote', result: 'dawn' };
 
@@ -35,10 +35,22 @@ export function createUI({ root, dispatch }) {
     },
     onChange(ids) { picked = ids; people(); },
   });
+  let looked = false; // 這一局看過自己的身分了沒
+  function openCard() { peeking = true; peeked = prev.step; draw(); }
+  function closeCard(ms) {
+    peeking = false;
+    if (ms > 350) {
+      coach.done('peek'); coach.done('task');
+      if (state?.view?.phase === 'deal' && !looked) { looked = true; send({ type: 'seen' }); sync(); }
+    }
+    draw();
+  }
+  let heldAt = 0;
+  const hold = (on) => { if (on) { heldAt = performance.now(); openCard(); } else if (peeking) closeCard(performance.now() - heldAt); };
   const peek = createPeek({
     layer: touch, anchorOf,
-    onOpen() { peeking = true; peeked = prev.step; draw(); },
-    onClose(ms) { peeking = false; if (ms > 350) { coach.done('peek'); coach.done('task'); } draw(); },
+    onOpen: openCard,
+    onClose: closeCard,
   });
   const coach = createCoach({ layer: touch, anchorOf });
 
@@ -91,9 +103,9 @@ export function createUI({ root, dispatch }) {
     act = 0;
     const swaps = v.result.swaps?.length ?? 0;
     const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; reveal(v); people(); draw(); }, ms));
-    at(1900, 1);
-    at(3700, 2);
-    at(5000 + Math.min(swaps, 6) * 1100, 3);
+    at(2200, 1);
+    at(4800, 2);
+    at(6900 + swaps * SWAP_MS, 3);
   }
   function reveal(v) {
     if (act >= 3) for (const p of v.players) scene.setRole(p.id, v.result.final[p.id], ROLES[v.result.final[p.id]]?.team);
@@ -108,6 +120,7 @@ export function createUI({ root, dispatch }) {
 
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
+      if (phase === 'deal') looked = false;
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       scene.setWalkable(phase === 'lobby' || phase === 'day');
@@ -118,8 +131,14 @@ export function createUI({ root, dispatch }) {
     }
     // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
     const H = innerHeight;
-    const flat = H <= 500; // 橫拿手機時按鈕在兩側
-    scene.setInset({ top: (flat ? (phase === 'result' ? 118 : 62) : phase === 'result' ? 236 : phase === 'lobby' ? 130 : 188) / H, bottom: (flat ? 8 : (phase === 'night' || phase === 'vote' ? 150 : 196) + (H <= 700 && innerWidth < H && (phase === 'day' || phase === 'lobby') ? 52 : 0)) / H, side: flat ? 0.24 : 0.05 });
+    const wide = innerWidth > H;
+    const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
+    const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
+    const short = H <= 700 && !wide;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : 208;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150 : phase === 'deal' ? 190 : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
+    scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
+    if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
@@ -146,7 +165,7 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} />`, hud);
   }
 
   // 文字說完後嘴巴要停，定時補一次
