@@ -1,86 +1,112 @@
-// 圓滾滾的村民：大頭、斗篷、會眨眼、會睡覺、說話時嘴巴會動。
-// 揭曉前每個人只有座位顏色與帽子不同，看不出身分。
+// 還沒揭曉身分的村民：動漫比例、尖角髮束、大眼睛、斗篷。會眨眼、會睡覺、說話時嘴巴會動。
+// 每個人只有座位顏色、髮型與配件不同，看不出身分。
 import * as THREE from 'three';
-import { puff, ball, turn, tube, place, paint, merge } from './shapes.js';
+import { puff, ball, turn, tube, place, paint, merge, deform } from './shapes.js';
 
-const HATS = ['hood', 'straw', 'beanie', 'curls', 'wizard', 'bun', 'cap', 'flower', 'long', 'nightcap', 'leaf', 'spiky'];
-const HAIR = ['#5a3626', '#2f2430', '#c9803a', '#8a4a2c', '#e8c37a', '#6a4a6e'];
 const dark = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const light = (c, k) => new THREE.Color(c).lerp(new THREE.Color('#fff'), k);
+const FLAT = { grain: 4, dark: 1 };
+const SKIN = { grain: 6, dark: 1 };
+const HAIR = { grain: 5, dark: 0.86 };
 
-function hatParts(kind, color, hair) {
+// 每個座位的造型：髮型、髮色、瞳色、配件
+const LOOKS = [
+  ['bob', '#5b2f3c', '#c8452f', 'hood'], ['short', '#e9b949', '#2f7fd0', 'straw'], ['spiky', '#f4f1f7', '#e09a1e', 'headband'],
+  ['long', '#3b7a57', '#2f9a5c', 'leaf'], ['long', '#4a3a86', '#8a4fd6', 'wizard'], ['pony', '#d9622b', '#c9651c', 'ribbon'],
+  ['short', '#22304f', '#17a09a', 'beret'], ['twin', '#f08bb4', '#d9437f', 'ribbon'], ['long', '#2b2333', '#7c9422', 'flower'],
+  ['spiky', '#6fb6ee', '#4c63e0', 'goggles'], ['bob', '#c68a55', '#9a5230', 'cat'], ['spiky', '#8a90a8', '#5f6b8c', 'scarf'],
+];
+
+/** 一束尖角頭髮：根部寬、末端收尖 */
+const lock = (pts, r, flat = 0.62) => {
+  const g = tube(pts, r, 0.004, { seg: 9, rad: 7 });
+  // 往頭的表面壓扁，看起來像剪影而不是管子
+  return deform(g, (v) => { const k = Math.hypot(v.x, v.z); if (k > 0.43) { const s = 0.43 + (k - 0.43) * flat; v.x *= s / k; v.z *= s / k; } });
+};
+
+function hair(kind, color) {
   const out = [];
-  const add = (g, c, o) => out.push(paint(g, c, o));
-  const hairCap = () => add(turn([[0.44, -0.02], [0.47, 0.16], [0.4, 0.36], [0.2, 0.5], [0.001, 0.53]], { seg: 22 }).rotateX(-0.22).translate(0, 0.02, -0.03), hair, { dark: 0.72 });
-  const fringe = () => {
-    for (const [x, r, y] of [[-0.24, 0.15, 0.27], [-0.06, 0.16, 0.33], [0.13, 0.17, 0.31], [0.29, 0.13, 0.22]]) add(ball(r, { detail: 2, sy: 0.62, sz: 0.55 }).translate(x, y, 0.33 - Math.abs(x) * 0.35), hair, { dark: 0.8 });
+  const add = (g, o = HAIR) => out.push(paint(g, color, { ...o, top: light(color, 0.1) }));
+  add(deform(ball(0.475, { detail: 3 }), (v) => {
+    v.y *= 0.98;
+    if (v.z > 0.05 && v.y < 0.2) { v.z = 0.05 + (v.z - 0.05) * 0.35; v.x *= 0.98; } // 讓出臉
+    if (v.y < -0.12) { v.y = -0.12 + (v.y + 0.12) * 0.7; }
+  }).translate(0, 0.05, -0.045));
+  // 瀏海
+  const bangs = kind === 'spiky'
+    ? [[-0.34, 0.02, 0.1], [-0.2, 0.11, 0.115], [-0.03, 0.05, 0.12], [0.15, 0.12, 0.115], [0.32, 0.03, 0.1]]
+    : kind === 'bob' ? [[-0.33, 0.06, 0.1], [-0.18, 0.1, 0.12], [0, 0.12, 0.12], [0.18, 0.1, 0.12], [0.33, 0.06, 0.1]]
+      : [[-0.35, -0.04, 0.1], [-0.23, 0.07, 0.12], [-0.08, 0.13, 0.115], [0.13, 0.09, 0.125], [0.32, -0.01, 0.11]];
+  bangs.forEach(([x, y, r], i) => {
+    const z = Math.sqrt(Math.max(0.02, 0.232 - x * x));
+    add(lock([[x * 0.45, 0.48, 0.12], [x * 0.9 + 0.02, 0.36, z * 0.86], [x * 1.04, 0.2, z * 0.99], [x + (i % 2 ? 0.05 : -0.03), y, z * 0.985]], r));
+  });
+  // 鬢角
+  for (const s of [-1, 1]) add(lock([[s * 0.36, 0.3, 0.14], [s * 0.445, 0.08, 0.19], [s * 0.43, -0.13, 0.21], [s * 0.36, kind === 'short' || kind === 'spiky' ? -0.2 : -0.36, 0.24]], 0.085));
+  if (kind === 'spiky') {
+    for (const [a, e, l] of [[-1.3, 0.5, 0.32], [-0.75, 0.95, 0.36], [-0.1, 1.25, 0.4], [0.55, 1.0, 0.36], [1.2, 0.55, 0.33], [2.2, 0.3, 0.32], [3.1, 0.35, 0.36], [-2.2, 0.25, 0.32], [2.7, 0.85, 0.34], [-2.7, 0.8, 0.34]]) {
+      const d = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e) * 0.8);
+      const p = (k, up = 0) => [d.x * k, d.y * k + 0.05 + up, d.z * k - 0.05];
+      out.push(paint(tube([p(0.3), p(0.46), p(0.46 + l * 0.5, 0.05), [d.x * (0.46 + l) + 0.13, d.y * (0.42 + l) + 0.06, d.z * (0.46 + l) - 0.2]], 0.2, 0.004, { seg: 9, rad: 7 }), color, { ...HAIR, top: light(color, 0.12) }));
+    }
+  }
+  if (kind === 'short') for (const a of [-2.4, -1.9, 1.9, 2.4, 3.14]) add(tube([[Math.sin(a) * 0.36, 0.1, Math.cos(a) * 0.36], [Math.sin(a) * 0.47, -0.1, Math.cos(a) * 0.47], [Math.sin(a) * 0.5, -0.34, Math.cos(a) * 0.5]], 0.17, 0.004));
+  if (kind === 'bob') for (let i = 0; i < 9; i++) { const a = 1.25 + (i / 8) * 3.78; add(tube([[Math.sin(a) * 0.36, 0.16, Math.cos(a) * 0.36], [Math.sin(a) * 0.51, -0.12, Math.cos(a) * 0.51], [Math.sin(a) * 0.42, -0.44, Math.cos(a) * 0.42]], 0.16, 0.012)); }
+  if (kind === 'long') for (let i = 0; i < 9; i++) { const a = 1.5 + (i / 8) * 3.28; const w = i % 2 ? 0.1 : 0; add(tube([[Math.sin(a) * 0.36, 0.16, Math.cos(a) * 0.34], [Math.sin(a) * 0.52, -0.2, Math.cos(a) * 0.5], [Math.sin(a) * 0.5, -0.6, Math.cos(a) * 0.52], [Math.sin(a) * 0.6, -0.92 - w, Math.cos(a) * 0.62]], 0.17, 0.004, { seg: 12, rad: 7 })); }
+  if (kind === 'pony') { for (const x of [-0.12, 0, 0.12]) add(tube([[0, 0.38, -0.36], [x, 0.5, -0.64], [x * 2, 0.1, -0.84], [x * 2.6, -0.5, -0.7]], 0.16, 0.004, { seg: 13, rad: 8 })); }
+  if (kind === 'twin') for (const s of [-1, 1]) for (const o of [-0.09, 0.09]) add(tube([[s * 0.38, 0.27, -0.12], [s * 0.7, 0.32, -0.12 + o], [s * (0.86 + o), -0.12, -0.08 + o], [s * 0.76, -0.68, o]], 0.15, 0.004, { seg: 13, rad: 8 }));
+  return out;
+}
+
+function extra(kind, color) {
+  const out = [];
+  const add = (g, c, o = { dark: 0.86 }) => out.push(paint(g, c, o));
+  const bow = (x, y, z, ry, s = 1) => {
+    for (const k of [-1, 1]) add(turn([[0.02, 0], [0.13, 0.17], [0.09, 0.26], [0.001, 0.27]], { seg: 10, rings: 8 }).scale(1, 1, 0.42).rotateZ(-k * 1.35).scale(s, s, s).rotateY(ry).translate(x, y, z), color);
+    add(ball(0.062 * s, { detail: 1 }).translate(x, y, z), light(color, 0.35));
   };
   switch (kind) {
     case 'hood':
-      add(turn([[0.47, -0.28], [0.54, -0.02], [0.5, 0.28], [0.27, 0.55], [0.06, 0.78], [0.001, 0.82]], { seg: 24, bend: -0.06 }).rotateX(-0.34).translate(0, 0.02, -0.12), color, { dark: 0.74 });
-      fringe();
+      add(deform(turn([[0.5, -0.36], [0.575, -0.05], [0.54, 0.27], [0.32, 0.52], [0.1, 0.72], [0.001, 0.86]], { seg: 26, bend: -0.05 }).rotateX(-0.32).translate(0, 0.05, -0.1), (v) => { if (v.z > 0.2) v.z = 0.2 + (v.z - 0.2) * 0.3; }), color);
       break;
     case 'straw':
-      hairCap(); fringe();
-      add(turn([[0.001, 0.2], [0.78, 0.14], [0.8, 0.19], [0.4, 0.27], [0.37, 0.5], [0.001, 0.58]], { seg: 28, rings: 26 }).rotateX(-0.12).translate(0, 0.12, -0.04), '#e9c06c', { grain: 1, dark: 0.75 });
-      add(turn([[0.39, 0.26], [0.43, 0.31], [0.39, 0.37]], { seg: 24, rings: 6 }).rotateX(-0.12).translate(0, 0.12, -0.04), color);
+      add(turn([[0.001, 0.2], [0.76, 0.17], [0.78, 0.21], [0.41, 0.28], [0.36, 0.5], [0.001, 0.54]], { seg: 26, rings: 18 }).rotateX(-0.2).translate(0, 0.14, -0.05), '#f2cf74', { grain: 1, dark: 0.85 });
+      add(turn([[0.4, 0.27], [0.43, 0.32], [0.385, 0.39]], { seg: 26, rings: 6 }).rotateX(-0.2).translate(0, 0.14, -0.05), color);
       break;
-    case 'beanie':
-      hairCap(); fringe();
-      add(turn([[0.47, 0.14], [0.5, 0.24], [0.42, 0.46], [0.2, 0.62], [0.001, 0.66]], { seg: 24 }).rotateX(-0.15), color, { grain: 1, dark: 0.76 });
-      add(turn([[0.45, 0.1], [0.53, 0.17], [0.46, 0.25]], { seg: 24, rings: 8 }).rotateX(-0.15), light(color, 0.45));
-      add(ball(0.14, { lump: 0.12 }).translate(0, 0.72, -0.1), light(color, 0.55));
-      break;
-    case 'curls':
-      hairCap();
-      for (let i = 0; i < 17; i++) {
-        const a = i * 2.4; const h = 0.12 + (i / 17) * 0.42; const r = Math.sqrt(Math.max(0, 0.23 - (h - 0.08) ** 2 * 0.8));
-        const z = Math.sin(a) * r;
-        if (z > 0.22 && h < 0.24) continue;
-        add(ball(0.16, { detail: 1 }).translate(Math.cos(a) * r, h, z - 0.03), hair, { dark: 0.78 });
-      }
-      break;
-    case 'wizard':
-      hairCap(); fringe();
-      add(turn([[0.001, 0.2], [0.74, 0.16], [0.75, 0.21], [0.42, 0.29], [0.28, 0.6], [0.11, 0.98], [0.001, 1.14]], { seg: 26, rings: 30, bend: 0.22 }).rotateX(-0.14).translate(0, 0.08, -0.03), color, { dark: 0.72 });
-      add(turn([[0.41, 0.27], [0.45, 0.33], [0.38, 0.39]], { seg: 22, rings: 6 }).rotateX(-0.14).translate(0.01, 0.09, -0.03), '#ffd27a');
-      break;
-    case 'bun':
-      hairCap(); fringe();
-      add(ball(0.22, { lump: 0.05 }).translate(0, 0.62, -0.12), hair);
-      add(turn([[0.12, 0], [0.18, 0.04], [0.12, 0.09]], { seg: 16, rings: 6 }).translate(0, 0.46, -0.1), color);
-      break;
-    case 'cap':
-      hairCap(); fringe();
-      add(ball(0.52, { detail: 3, sy: 0.5 }).translate(0.04, 0.4, -0.06), color, { dark: 0.76 });
-      add(ball(0.3, { detail: 2, sy: 0.22, sz: 0.8 }).rotateX(0.2).translate(0, 0.3, 0.42), dark(color, 0.8));
-      add(ball(0.06, { detail: 1 }).translate(0.04, 0.66, -0.06), light(color, 0.4));
-      break;
-    case 'flower':
-      hairCap(); fringe();
-      for (const s of [-1, 1]) add(ball(0.2, { lump: 0.04 }).scale(1, 1.25, 1).translate(s * 0.5, 0.02, -0.1), hair);
-      for (let i = 0; i < 7; i++) { const a = Math.PI * (0.02 + (i / 6) * 0.96); add(ball(0.095, { detail: 1 }).translate(Math.cos(a) * 0.45, 0.32 + Math.sin(a) * 0.16, Math.sin(a) * 0.16), i % 2 ? '#fff6e4' : color, { dark: 0.88 }); }
-      break;
-    case 'long':
-      add(turn([[0.4, -0.75], [0.52, -0.4], [0.53, 0], [0.46, 0.3], [0.2, 0.52], [0.001, 0.55]], { seg: 24 }).scale(1, 1, 0.72).translate(0, 0, -0.17), hair, { dark: 0.72 });
-      fringe();
-      add(ball(0.1, { detail: 1 }).scale(1.5, 0.8, 0.6).translate(0.34, 0.36, 0.2), color); add(ball(0.055, { detail: 1 }).translate(0.34, 0.36, 0.27), light(color, 0.5));
-      break;
-    case 'nightcap':
-      hairCap(); fringe();
-      add(tube([[0, 0.2, -0.05], [0.02, 0.55, -0.08], [0.3, 0.75, -0.12], [0.6, 0.5, -0.05], [0.66, 0.2, 0]], 0.5, 0.07, { seg: 22, rad: 16 }), color, { dark: 0.78 });
-      add(turn([[0.44, 0.1], [0.53, 0.18], [0.45, 0.27]], { seg: 24, rings: 8 }).rotateX(-0.12), '#fff6e4');
-      add(ball(0.12, { lump: 0.1 }).translate(0.67, 0.1, 0.02), '#fff6e4');
+    case 'headband':
+      add(turn([[0.47, -0.05], [0.505, 0], [0.47, 0.06]], { seg: 28, rings: 8 }).rotateX(-0.3).translate(0, 0.21, -0.03), color);
+      for (const s of [-1, 1]) add(tube([[0, 0.08, -0.5], [s * 0.12, -0.02, -0.7], [s * 0.24, -0.22, -0.86]], 0.06, 0.004), color);
       break;
     case 'leaf':
-      add(ball(0.53, { detail: 3, sy: 0.86, lump: 0.05 }).translate(0, 0.15, -0.09), '#6fae55', { dark: 0.7 });
-      for (const [x, r] of [[-0.7, 0.5], [0.05, 0.1], [0.7, -0.4]]) add(ball(0.2, { detail: 2 }).scale(0.55, 1.2, 0.28).translate(0, 0.2, 0).rotateZ(x).translate(0, 0.52, -0.05), '#8bcb5e');
-      fringe();
+      for (const [x, r] of [[-0.13, 0.75], [0.13, -0.75]]) add(turn([[0.01, 0], [0.1, 0.12], [0.07, 0.24], [0.001, 0.36]], { seg: 10, rings: 8 }).scale(1, 1, 0.3).rotateZ(r).translate(x * 0.3, 0.5, 0), '#8fd860');
+      break;
+    case 'wizard':
+      add(turn([[0.001, 0.2], [0.74, 0.18], [0.76, 0.22], [0.42, 0.3], [0.27, 0.62], [0.1, 1.0], [0.001, 1.2]], { seg: 22, rings: 16, bend: 0.3 }).rotateX(-0.2).translate(0, 0.12, -0.05), color);
+      add(turn([[0.41, 0.28], [0.445, 0.34], [0.37, 0.41]], { seg: 24, rings: 6 }).rotateX(-0.2).translate(0.01, 0.125, -0.05), '#ffd45e');
+      break;
+    case 'ribbon': bow(0, 0.4, -0.42, 0, 1.25); for (const s of [-1, 1]) bow(s * 0.4, 0.28, -0.1, s * 1.1, 0.8); break;
+    case 'beret':
+      add(ball(0.5, { detail: 3, sy: 0.36, sx: 1.08 }).rotateZ(-0.2).translate(0.07, 0.43, -0.07), color);
+      add(tube([[0.12, 0.58, -0.07], [0.15, 0.7, -0.07]], 0.03, 0.03, { seg: 4 }), dark(color, 0.8));
+      break;
+    case 'flower':
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(ball(0.07, { detail: 1 }).scale(1, 1, 0.5).translate(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0).rotateY(0.75).translate(0.34, 0.27, 0.26), '#fff3f6'); }
+      add(ball(0.055, { detail: 1 }).translate(0.36, 0.27, 0.285), '#ffd45e');
+      break;
+    case 'goggles':
+      for (const s of [-1, 1]) {
+        add(turn([[0.001, 0], [0.13, 0], [0.145, 0.06], [0.1, 0.09], [0.001, 0.07]], { seg: 18, rings: 10 }).rotateX(Math.PI / 2 - 0.55).rotateY(s * 0.33).translate(s * 0.165, 0.37, 0.4), '#ffd45e');
+        add(ball(0.095, { detail: 2 }).scale(1, 0.25, 1).rotateX(Math.PI / 2 - 0.55).rotateY(s * 0.33).translate(s * 0.19, 0.405, 0.455), '#8fe0ff', FLAT);
+      }
+      add(turn([[0.48, -0.035], [0.505, 0], [0.48, 0.04]], { seg: 28, rings: 6 }).rotateX(-0.42).translate(0, 0.21, -0.02), '#5a3a2c');
+      break;
+    case 'cat':
+      for (const s of [-1, 1]) {
+        add(turn([[0.16, 0], [0.12, 0.15], [0.001, 0.36]], { seg: 12, rings: 8 }).scale(1, 1, 0.5).rotateZ(-s * 0.34).translate(s * 0.27, 0.38, -0.02), color);
+        add(turn([[0.095, 0], [0.07, 0.1], [0.001, 0.24]], { seg: 10, rings: 6 }).scale(1, 1, 0.4).rotateZ(-s * 0.34).translate(s * 0.27, 0.41, 0.045), '#ffc2b0');
+      }
       break;
     default:
-      hairCap();
-      for (let i = 0; i < 9; i++) { const a = -1.3 + (i / 8) * 2.6; add(turn([[0.14, 0], [0.09, 0.18], [0.001, 0.36]], { seg: 10, rings: 6 }).translate(0, 0.36, 0).rotateZ(-a).translate(0, 0.08, i % 2 ? -0.16 : 0.08), hair); }
-      add(turn([[0.45, 0.12], [0.5, 0.18], [0.46, 0.25]], { seg: 24, rings: 6 }).rotateX(-0.2), color);
   }
   return out;
 }
@@ -89,94 +115,136 @@ const cache = new Map();
 function parts(theme, seat) {
   const key = theme.id + seat;
   if (cache.has(key)) return cache.get(key);
+  const [style, hairColor, iris, item] = LOOKS[seat % 12];
   const color = theme.players[seat % 12];
   const skin = theme.skin[(seat * 5) % theme.skin.length];
-  const hair = HAIR[(seat * 5 + 1) % HAIR.length];
-  const kind = HATS[seat % 12];
+  const trim = '#fff3dc';
   const body = merge([
-    paint(turn([[0.001, 0.03], [0.42, 0.05], [0.5, 0.16], [0.43, 0.42], [0.31, 0.72], [0.2, 0.9], [0.001, 0.94]], { seg: 26, lobes: 6, lobeAmp: 0.05 }), color, { top: light(color, 0.12), dark: 0.6 }),
-    paint(turn([[0.2, 0.72], [0.36, 0.78], [0.33, 0.88], [0.18, 0.94]], { seg: 22, rings: 10, lobes: 5, lobeAmp: 0.08 }), light(color, 0.42), { dark: 0.82 }),
-    paint(ball(0.075).translate(0, 0.79, 0.34), '#ffd27a', { dark: 0.9 }),
-    paint(puff(0.24, 0.16, 0.36, { r: 0.5 }).translate(-0.17, 0, 0.18), dark(hair, 0.8)),
-    paint(puff(0.24, 0.16, 0.36, { r: 0.5 }).translate(0.17, 0, 0.18), dark(hair, 0.8)),
+    // 靴子與腿
+    ...[-1, 1].flatMap((s) => [
+      paint(tube([[s * 0.13, 0.12, 0], [s * 0.125, 0.3, 0], [s * 0.11, 0.5, 0]], 0.085, 0.1, { seg: 6 }), '#3a2d4a'),
+      paint(puff(0.19, 0.2, 0.31, { r: 0.42, taper: -0.2 }).translate(s * 0.14, 0, 0.05), '#5c3a2e', { dark: 0.8 }),
+      paint(turn([[0.1, 0], [0.13, 0.04], [0.1, 0.08]], { seg: 12, rings: 6 }).translate(s * 0.135, 0.18, 0), trim),
+    ]),
+    // 收腰外衣、腰帶、奶油色滾邊的裙襬
+    paint(turn([[0.001, 0.4], [0.3, 0.38], [0.375, 0.36], [0.385, 0.4], [0.3, 0.55], [0.205, 0.7], [0.225, 0.84], [0.17, 0.99], [0.001, 1.0]], { seg: 28, rings: 14, lobes: 7, lobeAmp: 0.045 }), color, { dark: 0.9 }),
+    paint(turn([[0.33, 0.33], [0.4, 0.35], [0.395, 0.41], [0.33, 0.42]], { seg: 28, rings: 8, lobes: 7, lobeAmp: 0.045 }), trim),
+    paint(turn([[0.19, 0.655], [0.232, 0.665], [0.232, 0.725], [0.19, 0.735]], { seg: 22, rings: 8 }), '#5c3a2e'),
+    paint(puff(0.1, 0.09, 0.05, { r: 0.25 }).translate(0, 0.65, 0.225), '#ffd45e'),
+    paint(puff(0.05, 0.2, 0.03, { r: 0.4 }).translate(0, 0.745, 0.205), trim),
+    // 披風：從肩膀往後張開
+    paint(deform(puff(1, 0.74, 0.05, { r: 0.45, seg: 4, wobble: 0 }), (v) => {
+      const t = 1 - v.y / 0.74;
+      const ang = Math.PI + v.x * (3.3 + t * 0.35);
+      const r = 0.25 + t * 0.27 + Math.cos(v.x * 22) * 0.025 * t + v.z;
+      v.set(Math.sin(ang) * r, 0.27 + v.y, Math.cos(ang) * r * (1 + t * 0.12));
+    }), dark(color, 0.8), { dark: 0.9, top: dark(color, 0.92) }),
+    // 領巾
+    paint(turn([[0.13, 0.9], [0.27, 0.95], [0.25, 1.04], [0.12, 1.07]], { seg: 20, rings: 10 }), light(color, 0.3)),
+    paint(ball(0.062, { detail: 2 }).translate(0, 0.97, 0.265), '#ffd45e'),
   ]);
+  const face = deform(ball(0.44, { detail: 3 }), (v) => {
+    if (v.y < 0.02) {
+      const t = Math.min(1, (0.02 - v.y) / 0.44);
+      v.x *= 1 - 0.36 * t * t; // 收尖的下巴
+      v.z *= 1 - 0.12 * t * t;
+      if (v.z > 0) v.z += 0.035 * t;
+    }
+    v.z *= 0.95;
+  });
   const head = merge([
-    paint(ball(0.47, { detail: 3, sy: 0.92, sz: 0.94 }), skin, { dark: 0.84 }),
-    paint(ball(0.1).scale(0.6, 1, 0.9).translate(-0.47, -0.03, 0), skin, { dark: 0.85 }),
-    paint(ball(0.1).scale(0.6, 1, 0.9).translate(0.47, -0.03, 0), skin, { dark: 0.85 }),
-    paint(ball(0.062, { detail: 2 }).translate(0, -0.065, 0.455), new THREE.Color(skin).lerp(new THREE.Color('#e8674f'), 0.28), { dark: 0.9 }),
-    ...[-1, 1].map((s) => paint(ball(0.085, { detail: 2 }).scale(1.1, 0.68, 0.3).rotateY(s * 0.62).translate(s * 0.27, -0.12, 0.345), new THREE.Color(skin).lerp(new THREE.Color('#ff6f61'), 0.42), { dark: 0.95 })),
-    ...[-1, 1].map((s) => paint(tube([[s * 0.09, 0.19, 0.42], [s * 0.17, 0.225, 0.405], [s * 0.245, 0.195, 0.37]], 0.022, 0.018, { seg: 6, rad: 6 }), dark(hair, 0.75))),
-    ...hatParts(kind, color, hair),
+    paint(face, skin, SKIN),
+    ...[-1, 1].map((s) => paint(ball(0.085).scale(0.5, 1.1, 0.8).translate(s * 0.43, -0.04, 0.0), skin, SKIN)),
+    ...[-1, 1].map((s) => paint(ball(0.075, { detail: 2 }).scale(1, 0.5, 0.2).rotateY(s * 0.6).translate(s * 0.245, -0.165, 0.322), new THREE.Color(skin).lerp(new THREE.Color('#ff5f5f'), 0.36), FLAT)),
+    ...hair(style, hairColor),
+    ...extra(item, color),
   ]);
   const arm = merge([
-    paint(tube([[0, 0, 0], [0.09, -0.15, 0.05], [0.12, -0.32, 0.14]], 0.12, 0.13, { seg: 10, rad: 10 }), dark(color, 0.92), { dark: 0.85 }),
-    paint(ball(0.095).translate(0.12, -0.38, 0.17), skin, { dark: 0.9 }),
+    paint(tube([[0, 0, 0], [0.1, -0.13, 0.04], [0.13, -0.3, 0.12]], 0.085, 0.1, { seg: 9, rad: 9 }), trim),
+    paint(turn([[0.09, 0], [0.12, 0.03], [0.1, 0.08]], { seg: 14, rings: 6 }).rotateX(0.4).translate(0.13, -0.35, 0.11), color),
+    paint(ball(0.078).translate(0.132, -0.375, 0.15), skin, SKIN),
   ]);
-  const out = { body, head, arm, color, skin };
+  // 左手是鏡像。直接翻面會讓墨線內外顛倒，所以另外做一份
+  const armL = arm.clone().scale(-1, 1, 1);
+  const ix = armL.index.array;
+  for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
+  armL.computeVertexNormals();
+  const out = { body, head, arm, armL, color, eyes: eyes(iris) };
   cache.set(key, out);
   return out;
 }
 
-let faceGeo;
-function faces() {
-  if (faceGeo) return faceGeo;
-  const eye = (s) => [
-    paint(ball(0.078, { detail: 2 }).scale(0.86, 1.18, 0.45).translate(s * 0.165, 0, 0), '#2a1d33', { dark: 1 }),
-    paint(ball(0.026, { detail: 1 }).translate(s * 0.165 + 0.024, 0.038, 0.03), '#ffffff', { glow: 0.7 }),
-    paint(ball(0.013, { detail: 1 }).translate(s * 0.165 - 0.022, -0.032, 0.03), '#ffffff', { glow: 0.7 }),
-  ];
-  const lid = (s) => paint(tube([[s * 0.165 - 0.075, 0.012, -0.012], [s * 0.165, -0.032, 0.01], [s * 0.165 + 0.075, 0.012, -0.012]], 0.018, 0.018, { seg: 8, rad: 6 }), '#2a1d33');
-  faceGeo = {
-    open: merge([...eye(-1), ...eye(1)]),
-    shut: merge([lid(-1), lid(1)]),
-    mouth: paint(ball(0.06, { detail: 2 }).scale(1.05, 0.8, 0.35), '#7a2b33', { dark: 0.9 }),
-    ears: merge([-1, 1].flatMap((s) => [
-      paint(turn([[0.17, 0], [0.15, 0.2], [0.001, 0.46]], { seg: 14, rings: 10 }).scale(1, 1, 0.5).rotateZ(-s * 0.32).translate(s * 0.3, 0.36, -0.02), '#6c6478', { dark: 0.75 }),
-      paint(turn([[0.1, 0], [0.085, 0.14], [0.001, 0.32]], { seg: 12, rings: 8 }).scale(1, 1, 0.4).rotateZ(-s * 0.32).translate(s * 0.3, 0.39, 0.055), '#f0a59a'),
-    ]).concat([
-      paint(ball(0.18, { detail: 3 }).scale(1.1, 0.78, 1).translate(0, -0.12, 0.42), '#d9d2dd', { dark: 0.82 }),
-      paint(ball(0.068, { detail: 2 }).scale(1.2, 0.9, 0.9).translate(0, -0.04, 0.6), '#2a1d33'),
-      ...[-1, 1].map((s) => paint(turn([[0.028, 0], [0.001, 0.085]], { seg: 8, rings: 3 }).rotateX(Math.PI).translate(s * 0.075, -0.2, 0.52), '#ffffff', { dark: 1 })),
-    ])),
-    tail: paint(tube([[0, 0.35, -0.38], [0.1, 0.4, -0.7], [0.28, 0.68, -0.85], [0.3, 0.92, -0.78]], 0.09, 0.2, { seg: 14, rad: 10 }), '#6c6478', { dark: 0.75, top: '#d9d2dd' }),
-  };
-  return faceGeo;
+/** 動漫眼睛：上睫毛、漸層瞳色、兩顆高光。平塗不受光影影響 */
+function eyes(iris) {
+  const list = [];
+  for (const s of [-1, 1]) {
+    const eye = [
+      paint(ball(0.1, { detail: 2 }).scale(0.86, 1.15, 0.2), '#ffffff', FLAT),
+      paint(ball(0.083, { detail: 2 }).scale(0.84, 1.24, 0.2).translate(-s * 0.006, -0.004, 0.009), dark(iris, 0.42), FLAT),
+      paint(ball(0.07, { detail: 2 }).scale(0.8, 1.02, 0.2).translate(-s * 0.006, -0.022, 0.014), light(iris, 0.45), { ...FLAT, top: iris }),
+      paint(ball(0.032, { detail: 1 }).scale(0.85, 1.35, 0.2).translate(-s * 0.006, -0.002, 0.026), '#1e1226', FLAT),
+      paint(ball(0.027, { detail: 1 }).scale(1, 1.1, 0.25).translate(0.024, 0.048, 0.031), '#ffffff', FLAT),
+      paint(ball(0.014, { detail: 1 }).scale(1, 1, 0.25).translate(-0.026, -0.052, 0.03), '#ffffff', FLAT),
+      paint(tube([[-s * 0.082, 0.062, 0.012], [-s * 0.03, 0.112, 0.022], [s * 0.05, 0.106, 0.016], [s * 0.102, 0.045, -0.012]], 0.011, 0.024, { seg: 10, rad: 6 }), '#24142c', FLAT),
+      paint(tube([[-s * 0.075, 0.185, 0.015], [0, 0.208, 0.016], [s * 0.085, 0.178, -0.012]], 0.012, 0.007, { seg: 7, rad: 5 }), '#3a2230', FLAT),
+    ];
+    for (const g of eye) list.push(place(g, [s * 0.165, 0, 0], [0.02, s * 0.4, 0]));
+  }
+  return merge(list);
 }
 
-export function createVillager(theme, makeMaterial, seat) {
+let shared;
+function common() {
+  if (shared) return shared;
+  const fur = '#5b5470';
+  shared = {
+    shut: merge([-1, 1].flatMap((s) => [
+      place(paint(tube([[-0.085, 0.01, 0], [0, -0.032, 0.014], [0.085, 0.01, 0]], 0.014, 0.014, { seg: 9, rad: 6 }), '#24142c', FLAT), [s * 0.165, 0, 0], [0, s * 0.4, 0]),
+      place(paint(tube([[-0.07, 0.17, 0], [0, 0.19, 0.012], [0.07, 0.17, 0]], 0.01, 0.01, { seg: 6, rad: 5 }), '#3a2230', FLAT), [s * 0.165, 0, 0], [0, s * 0.4, 0]),
+    ])),
+    mouth: paint(ball(0.05, { detail: 2 }).scale(1, 0.9, 0.3), '#a83a46', FLAT),
+    wolfHead: merge([-1, 1].flatMap((s) => [
+      paint(turn([[0.19, 0], [0.15, 0.22], [0.001, 0.54]], { seg: 12, rings: 10 }).scale(1, 1, 0.45).rotateZ(-s * 0.3).translate(s * 0.29, 0.34, -0.04), fur),
+      paint(turn([[0.11, 0], [0.085, 0.15], [0.001, 0.37]], { seg: 10, rings: 8 }).scale(1, 1, 0.35).rotateZ(-s * 0.3).translate(s * 0.29, 0.38, 0.035), '#ffb0a0'),
+      paint(turn([[0.022, 0], [0.001, 0.075]], { seg: 6, rings: 3 }).rotateX(Math.PI).translate(s * 0.035, -0.205, 0.41), '#ffffff', FLAT),
+    ])),
+    tail: merge([[0, 0.26], [0.06, 0.2]].map(([o, r]) => paint(tube([[0, 0.5, -0.36], [0.16 + o, 0.42, -0.72], [0.42 + o, 0.66, -0.9], [0.5, 1.05 - o, -0.86]], r * 0.6, 0.004, { seg: 14, rad: 9 }), fur))),
+  };
+  return shared;
+}
+
+export function createVillager(theme, makeMaterial, seat, ink = null) {
   const p = parts(theme, seat);
-  const f = faces();
+  const f = common();
   const mat = makeMaterial();
   const root = new THREE.Group();
   const bodyG = new THREE.Group();
   root.add(bodyG);
-  const mesh = (g, parent, cast = true) => {
+  const mesh = (g, parent, solid = true) => {
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = cast;
-    m.receiveShadow = true;
+    m.castShadow = solid;
+    m.receiveShadow = solid;
+    if (ink && solid) m.add(new THREE.Mesh(g, ink));
     parent.add(m);
     return m;
   };
   mesh(p.body, bodyG);
   const headG = new THREE.Group();
-  headG.position.y = 1.24;
+  headG.position.y = 1.38;
   bodyG.add(headG);
   mesh(p.head, headG);
-  const open = mesh(f.open, headG, false);
+  const open = mesh(p.eyes, headG, false);
   const shut = mesh(f.shut, headG, false);
-  open.position.set(0, 0.035, 0.428);
-  shut.position.set(0, 0.02, 0.44);
-  open.rotation.x = shut.rotation.x = -0.05;
+  open.position.set(0, -0.035, 0.385);
+  shut.position.set(0, -0.06, 0.392);
   const mouth = mesh(f.mouth, headG, false);
-  mouth.position.set(0, -0.2, 0.405);
+  mouth.position.set(0, -0.232, 0.392);
   const armR = new THREE.Group();
   const armL = new THREE.Group();
   mesh(p.arm, armR);
-  mesh(p.arm, armL);
-  armR.position.set(0.23, 0.78, 0.04);
-  armL.position.set(-0.23, 0.78, 0.04);
-  armL.scale.x = -1;
+  mesh(p.armL, armL);
+  armR.position.set(0.2, 0.9, 0.04);
+  armL.position.set(-0.2, 0.9, 0.04);
   bodyG.add(armR, armL);
 
   const s = { sleep: 0, talk: 0, pop: 0, join: 0, walk: 0, raise: 0, out: 0, blink: 1 + seat * 0.6 };
@@ -197,7 +265,7 @@ export function createVillager(theme, makeMaterial, seat) {
         root.add(model);
         special = [model];
       } else if (team === 'wolf') {
-        special = [mesh(f.ears, headG), mesh(f.tail, bodyG)];
+        special = [mesh(f.wolfHead, headG), mesh(f.tail, bodyG)];
       }
     },
     update(t, dt) {
@@ -229,8 +297,8 @@ export function createVillager(theme, makeMaterial, seat) {
       const closed = s.sleep > 0.5 || s.blink < 0 || s.out > 0.5;
       open.visible = !closed;
       shut.visible = closed;
-      const m = 0.45 + s.talk * (0.9 + 0.7 * Math.sin(t * 21 + o));
-      mouth.scale.set(1 - s.talk * 0.15, Math.max(0.28, m), 1);
+      const m = 0.24 + s.talk * (0.9 + 0.7 * Math.sin(t * 21 + o));
+      mouth.scale.set(1 - s.talk * 0.1, Math.max(0.24, m), 1);
       armR.rotation.z = 0.15 + Math.sin(t * 1.6 + o) * 0.05 + s.raise * 2.1 + s.talk * 0.35;
       armR.rotation.x = -s.raise * 0.5 + Math.sin(t * 9) * 0.5 * s.walk - s.talk * 0.5 * (0.5 + 0.5 * Math.sin(t * 5));
       armL.rotation.z = -0.15 - Math.sin(t * 1.6 + o + 1) * 0.05;

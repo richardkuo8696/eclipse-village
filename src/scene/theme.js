@@ -2,12 +2,12 @@
 // 場景與角色都從這個物件取色，不在別處寫死顏色。介面的顏色與字體在 src/art/theme.css。
 
 const baseTheme = {
-  id: 'clay',
+  id: 'anime',
 
   accent: '#ffb63d', // 被選中、正在說話的光
 
-  // 材質：ramp 是由暗到亮的明暗階，steps=0 為柔順漸層，大於 0 為色塊分階
-  material: { ramp: [0.34, 0.6, 0.86, 1.0], steps: 0, rim: 0.42, mottle: 0.13 },
+  // 材質：cuts 是 [位置, 亮度]，soft 越小明暗越分明；outline 是墨線粗細，0 就不畫
+  material: { cuts: [[0, 0.3], [0.5, 0.66], [0.62, 1]], soft: 0.012, rim: 0.5, mottle: 0.035, outline: 0.0021, ink: '#2a1838' },
 
   post: { bloom: 0.34, bloomThreshold: 0.92, bloomRadius: 0.7, exposure: 1.0 },
 
