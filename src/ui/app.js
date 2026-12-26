@@ -11,16 +11,18 @@ export function App(p) {
   const { state } = p;
   const phase = state.view?.phase ?? (state.room ? 'lobby' : 'home');
   const [sheet, setSheet] = useState(null);
+  const [to, setTo] = useState(null); // 悄悄話的對象
   useEffect(() => setSheet((s) => (s === 'roles' ? s : null)), [phase]);
   useEffect(() => p.scene.setCalm(!!sheet), [sheet]);
-  const x = { ...p, phase, sheet, setSheet };
+  const x = { ...p, phase, sheet, setSheet, to, setTo };
   return html`
     ${state.room && html`<${Tags} ...${x} />`}
     ${phase === 'home' && html`<${Home} ...${x} />`}
     ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
     ${state.view && html`<${Game} ...${x} />`}
+    ${p.cine && html`<${Cine} key=${p.cine.id} name=${p.cine.name} skip=${p.skip} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
-    ${state.sound && !p.card && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
+    ${state.sound && !p.card && !p.cine && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} />`}
     ${state.net?.status === 'connecting' && html`<div class="wait" role="status" aria-label="連線中"><i></i></div>`}`;
@@ -33,6 +35,22 @@ function Toast({ text }) {
 }
 
 const SOLO_MINUTES = [5, 3];
+
+// ── 過場 ───────────────────────────────────────────
+const CINE = {
+  deal: ['遊戲開始', '先看看你是誰'], night: ['月蝕來了', '大家閉上眼睛'], dawn: ['天亮了', '一起找出狼人'],
+  vote: ['開始投票', '選出你懷疑的人'], result: ['揭曉', '大家走向自己投的人'], win: null,
+};
+/** 上下黑邊加大字。點一下就跳過，內容只跟階段有關 */
+function Cine({ name, skip }) {
+  const text = CINE[name];
+  return html`<div class=${`cine cine-${name}`} onClick=${skip}>
+    <i class="bar"></i><i class="bar low"></i><i class="flash"></i>
+    ${name === 'win' && html`<span class="petals" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => html`<i style=${`--x:${(i * 37) % 100};--d:${(i * 13) % 10};--r:${(i * 71) % 360}`}></i>`)}</span>`}
+    ${text && html`<b aria-hidden="true">${[...text[0]].map((c, i) => html`<span style=${`--i:${i}`}>${c}</span>`)}</b><small>${text[1]}</small>`}
+    ${name !== 'win' && html`<em>點一下跳過</em>`}
+  </div>`;
+}
 
 // ── 首頁 ───────────────────────────────────────────
 function Home({ state, dispatch }) {
@@ -103,16 +121,9 @@ function Lobby({ state, dispatch, sheet, setSheet, scene }) {
       ${host && html`<${Btn} name="chat" label="文字聊天" show size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
       ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" show />`}
       <${Cam} state=${state} dispatch=${dispatch} />
-      <${BackToFire} scene=${scene} />
     </div>
     ${sheet === 'invite' && html`<${Invite} room=${room} close=${() => setSheet(null)} />`}
     ${sheet === 'setup' && html`<${Setup} room=${room} dispatch=${dispatch} close=${() => setSheet(null)} />`}`;
-}
-
-function BackToFire({ scene }) {
-  const [away, set] = useState(false);
-  useEffect(() => scene.onFrame(() => set(scene.shot === 'walk')), [scene]);
-  return away && html`<${Btn} name="fire" label="回到營火" show size="sm" class="warm" onClick=${() => scene.setShot('ring')} />`;
 }
 
 function Mic({ state, dispatch, size = '', show, off }) {
@@ -237,7 +248,7 @@ function Tags({ state, scene, act, phase, seen }) {
       <div class="stack">
         ${fresh && phase !== 'result' && html`<div class="bub">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : last.text}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
-        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
+        ${phase === 'result' && act >= 2 && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
           ${p.claim && html`<span class="mark claim">${roleName(p.claim)}</span>`}
           ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
@@ -312,27 +323,29 @@ function Game(p) {
   const hush = v.comms && !v.comms.canVoice;
   const together = !!state.room.together;
   const { step } = p;
+  const quiet = p.card || p.cine;
   return html`
     <div class="top">
       <${Btn} name="close" label="離開" show size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
-    ${phase !== 'result' && !p.card && (p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
-    ${phase !== 'result' && !p.card && html`<div class="me-key">${together
+    ${phase !== 'result' && !quiet && (p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
+    ${phase !== 'result' && !quiet && !p.talkTo && html`<div class="me-key">${together
       ? html`<${Who} hold=${p.hold} />`
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
     ${p.card && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
-    ${phase === 'day' && !p.card && html`<div class="dock">
+    ${phase === 'day' && !quiet && p.talkTo && html`<${TalkTo} ...${p} v=${v} />`}
+    ${phase === 'day' && !quiet && html`<div class="dock">
       <${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
       ${state.room.code
         ? html`<${Mic} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`
         : html`<${Hold} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`}
       <${Btn} name="check" label=${me.ready ? `等大家 ${v.players.filter((q) => q.ready).length}/${v.players.length}` : '投票'} show on=${!!me.ready} class="yes" guide="ready" onClick=${() => send({ type: 'ready' })} />
     </div>
-    <div class="side">
+    <div class=${`side ${p.talkTo ? 'away' : ''}`}>
       ${state.room.code && html`<${Hold} state=${state} dispatch=${dispatch} size="sm" show off=${hush} />`}
-      <${Cam} state=${state} dispatch=${dispatch} /><${BackToFire} scene=${scene} />
+      <${Cam} state=${state} dispatch=${dispatch} />
     </div>`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
     ${peeking && !p.card && html`${!together && html`<div class="shade" onClick=${() => p.hold(false)}></div>`}<div class="peek info" onClick=${() => !together && p.hold(false)}>
@@ -349,6 +362,17 @@ function Banner({ step, together }) {
   const { secret } = step;
   if (step.headline === 'secret' && secret) return together ? html`<${Line} text=${[step.title, '按住「我是誰」，看你要做什麼']} />` : html`<${Line} over=${step.title} text=${[secret.title, secret.lines[0]]} />`;
   return html`<${Line} text=${[step.title, step.lines[0]]} mine=${!together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2) : []} />`;
+}
+
+/** 走到一個人身邊後可以做的事 */
+function TalkTo({ v, talkTo, talk, send, setSheet, nameOf, setTo }) {
+  const name = nameOf(talkTo);
+  return html`<div class="talk-to" role="group" aria-label=${`你走到${name}身邊`}>
+    <p>你走到<b>${name}</b>身邊</p>
+    <button type="button" class="go" disabled=${v.comms && !v.comms.canText} onClick=${() => { send({ type: 'say', text: `${name}，你是什麼身分？` }); talk(null); }}>問他是誰</button>
+    ${v.comms?.whispersLeft > 0 && (v.comms.audience ?? []).includes(talkTo) && html`<button type="button" class="go plain" onClick=${() => { setTo(talkTo); setSheet('chat'); talk(null); }}>說悄悄話</button>`}
+    <button type="button" class="mini x" aria-label="關閉" onClick=${() => talk(null)}><${Icon} name="close" /></button>
+  </div>`;
 }
 
 let leaveAt = 0;
@@ -460,7 +484,7 @@ function Result({ state, dispatch, act, nameOf }) {
   const step = useSwapStep(act, swaps.length);
   if (act < 3) {
     const s = swaps[step - 1];
-    return html`<${Line} text=${act === 0 ? ['大家投給誰？', '看線指向哪個人'] : act === 1 ? outLine(r, nameOf)
+    return html`<${Line} text=${act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
       : s ? ['夜裡身分被換過', swapLine(s, nameOf, r.initial)] : ['翻開大家一開始的身分', swaps.length ? '接著看夜裡換了什麼' : '夜裡沒有人被換過']} />`;
   }
   return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
@@ -475,14 +499,14 @@ function Result({ state, dispatch, act, nameOf }) {
 }
 
 // ── 對話 ───────────────────────────────────────────
-function Chat({ state, dispatch, send, setSheet, scene }) {
+function Chat({ state, dispatch, send, setSheet, scene, to, setTo }) {
   const v = state.view;
   const log = v?.log ?? state.lobbyLog;
   const me = v?.me.id ?? state.room.me;
   const list = v?.players ?? state.room.players;
   const name = (id) => list.find((p) => p.id === id)?.name ?? '';
   const [text, setText] = useState('');
-  const [to, setTo] = useState(null);
+  useEffect(() => () => setTo(null), []);
   const end = useRef();
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [log.length]);
   const say = (e) => {

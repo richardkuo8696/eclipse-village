@@ -33,6 +33,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const models = createModels(theme, { base: theme.models, material: (o) => clayMaterial(theme, o), ink: ink && ((k) => inkMaterial(theme, k)) });
   const { group: village, smoke } = buildVillage(theme, mat, { lite, ink });
   scene.add(village);
+  models.warm(5);
   const sky = createSky();
   const clouds = createClouds(mat);
   const fire = createFire(theme);
@@ -82,7 +83,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const people = new Map(); // id → { v, seat, pos, angle }
   let order = [];
   let meId = null;
-  let shot = 'home'; // home | ring | walk
+  let shot = 'home'; // home | ring
   let w = 1;
   let h = 1;
   let pr = 1;
@@ -93,7 +94,6 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   let inset = { top: 0.13, bottom: 0.24 };
   let stonesOn = false;
   const drag = { yaw: 0, pitch: 0, on: false };
-  const walk = { to: null, yaw: 0 };
   const cam = { pos: V(0, 3, 30), look: V(0, 3, 0) };
   let flight = null;
   let ready = false;
@@ -125,9 +125,38 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const [x, z] = at(j);
       const p = people.get(id);
       p.seat.set(x, 0, z);
-      if (!(id === meId && shot === 'walk')) p.goTo = p.seat;
     });
+    places();
     fit();
+  }
+
+  /** 每個人該站在哪裡：去找人的站到對方身邊，其他人站在自己的位置 */
+  const SLOTS = [1.35, -1.35, 0.62, -0.62, 0]; // 以朝外的方向為 0，左右各兩個、背後一個
+  function places() {
+    const done = new Map();
+    const used = new Map();
+    const place = (id, trail) => {
+      if (done.has(id)) return done.get(id);
+      const p = people.get(id);
+      const host = p.visit && p.visit !== id && people.has(p.visit) ? p.visit : null;
+      if (!host) { done.set(id, p.seat); return p.seat; }
+      // 互相去找對方時，先問到的那位留在原地
+      if (trail.includes(host)) done.set(host, people.get(host).seat);
+      const at = place(host, [...trail, id]);
+      if (done.has(id)) return done.get(id);
+      const out = Math.atan2(at.x, at.z);
+      const side = Math.sin(Math.atan2(p.seat.x, p.seat.z) - out) >= 0 ? 1 : -1;
+      const taken = used.get(host) ?? [];
+      used.set(host, taken);
+      const free = SLOTS.map((a) => a * side).find((a) => !taken.includes(a));
+      const far = free === undefined ? 1.9 : 1.05; // 五個位置都滿了就站第二排
+      const a = free ?? SLOTS[taken.length % SLOTS.length];
+      taken.push(a);
+      const spot = V(at.x + Math.sin(out + a) * far, 0, at.z + Math.cos(out + a) * far);
+      done.set(id, spot);
+      return spot;
+    };
+    for (const id of order) people.get(id).goTo = place(id, []);
   }
 
   /** 找出能把所有人放進安全範圍的最近鏡頭 */
@@ -142,7 +171,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     probe.updateProjectionMatrix();
     const pitch = portrait ? 0.55 : 0.47;
     const pts = [];
-    for (const id of order) { const s = people.get(id).seat; for (const dx of [-0.6, 0.6]) pts.push(V(s.x + dx, 0, s.z), V(s.x + dx, 2.3, s.z)); }
+    for (const id of order) for (const s of new Set([people.get(id).seat, people.get(id).goTo])) { for (const dx of [-0.6, 0.6]) pts.push(V(s.x + dx, 0, s.z), V(s.x + dx, 2.3, s.z)); }
     if (!pts.length) pts.push(V(-2, 0, 0), V(2, 2, 0));
     const top = 1 - inset.top * 2;
     const bot = -1 + inset.bottom * 2;
@@ -188,12 +217,6 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const portrait = w / h < 0.8;
       out.pos.set(pathX(25) + Math.sin(t * 0.13) * 0.8, 2.1 + Math.sin(t * 0.21) * 0.15, portrait ? 28.5 : 25.5);
       out.look.set(pathX(15) * 0.6, portrait ? 3.9 : 4.1, 8);
-    } else if (shot === 'walk') {
-      const me = people.get(meId)?.v.root.position ?? V();
-      const y = walk.yaw + drag.yaw;
-      out.pos.set(me.x + Math.sin(y) * 4.4, me.y + 2.5 + drag.pitch * 3, me.z + Math.cos(y) * 4.4);
-      out.pos.y = Math.max(out.pos.y, groundHeight(out.pos.x, out.pos.z) + 0.7);
-      out.look.set(me.x - Math.sin(y) * 2.2, me.y + 1.55 - drag.pitch, me.z - Math.cos(y) * 2.2);
     } else {
       const o = V().copy(ringCam.pos).sub(ringCam.look);
       const s = new THREE.Spherical().setFromVector3(o);
@@ -209,7 +232,6 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const from = shot;
     shot = next;
     drag.yaw = drag.pitch = 0;
-    if (next === 'ring') { walk.to = null; const p = people.get(meId); if (p) p.goTo = p.seat; }
     if (from === 'home' && next === 'ring') {
       // 穿過拱門、沿小路走進廣場
       const g = { pos: V(), look: V() };
@@ -232,11 +254,25 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     flight = { t: 0, dur: 3.4, glance: true, a: cam.look.clone(), b: g.look, up, far, from: cam.pos.clone(), to: g.pos };
   }
 
-  /** 已經可以操作了就別再看天空 */
-  function endGlance() { if (flight?.glance) flight = null; }
+  /** 過場的運鏡：從偏離的位置滑回圓圈。yaw 轉多少、near 多近、up 多高、roll 傾斜 */
+  const SWEEPS = {
+    deal: { yaw: 2.4, near: 1.25, up: -0.25, roll: 0, dur: 2.6 },
+    vote: { yaw: 0, near: 0.42, up: 0.25, roll: 0.16, dur: 1.3 },
+    result: { yaw: -1.1, near: 0.62, up: 0.42, roll: -0.08, dur: 2 },
+    win: { yaw: 0.9, near: 0.6, up: 0.3, roll: 0.05, dur: 2.2 },
+  };
+  function cine(name) {
+    if (shot !== 'ring' || flight?.pos) return; // 從首頁走進村子本身就是開場
+    if (name === 'night' || name === 'dawn') glance();
+    else if (SWEEPS[name]) flight = { t: 0, sweep: SWEEPS[name], dur: SWEEPS[name].dur, open: name === 'result' || name === 'win' };
+  }
+  /** 跳過過場，鏡頭直接滑回圓圈 */
+  function endCine() { if (!flight?.pos) flight = null; }
 
   const want = { pos: V(), look: V() };
+  let roll = 0;
   function moveCamera(dt) {
+    roll = 0;
     if (!drag.on && shot === 'ring') { drag.yaw = damp(drag.yaw, 0, 1.6, dt); drag.pitch = damp(drag.pitch, 0, 1.6, dt); }
     if (flight?.glance) {
       const f = flight;
@@ -245,6 +281,18 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const first = f.t < 0.5;
       cam.pos.lerpVectors(first ? f.from : f.to, f.up, k);
       cam.look.lerpVectors(first ? f.a : f.b, f.far, k);
+      if (f.t >= 1) flight = null;
+    } else if (flight?.sweep) {
+      const f = flight;
+      f.t += dt / f.dur;
+      const k = (1 - Math.min(1, f.t)) ** 3;
+      goal(cam);
+      const o = new THREE.Spherical().setFromVector3(cam.pos.sub(cam.look));
+      o.theta += f.sweep.yaw * k;
+      o.phi = clamp(o.phi + f.sweep.up * k, 0.35, 1.42);
+      o.radius *= 1 + (f.sweep.near - 1) * k;
+      cam.pos.setFromSpherical(o).add(cam.look);
+      roll = f.sweep.roll * k;
       if (f.t >= 1) flight = null;
     } else if (flight) {
       flight.t += dt / flight.dur;
@@ -255,11 +303,12 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       if (flight.t >= 1) flight = null;
     } else {
       goal(want);
-      const k = shot === 'walk' ? 5 : 2.6;
+      const k = 2.6;
       for (const a of ['x', 'y', 'z']) { cam.pos[a] = damp(cam.pos[a], want.pos[a], drag.on ? 14 : k, dt); cam.look[a] = damp(cam.look[a], want.look[a], k * 1.2, dt); }
     }
     camera.position.copy(cam.pos);
     camera.lookAt(cam.look);
+    if (roll) camera.rotateZ(roll);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
@@ -270,7 +319,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   function stepPeople(t, dt) {
     for (const [id, p] of people) {
       const pos = p.v.root.position;
-      const to = id === meId && walk.to ? walk.to : p.goTo;
+      const to = p.goTo;
       const dx = to.x - pos.x;
       const dz = to.z - pos.z;
       const d = Math.hypot(dx, dz);
@@ -286,14 +335,11 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
         }
       }
       pos.y = groundHeight(pos.x, pos.z);
-      const face = moving > 0.2 ? Math.atan2(dx, dz) : Math.atan2(-pos.x, -pos.z);
+      const host = p.visit && people.get(p.visit)?.v.root.position;
+      const face = moving > 0.2 ? Math.atan2(dx, dz) : host ? Math.atan2(host.x - pos.x, host.z - pos.z) : Math.atan2(-pos.x, -pos.z);
       const da = Math.atan2(Math.sin(face - p.v.root.rotation.y), Math.cos(face - p.v.root.rotation.y));
       p.v.root.rotation.y += da * Math.min(1, dt * 7);
       p.v.state.walk = damp(p.v.state.walk, moving, 8, dt);
-      if (id === meId && shot === 'walk' && moving > 0.3 && !drag.on) {
-        const back = Math.atan2(-dx, -dz);
-        walk.yaw += Math.atan2(Math.sin(back - walk.yaw - drag.yaw), Math.cos(back - walk.yaw - drag.yaw)) * Math.min(1, dt * 1.1);
-      }
       p.v.update(t, dt);
     }
   }
@@ -350,7 +396,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     scene.fog.color.copy(env.fog); scene.fog.near = env.fogNear + (shot === 'home' ? 12 : 0); scene.fog.far = env.fogFar + (shot === 'home' ? 14 : 0);
     hemi.color.copy(env.sky); hemi.groundColor.copy(env.ground); hemi.intensity = env.ambient;
     sun.color.copy(env.sun); sun.intensity = env.sunPower;
-    const c = shot === 'home' ? V(0, 0, 12) : shot === 'walk' ? people.get(meId)?.v.root.position ?? V() : V();
+    const c = shot === 'home' ? V(0, 0, 12) : V();
     sun.target.position.copy(c);
     sun.position.copy(env.sunDir).multiplyScalar(34).add(c);
     shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uFlat.value = 0.72 + 0.28 * (1 - env.stars); shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
@@ -413,18 +459,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     }
     return best;
   }
-  const ray = new THREE.Raycaster();
-  function groundAt(x, y) {
-    ray.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), camera);
-    const o = ray.ray;
-    if (o.direction.y > -0.03) return null;
-    const p = V();
-    for (let d = 0; d < 60; d += 0.25) { o.at(d, p); if (p.y <= groundHeight(p.x, p.z)) return p; }
-    return null;
-  }
 
   let down = null;
-  let canWalk = false;
   let onTap = null;
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const pd = (e) => { touchedAt = performance.now(); down = { x: e.clientX, y: e.clientY, yaw: drag.yaw, pitch: drag.pitch, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); };
@@ -434,9 +470,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) > 9) down.moved = drag.on = true;
     if (!down.moved || shot === 'home') return;
-    const lim = shot === 'walk' ? Infinity : 0.9;
-    drag.yaw = clamp(down.yaw - dx * 0.0055, -lim, lim);
-    drag.pitch = clamp(down.pitch + dy * 0.003, shot === 'walk' ? -0.4 : -0.22, 0.5);
+    drag.yaw = clamp(down.yaw - dx * 0.0055, -0.9, 0.9);
+    drag.pitch = clamp(down.pitch + dy * 0.003, -0.22, 0.5);
   };
   const pu = (e) => {
     if (!down) return;
@@ -446,15 +481,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     if (!tap) return;
     const [x, y] = local(e);
     const hit = targetAt(x, y);
-    if (onTap?.(hit, x, y)) return;
-    if (canWalk && people.has(meId)) {
-      const p = groundAt(x, y);
-      if (!p) return;
-      const d = Math.hypot(p.x, p.z);
-      if (d > 27) p.multiplyScalar(27 / d);
-      if (shot !== 'walk') { setShot('walk'); walk.yaw = 0; }
-      walk.to = p;
-    }
+    onTap?.(hit, x, y);
   };
   canvas.addEventListener('pointerdown', pd);
   canvas.addEventListener('pointermove', pm);
@@ -465,13 +492,19 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   if (loop) raf = requestAnimationFrame(pump);
 
   return {
-    frame, anchorOf, headOf, targetAt, setShot, glance, endGlance, renderer,
+    frame, anchorOf, headOf, targetAt, setShot, cine, endCine, renderer,
     get shot() { return shot; },
-    get flying() { return !!flight; },
+    /** 鏡頭在飛，名牌先藏起來。揭曉時要看得到名字，所以不算 */
+    get flying() { return !!flight && !flight.open; },
     onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onTap(fn) { onTap = fn; },
     setInset(v) { if (v.top !== inset.top || v.bottom !== inset.bottom || v.side !== inset.side) { inset = v; fit(); } },
-    setWalkable(v) { canWalk = v; if (!v && shot === 'walk') setShot('ring'); },
+    /** 誰走去誰身邊。patch：{ 玩家: 對象或 null } */
+    setVisits(map) {
+      let changed = false;
+      for (const [id, p] of people) { const to = map[id] ?? null; if ((p.visit ?? null) !== to) { p.visit = to; changed = true; } }
+      if (changed) { places(); fit(); }
+    },
     setSky(name, instant) {
       target = toEnv(theme.phases[name] ?? theme.phases.dusk);
       if (instant) Object.assign(env, toEnv(theme.phases[name]));

@@ -260,14 +260,17 @@ export function createVillager(theme, makeMaterial, seat, ink = null, models = n
   let gone = false;
   let ry = 0;
   let turnTo = 0;
+  let fallback = !models; // 模型載不到才用內建造型，免得先閃出另一種畫風
   const show = () => {
-    chibi.visible = !avatar && !role;
+    chibi.visible = fallback && !avatar && !role;
     if (avatar) avatar.root.visible = !role;
   };
+  show();
   models?.avatar(seat, p.color).then((m) => {
-    if (!m) return;
-    if (gone) return m.dispose();
+    if (gone) return m?.dispose();
+    if (!m) { fallback = true; show(); return; }
     avatar = m;
+    s.join = 0;
     bodyG.add(m.root);
     show();
   });
