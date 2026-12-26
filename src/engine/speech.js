@@ -99,12 +99,17 @@ const LINES = {
   accuse: ['我覺得{x}怪怪的。', '{x}，你在緊張什麼？', '我會盯著{x}。', '大家看看{x}吧。', '{x}說的話對不起來。'],
   sure: ['{x}就是狼，相信我！', '投{x}，我很確定。', '別被{x}騙了！'],
   peace: ['我覺得狼不在我們之中。', '今天也許不該投任何人。', '大家先冷靜，說不定沒有狼。'],
+  unsure: ['我還沒想清楚是誰。', '有人的說法對不上嗎？', '再想想昨晚發生的事。', '現在下結論還太早。', '誰還沒說自己是誰？', '安靜的人也要注意。'],
+  ask: ['{x}，你是什麼身分？', '{x}，你昨晚看到什麼了嗎？', '{x}，你覺得是誰？'],
   defend: ['不是我，你看錯人了。', '你急著指我，才奇怪吧。', '我說的都是真的。', '投我就正中狼的下懷。'],
   answer: ['我知道的都說了。', '我也還在想。', '先聽聽別人怎麼說。'],
   goat: ['嗯……我昨晚做了一件壞事。', '你們最好別問我。', '如果我說我是狼呢？'],
   whisper: ['我信你。你覺得是{x}嗎？', '小心{x}。', '等等一起投{x}？'],
 };
 
-export function line(kind, rng, targetName = '') {
-  return rng.pick(LINES[kind]).replaceAll('{x}', targetName);
+// used：已經有人說過的話，盡量不重複
+export function line(kind, rng, targetName = '', used = []) {
+  const all = LINES[kind].map((text) => text.replaceAll('{x}', targetName));
+  const fresh = all.filter((text) => !used.includes(text));
+  return rng.pick(fresh.length ? fresh : all);
 }
