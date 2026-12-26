@@ -85,6 +85,7 @@ export function createAudio({ base = './assets/audio/' } = {}) {
   }
   function updateDuck() {
     const next = duckFor(state, !!narrating);
+    events.emit('narrating', !!narrating);
     if (next === duck) return;
     const down = next < duck;
     duck = next;
