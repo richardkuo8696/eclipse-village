@@ -188,12 +188,16 @@ dispatch 事件：
 
 ```js
 icon(name)                                   // 角色能力、月相、按鈕的 SVG
-createRoleDemo(roleId)                       // 約 3 秒、沒有文字的能力循環動畫
+createRoleDemo(roleId) → { el, play, pause, destroy }  // 4 秒、沒有文字的能力循環動畫
 createPicker({ layer, anchorOf, onCommit })  // 點選層。光圈轉滿就生效，轉滿前再點一次取消
+  .update({ prompt, turn, live, labelOf, selected })   // 每次 render 都可呼叫。投票傳 live: true
+createPeek({ layer, anchorOf, onOpen, onClose })       // 按住才看。身分和夜晚結果都用它
 createCoach({ layer, anchorOf })             // 手形提示
 startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
+- 整局只有兩個手勢：點一下選人、按住才看。按住翻開的內容要往手指上方浮起。
+- 第一次開啟遊戲時自動播放互動教學，之後由 `guide` 按鈕開啟。
 - 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
 - 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic camera chat clip ready guide again`。
 - 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。

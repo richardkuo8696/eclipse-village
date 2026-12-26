@@ -218,4 +218,14 @@ function dispatch(event) {
 const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
 
+const PRACTICED_KEY = 'eclipse-village:practiced';
+function practiceOnce() {
+  try {
+    if (localStorage.getItem(PRACTICED_KEY)) return;
+    localStorage.setItem(PRACTICED_KEY, '1');
+  } catch { return; }
+  dispatch({ type: 'guide' });
+}
+if (!params.has('debug')) practiceOnce();
+
 if (params.has('debug')) window.__game = { store, dispatch, get host() { return host; } };
