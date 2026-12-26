@@ -1,4 +1,4 @@
-export async function createRoom() { throw new Error('net 尚未完成'); }
-export async function joinRoom() { throw new Error('net 尚未完成'); }
-export function createVoice() { throw new Error('net 尚未完成'); }
-export function createClipRecorder() { throw new Error('net 尚未完成'); }
+const todo = () => { throw new Error('net 尚未完成'); };
+export const createRoom = todo, joinRoom = todo, restoreRoom = todo, createClipRecorder = todo, speak = todo;
+export const inviteLink = (code) => `${location.origin}${location.pathname}#${code}`;
+export const codeFromUrl = () => location.hash.slice(1) || null;

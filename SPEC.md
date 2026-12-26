@@ -9,6 +9,19 @@
 - 可遠端連線、語音、文字、語音訊息。
 - 美術風格由 Richard 看過樣張後選定，選定前都做成可替換。
 
+## 同桌遊玩（必守）
+
+大家可能坐在同一個房間，各拿一支手機玩。旁人從動作、時間、聲音和螢幕亮光，都不能看出誰是什麼角色。
+
+- 每個階段每個人都有事做。`deal night dawn day vote` 任何時刻，每位真人的 `view.prompt` 都不是 `null`，或者畫面有同樣份量的操作。
+- 夜晚所有人的點選次數相同。沒有技能的人做「直覺」：猜誰是狼。只需要一個目標的角色也補一次直覺，讓總次數一致。
+- 夜晚長度對所有人相同，不因為某些角色做完就提早結束。等待的人看到的畫面和操作中的人一樣亮、一樣在動。
+- 夜晚不震動、不播放和個人角色有關的聲音，也不唸出角色名稱。
+- 版面、顏色和亮度不因陣營改變。狼人畫面不能變紅。
+- 身分和夜晚得到的資訊，每個人在同一時間、用同樣的「按住才看」動作查看，放開就蓋住。
+- 選中與結果的動畫，對所有角色長度相同。
+- 房間設定 `together: true`（同桌）時，語音通話預設關閉，旁白和音樂只由房主的裝置播放。
+
 ## 分工
 
 每個工作只改自己的資料夾，在自己的分支工作，完成一段就推上去。整合工作負責合併到 `main`。不要改別人的資料夾，要改介面先傳訊息給整合工作。
@@ -49,7 +62,7 @@ game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
 game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
-game.serialize(); restoreGame(json); // 房主重新整理頁面後接續
+game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
 
 夜晚是所有人同時操作，再由引擎依固定順序結算。
@@ -94,34 +107,40 @@ game.serialize(); restoreGame(json); // 房主重新整理頁面後接續
 星狀：房主的瀏覽器是裁判，其他人只和房主交換資料。語音是玩家之間直接連。預設用 PeerJS 公用服務，伺服器位址要可由參數帶入，測試時用本機的 `peer` 套件。
 
 ```js
-createRoom({ name, peerOptions? }) → Promise<Session>   // 房號 5 碼，避開易混字元
-joinRoom({ code, name, peerOptions? }) → Promise<Session>
+createRoom({ name, profile, peerOptions? }) joinRoom({ code, name, profile, peerOptions? }) restoreRoom()
+inviteLink(code) codeFromUrl()
 
-session = { code, selfId, isHost, on(event, fn), leave(),
-  send(toId, type, data),   // 房主用
-  broadcast(type, data),    // 房主用
-  sendHost(type, data) }    // 玩家用；房主自己呼叫時直接回到本機
-// 事件：'join' {id,name}（房主端）、'drop' {id}、'message' {from,type,data}、'status' 'connecting'|'online'|'reconnecting'|'lost'
-// 玩家 id 在同一台裝置重新整理後要維持不變，斷線自動重連。
+room = { code, me, isHost, players: [{ id, name, profile, online, isBot, isHost, voice }],
+  now(),                        // 房主時鐘，倒數一律用它
+  sendAction(action),           // → { ok, error }
+  sendChat({ text, to }),       // 只用在大廳。遊戲中的對話走 sendAction 的 say / whisper / claim
+  sendClip(...), setProfile(), leave(), on(event, fn), voice }
+// 事件：players view chat clip status comms closed
 
-createVoice(session) → { start(), stop(), setPeers([ids]), setPolicy({ canSpeak, audience:[ids] }), on('levels', fn), on('state', fn) }
+// 房主專用
+room.onAction((playerId, action) => result)
+room.setViewProvider((id) => game.viewFor(id, now)); room.pushViews()
+room.setLocked(true); room.addBot(); room.removePlayer(id); room.saveState(json)
+room.setComms({ voice, chat, whisper, silenced: [ids], groups: [[ids], [ids]] })
+
+room.voice = { join(), leave(), setMuted(b), setVolume(id, 0..1), on('speaking', fn) }
 createClipRecorder() → { start(), stop() → Promise<{ clipId, mime, data, ms }>, play(clip) }  // 最長 15 秒
-speak(text, { voiceSeed })  // 用裝置內建中文語音唸出訊息
+speak(text, { voiceSeed })      // 用裝置內建中文語音唸出訊息
 ```
 
-`canSpeak` 為 false 時麥克風必須真的停送，不能只改圖示。`audience` 以外的人的聲音必須靜音。
+被噤聲時麥克風必須真的停送，不能只改圖示。同組以外的人的聲音必須靜音。遊戲中的對話只有一個來源：`view.log`，這樣電腦玩家也聽得到。
 
 ## 介面 `src/ui/index.js`
 
 ```js
-createUI({ root, dispatch }) → { render(state), anchorOf(target) → {x,y,visible}|null, destroy() }
+createUI({ root, dispatch }) → { render(state), anchorOf(target) → { x, y, r } | null, destroy() }
 ```
 
 介面不存遊戲狀態，也不寫角色規則；可以點誰、點幾個完全照 `view.prompt`。
 
 ```js
 state = {
-  room: null | { code, me, hostId, players: [{ id, name, isBot, connected }], mode, moon, invite },
+  room: null | { code, me, hostId, players: [{ id, name, isBot, connected }], mode, moon, together, invite },
   view: null | 引擎的 view,
   lobbyLog: [{ id, at, from, text }],
   voice: { mic, denied, levels: { id: 0..1 } },
@@ -135,7 +154,7 @@ dispatch 事件：
 ```js
 { type: 'solo' }                    // 立刻和電腦玩
 { type: 'create', name } { type: 'join', name, code } { type: 'leave' }
-{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon } { type: 'start' } { type: 'again' }
+{ type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'start' } { type: 'again' }
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
@@ -149,11 +168,16 @@ dispatch 事件：
 ## 引導 `src/guide/index.js`
 
 ```js
-createGuide({ root, ui, dispatch }) → { update(state), start(), stop() }
+icon(name)                                   // 角色能力、月相、按鈕的 SVG
+createRoleDemo(roleId)                       // 約 3 秒、沒有文字的能力循環動畫
+createPicker({ layer, anchorOf, onCommit })  // 點選層。光圈轉滿就生效，轉滿前再點一次取消
+createCoach({ layer, anchorOf })             // 手形提示
+startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
-- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic chat clip ready guide again`。3D 目標用 `ui.anchorOf('p:abc')` 取得螢幕位置。
-- 首次遊玩自動出現，隨時可跳過，看過就不再出現（localStorage）。
+- 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
+- 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic chat clip ready guide again`。
+- 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。
 
 ## 美術檔案
 
