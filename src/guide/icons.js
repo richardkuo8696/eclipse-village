@@ -29,8 +29,9 @@ const icons = {
     <path ${line(3.6)} d="M10 38H37M31 32l6 6-6 6"/>`,
   trickster: `<rect ${F} x="2" y="13" width="16" height="23" rx="3"/><rect ${F} x="30" y="13" width="16" height="23" rx="3"/>
     <path ${line(3.4)} d="M12 7Q24 0 35 6M36 1v6h-6M36 42Q24 49 13 43M12 48v-6h6"/>`,
-  drunk: `<rect ${F} x="4" y="8" width="27" height="38" rx="5"/><path ${cut(4.5)} d="M12 22a5.500 5.500 0 1 1 8 5q-2.500 1.500-2.500 4"/><circle ${C} cx="17.500" cy="38" r="2.800"/>
-    <path ${line(3.6)} d="M36 24h8l-8 10h8M33 4h11L33 16h11"/>`,
+  drunk: `<path ${F} d="M6 14H34V41a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5Z"/><path ${line(4)} d="M35 21h4a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-4"/>
+    <circle ${F} cx="11" cy="11" r="7"/><circle ${F} cx="21" cy="8" r="7"/><circle ${F} cx="30" cy="11" r="6"/>
+    <path ${cut(3.4)} d="M15 25a5 5 0 1 1 7 4.500q-2 1-2 3"/><circle ${C} cx="20" cy="38.500" r="2.200"/>`,
   insomniac: `<path ${F} d="M31 2A13 13 0 1 0 44 18 10.500 10.500 0 0 1 31 2Z"/>
     <path ${F} d="M2 34Q20 16 38 34 20 52 2 34Z" stroke="var(--ev-cut)" stroke-width="2.500"/><circle ${C} cx="20" cy="34" r="6.500"/><circle ${F} cx="20" cy="34" r="3.500"/>`,
   twins: `<circle ${F} cx="14" cy="14" r="9"/><path ${F} d="M1 45Q1 25 14 25T27 45Z"/>
@@ -38,9 +39,10 @@ const icons = {
   hunter: `<path ${line(4)} d="M15 5Q43 9 43 33"/><path ${line(2)} d="M15 5 43 33"/><path ${line(4)} d="M5 43 33 15"/>
     <path ${F} d="M41 7 27 11 37 21ZM3 37l8 8 5-4-9-9Z"/>`,
   villager: `<path ${F} d="M24 3 46 23H40V45H8V23H2Z"/><path ${C} d="M19 45V33a5 5 0 0 1 10 0V45Z"/><circle ${C} cx="24" cy="19" r="3.500"/>`,
-  scapegoat: `<path ${line(5)} d="M18 13C14 2 3 5 4 14c0 5 6 6 7 2M30 13C34 2 45 5 44 14c0 5-6 6-7 2"/>
-    <path ${F} d="M15 12Q24 8 33 12L34 20 44 22 34 28 30 39 24 47 18 39 14 28 4 22 14 20Z"/>
-    <path ${C} d="M16.500 21h5v4h-5ZM26.500 21h5v4h-5ZM21 36h6l-3 3Z"/>`,
+  // 皮匠：一張獸皮，上面有針和縫線
+  scapegoat: `<path ${F} d="M18 5Q24 9 30 5L33 12Q39 12 44 7L47 15Q40 20 39 26 41 33 46 37L41 44Q34 40 30 41L24 47 18 41Q14 40 7 44L2 37Q7 33 9 26 8 20 1 15L4 7Q9 12 15 12Z"/>
+    <path ${cut(3.6)} stroke-dasharray="4.500 6.500" d="M11 35Q20 34 26 25"/>
+    <path fill="currentColor" stroke="var(--ev-cut)" stroke-width="2.600" stroke-linejoin="round" d="M22 30 38 7Q43 1 46 4T44 12Z"/><path ${cut(2)} d="M40.500 10.500l2-3"/>`,
   bellringer: `<path ${F} d="M24 2a4 4 0 0 1 4 4C36 8 38 15 38 23c0 7 2 10 6 13H4c4-3 6-6 6-13C10 15 12 8 20 6a4 4 0 0 1 4-4Z"/>
     <path ${F} d="M17 39h14a7 7 0 0 1-14 0Z"/>`,
   alchemist: `<path ${F} d="M15 2H33V7H30V18L43 39Q46 46 38 46H10Q2 46 5 39L18 18V7H15Z"/>

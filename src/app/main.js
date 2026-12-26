@@ -60,10 +60,10 @@ const nextBotName = () => BOT_NAMES.find((name) => !roster().some((p) => p.name 
 
 function describeRoom() {
   if (solo) return { code: null, me: solo[0].id, hostId: solo[0].id, players: solo.map((p) => ({ ...p, connected: true })), ...setup };
-  if (!room) return null;
+  if (!room?.me) return null; // 剛連上、還沒拿到自己的座位
   return {
     code: room.code,
-    me: typeof room.me === 'string' ? room.me : room.me.id,
+    me: room.id, // 剛加入時玩家名單還沒到，room.me 可能是 null
     hostId: room.players.find((p) => p.isHost)?.id,
     players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: p.online, camera: !!p.camera })),
     invite: net.inviteLink(room.code),
