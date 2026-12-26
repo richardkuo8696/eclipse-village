@@ -53,6 +53,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .rb.denied::after { content: "!"; position: absolute; right: -2px; top: -4px; width: 22px; height: 22px; border-radius: 50%; background: #ef6a5b; color: #fff; font-size: 15px; line-height: 22px; text-align: center; }
 .rb:disabled { opacity: .5; cursor: default; }
 .rb.sure { --bg: #ef6a5b; --edge: #b4443b; --fg: #fff; animation: ev-shake .35s; }
+.rb.sure .rb-label::before { content: '再按一次'; }
 .rb-label { font-size: 16px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgb(6 10 46 / .55), 0 0 8px rgb(6 10 46 / .7); white-space: nowrap; }
 .rb.pulse .rb-face { animation: ev-breathe 1.8s ease-in-out infinite; }
 .rb[data-guide="mic"].on .rb-face { outline: calc(var(--lv, 0) * 16px) solid color-mix(in srgb, var(--ev-good), transparent 55%); }
@@ -192,6 +193,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .peek h4 { margin: 2px 0 0; width: 100%; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1; color: var(--ev-line); white-space: nowrap; } .peek h4::before, .peek h4::after { content: ""; flex: 1; height: 1.5px; background: rgb(240 203 124 / .5); }
 .peek.card { pointer-events: auto; z-index: 6; top: 50%; width: min(420px, 92vw); max-height: calc(100% - 24px); overflow: auto; padding: 22px 20px 20px; animation: ev-card .3s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes ev-card { from { transform: translate(-50%, -46%) scale(.92); opacity: 0; } }
+.has-card .top { z-index: 6; } /* 卡片開著時仍可離開、看說明 */
 .shade.soft { background: rgb(6 10 46 / .45); z-index: 5; }
 .card.mine-first .secret b { font-size: 27px; } section.card.mine-first h3 { font-size: 20px; color: var(--ev-line); }
 .card h3 { margin: 0; font: 400 30px/1.2 var(--ev-title); transform: skewX(-8deg); color: #fff; } .card .tip { font-size: 16px; text-wrap: balance; }
