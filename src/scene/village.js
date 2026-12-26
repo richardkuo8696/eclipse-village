@@ -352,13 +352,14 @@ function logs(theme, rnd) {
   return out;
 }
 
-export function buildVillage(theme, material, { lite = false } = {}) {
+export function buildVillage(theme, material, { lite = false, ink = null } = {}) {
   const rnd = rng(7);
   const group = new THREE.Group();
   const add = (geo, { cast = true, receive = true } = {}) => {
     const m = new THREE.Mesh(geo, material);
     m.castShadow = cast;
     m.receiveShadow = receive;
+    if (ink && cast) m.add(new THREE.Mesh(geo, ink));
     group.add(m);
     return m;
   };
@@ -416,6 +417,12 @@ export function buildVillage(theme, material, { lite = false } = {}) {
     im.receiveShadow = true;
     im.computeBoundingSphere();
     group.add(im);
+    if (ink) {
+      const line = new THREE.InstancedMesh(g, ink, im.count);
+      line.instanceMatrix = im.instanceMatrix;
+      line.boundingSphere = im.boundingSphere;
+      group.add(line);
+    }
   });
 
   // 路燈

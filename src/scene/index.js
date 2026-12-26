@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { theme as defaultTheme } from './theme.js';
-import { clayMaterial, shared } from './material.js';
+import { clayMaterial, inkMaterial, shared } from './material.js';
 import { buildVillage, groundHeight, pathX } from './village.js';
 import { createSky, createClouds, createFire, createSmoke } from './sky.js';
 import { createVillager } from './villager.js';
@@ -28,7 +28,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   scene.fog = new THREE.Fog('#000', 10, 60);
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 160);
   const mat = clayMaterial(theme);
-  const { group: village, smoke } = buildVillage(theme, mat, { lite });
+  const ink = theme.material.outline > 0 ? inkMaterial(theme) : null;
+  const { group: village, smoke } = buildVillage(theme, mat, { lite, ink });
   scene.add(village);
   const sky = createSky();
   const clouds = createClouds(mat);
@@ -57,6 +58,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const m = new THREE.Mesh(stoneGeo, stoneMat);
     m.castShadow = true;
     g.add(m, new THREE.Mesh(crescent, stoneMat));
+    if (ink) g.add(new THREE.Mesh(stoneGeo, ink));
     g.visible = false;
     scene.add(g);
     return { g, up: 0, i };
@@ -182,7 +184,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       const t = performance.now() / 1000;
       const portrait = w / h < 0.8;
       out.pos.set(pathX(25) + Math.sin(t * 0.13) * 0.8, 2.1 + Math.sin(t * 0.21) * 0.15, portrait ? 28.5 : 25.5);
-      out.look.set(pathX(15) * 0.6, portrait ? 3.9 : 3.3, 8);
+      out.look.set(pathX(15) * 0.6, portrait ? 3.9 : 4.1, 8);
     } else if (shot === 'walk') {
       const me = people.get(meId)?.v.root.position ?? V();
       const y = walk.yaw + drag.yaw;
@@ -344,7 +346,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const c = shot === 'home' ? V(0, 0, 12) : shot === 'walk' ? people.get(meId)?.v.root.position ?? V() : V();
     sun.target.position.copy(c);
     sun.position.copy(env.sunDir).multiplyScalar(34).add(c);
-    shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
+    shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uFlat.value = 0.72 + 0.28 * (1 - env.stars); shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
     puffs.u.uTime.value = t; puffs.u.c.value.copy(env.horizon).lerp(env.sky, 0.4); puffs.u.px.value = (h * pr) / 900;
     fire.update(t, env, (h * pr) / 900, composer ? 0.45 : 1);
     clouds.rotation.y = t * 0.006;
@@ -383,7 +385,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
       return s && s.up > 0.4 ? project(s.g.position, 0.5) : null;
     }
     const p = people.get(idOf(target));
-    return p ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + 1.0), 0.72) : null;
+    return p ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + 1.08), 0.8) : null;
   }
   /** 頭頂，用來放名牌、頭像與視訊泡泡 */
   function headOf(id) {
@@ -481,7 +483,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
         let n = 0;
         while (used.has(n)) n++;
         used.add(n);
-        const v = createVillager(theme, () => clayMaterial(theme), n);
+        const v = createVillager(theme, () => clayMaterial(theme), n, ink);
         const p = { v, n, seat: V(), goTo: V(), fresh: true };
         people.set(id, p);
         scene.add(v.root);
