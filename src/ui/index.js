@@ -204,8 +204,8 @@ export function createUI({ root, dispatch }) {
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
     const prompt = !cine && ((phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote') && !cardOpen() ? v.prompt : null;
     const turn = `${phase}:${v?.step?.index ?? 0}`;
-    // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
-    const decoys = prompt && phase === 'night'
+    // 同桌時每個人看到的光圈都一樣，旁人從光圈位置猜不出角色。遠端和自己玩只亮真的能點的
+    const decoys = prompt && phase === 'night' && room.together
       ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
     picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
