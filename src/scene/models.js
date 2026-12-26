@@ -64,8 +64,13 @@ function createBody(src, { color, material, ink, seat }) {
   const solid = []; // 要畫墨線的部分，去背的臉不畫
   inner.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
+    if (/face/i.test(o.material.name) && !o.geometry.attributes.aux) {
+      // 臉只留淡淡的陰影，明暗交界才不會切過五官（6 = 皮膚，見 material.js）
+      const n = o.geometry.attributes.position.count;
+      o.geometry.setAttribute('aux', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 ? 0 : 6)), 3));
+    }
     const list = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
-      const n = material({ map: m.map, color: /seat/i.test(m.name) ? color : m.color, side: m.side, alphaTest: m.transparent || m.alphaTest ? 0.5 : 0 });
+      const n = material({ map: m.map, color: /seat/i.test(m.name) ? color : m.color, side: m.side, alphaTest: m.transparent || m.alphaTest ? 0.4 : 0 });
       mats.push(n);
       return n;
     });
@@ -112,7 +117,7 @@ function createBody(src, { color, material, ink, seat }) {
   const drop = (side) => {
     const a = bones[`${side}UpperArm`]?.b.getWorldPosition(new THREE.Vector3());
     const b = bones[`${side}LowerArm`]?.b.getWorldPosition(new THREE.Vector3());
-    return a && b ? 1.24 + Math.atan2(b.y - a.y, Math.abs(b.x - a.x)) : 0;
+    return a && b ? 1.15 + Math.atan2(b.y - a.y, Math.abs(b.x - a.x)) : 0;
   };
   const down = { left: drop('left'), right: drop('right') };
   inner.position.y = -box.min.y * k;
