@@ -17,12 +17,28 @@ const VOICE_FILES = {
 const executablePath = [process.env.CHROME_PATH, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
 
-export async function startHarness() {
+/** 把整個遊戲打包在記憶體裡，其餘檔案直接讀 docs/。 */
+async function bundleApp() {
+  const { outputFiles } = await esbuild.build({
+    entryPoints: { app: 'src/app/main.js' }, bundle: true, format: 'esm', target: 'es2022', outdir: 'out', write: false,
+    loader: { '.svg': 'text' }, external: ['/assets/*', './assets/*'],
+  });
+  return Object.fromEntries(outputFiles.map((f) => [`/game/${f.path.split('/').pop()}`, f.contents]));
+}
+const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', mp3: 'audio/mpeg', webp: 'image/webp', svg: 'image/svg+xml', json: 'application/json', glb: 'model/gltf-binary', woff2: 'font/woff2' };
+
+export async function startHarness({ app = false } = {}) {
+  const game = app ? await bundleApp() : {};
   const { outputFiles: [bundle] } = await esbuild.build({
     entryPoints: ['src/net/index.js'], bundle: true, format: 'iife', globalName: 'net', write: false, target: 'es2022',
   });
   const web = createServer(async (req, res) => {
     const path = req.url.split('?')[0];
+    if (app && path.startsWith('/game/')) {
+      const file = path.endsWith('/') ? `${path}index.html` : path;
+      res.setHeader('content-type', MIME[file.split('.').pop()] ?? 'application/octet-stream');
+      try { return res.end(game[file] ?? await readFile(`docs/${decodeURIComponent(file.slice(6))}`)); } catch { res.statusCode = 404; return res.end(); }
+    }
     if (path === '/') return res.setHeader('content-type', 'text/html').end('<!doctype html><meta charset="utf-8"><body><script src="net.js"></script>');
     if (path === '/net.js') return res.setHeader('content-type', 'text/javascript').end(bundle.contents);
     if (VOICE_FILES[path] && !req.headers.referer?.includes('noai')) {
@@ -49,26 +65,45 @@ export async function startHarness() {
   const opts = { host: '127.0.0.1', port: peerPort, path: '/', secure: false, config: { iceServers: [] } };
 
   return {
-    origin, opts, browser,
+    origin, opts, browser, gamePath: `game/?debug&quality=low&peer=127.0.0.1:${peerPort}`,
     /** 每位玩家一個獨立的瀏覽器環境，等於各自一台裝置。 */
-    async device({ permissions = ['microphone', 'camera'], hash = '' } = {}) {
-      const context = await browser.newContext({ permissions, viewport: { width: 390, height: 844 } });
+    async device({ permissions = ['microphone', 'camera'], path = '', tone = 440, speech = '', viewport = { width: 390, height: 844 } } = {}) {
+      const context = await browser.newContext({ permissions, viewport });
       // 假麥克風的嗶嗶聲會被瀏覽器當雜音消掉，改用穩定的音調，「聽不聽得到」才測得準。
-      await context.addInitScript(() => {
+      // 每台裝置的音調不同，才分得出聽到的是誰。speech 則改播一段真的人聲。
+      await context.addInitScript(({ tone: hz, speech: file }) => {
+        // 測試可以把時鐘往前撥，不用真的等完一整局。
+        // 沒有顯示卡時畫 3D 很慢，一秒畫四張就夠測試用。
+        if (location.pathname.startsWith('/game/')) {
+          window.requestAnimationFrame = (fn) => setTimeout(() => fn(performance.now()), 250);
+          window.cancelAnimationFrame = clearTimeout.bind(window);
+        }
+        const clock = Date.now.bind(Date);
+        window.__skip = 0;
+        Date.now = () => clock() + window.__skip;
         const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
         navigator.mediaDevices.getUserMedia = async (want) => {
           if (!want.audio) return real(want);
           const ctx = new AudioContext();
-          const tone = ctx.createOscillator();
           const out = ctx.createMediaStreamDestination();
-          tone.connect(out);
-          tone.start();
+          let source;
+          if (file) {
+            source = ctx.createBufferSource();
+            source.buffer = await ctx.decodeAudioData(await (await fetch(file)).arrayBuffer());
+            source.loop = true;
+          } else {
+            source = ctx.createOscillator();
+            source.frequency.value = hz;
+          }
+          source.connect(out);
+          source.start();
+          (window.__mics ??= []).push(out.stream.getAudioTracks()[0]);
           return out.stream;
         };
-      });
+      }, { tone, speech });
       const page = await context.newPage();
       page.on('pageerror', (e) => console.error('[pageerror]', e));
-      await page.goto(`${origin}/${hash}`);
+      await page.goto(`${origin}/${path}`);
       return page;
     },
     stopPeerServer: stopPeer,
@@ -96,3 +131,40 @@ export async function join(page, opts, code, name = '玩家') {
 }
 
 export const until = (page, fn, arg, timeout = 15000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+
+/**
+ * 直接分析每一路收到的聲音，回傳 { 喇叭真的放出來的音調, 網路上收到的音調 }。
+ * 只看連線狀態或圖示都不算數。
+ */
+export function listen(page, tones, ms = 900) {
+  return page.evaluate(async ([tones, ms]) => {
+    const ctx = window.__ear ??= new AudioContext();
+    window.__ears ??= new Map();
+    const played = new Set();
+    const received = new Set();
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      for (const el of document.querySelectorAll('audio')) {
+        if (!el.srcObject) continue;
+        if (!window.__ears.has(el.srcObject)) {
+          const node = ctx.createAnalyser();
+          node.fftSize = 2048;
+          node.smoothingTimeConstant = 0;
+          ctx.createMediaStreamSource(el.srcObject).connect(node);
+          window.__ears.set(el.srcObject, node);
+        }
+        const node = window.__ears.get(el.srcObject);
+        const bins = new Float32Array(node.frequencyBinCount);
+        node.getFloatFrequencyData(bins);
+        for (const tone of tones) {
+          if (bins[Math.round(tone / (ctx.sampleRate / node.fftSize))] < -50) continue;
+          received.add(tone);
+          if (!el.muted && !el.paused && el.volume > 0) played.add(tone);
+        }
+      }
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    const sort = (set) => [...set].sort((a, b) => a - b);
+    return { played: sort(played), received: sort(received) };
+  }, [tones, ms]);
+}

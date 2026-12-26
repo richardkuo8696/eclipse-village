@@ -7,6 +7,9 @@ import { Emitter, NetError } from './util.js';
  *   open(id)、offline、connection(conn)、call(call)、peer-unavailable
  * 配對服務斷線不影響已經連上的玩家，只是暫時不能有新的人加入。
  */
+// PeerJS 內建的轉接主機已經沒有網域紀錄（2026-12-26 查過），留著只會拖慢連線，所以不用。
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
+
 export class Signal extends Emitter {
   #makeId; #options; #timer; #tries = 0; #closed = false; #everOpen = false;
   peer = null;
@@ -46,7 +49,7 @@ export class Signal extends Emitter {
   }
 
   #create() {
-    const peer = new Peer(this.#makeId(), { debug: 0, ...this.#options });
+    const peer = new Peer(this.#makeId(), { debug: 0, config: ICE, ...this.#options });
     this.peer = peer;
     const mine = (fn) => (arg) => { if (this.peer === peer && !this.#closed) fn(arg); };
     peer.on('open', mine((id) => {
