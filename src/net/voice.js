@@ -4,6 +4,7 @@
 // 兩個人都沒開麥克風就不必接通，省下手機的電和流量。
 import { Emitter } from './util.js';
 import { cleanTrack, prepareCleaner } from './clean.js';
+import { Gate, farLevel, oneWindow } from './gate.js';
 import { canHear, canSpeak, sameGroup } from './comms.js';
 
 const RETRY_MAX = 15000;
@@ -20,20 +21,29 @@ export function micError(err) {
   return 'mic-failed';
 }
 
+// 每個分頁只登記一次；換房間時沿用。
+let win;
+let current;
+
 export class Voice extends Emitter {
   joined = false;
   muted = false;
   deafened = false;
   levels = {};
-  #room; #mic = null; #clean = null; #ctx = null; #silence = null; #analyser = null; #buffer = null;
+  /** 這台裝置正在播旁白：0–1，麥克風收到的旁白不要再傳給大家。 */
+  narration = 0;
+  #room; #mic = null; #tap = null; #open = true; #win = null; #clean = null; #ctx = null; #silence = null; #analyser = null; #buffer = null;
   #calls = new Map();    // 玩家 id → { call, peerId, audio, sender, state, ... }
   #retries = new Map();  // 玩家 id → { tries, at }
   #volumes = new Map(); #waiting = new Set();
-  #timers = []; #box = null; #attached = false; #talkUntil = {}; #blocked = false; #epoch = 0;
+  #timers = []; #box = null; #attached = false; #talkUntil = {}; #blocked = false; #epoch = 0; #echo = new Gate();
 
   constructor(room) {
     super();
     this.#room = room;
+    win ??= oneWindow('eclipse-village:window', () => current?.refresh());
+    this.#win = win;
+    current = this;
   }
 
   get hasMic() { return !!this.#mic; }
@@ -75,7 +85,7 @@ export class Voice extends Emitter {
     if (epoch !== this.#epoch) return { ok: false, error: 'left' };
     this.joined = true;
     if (!this.#timers.length) {
-      this.#timers = [setInterval(() => this.#reconcile(), 2000), setInterval(() => this.#meter(), 200)];
+      this.#timers = [setInterval(() => this.#reconcile(), 2000), setInterval(() => this.#meter(), 200), setInterval(() => this.#guard(), 40)];
     }
     this.announce();
     this.#gate();
@@ -92,8 +102,9 @@ export class Voice extends Emitter {
     this.#retries.clear();
     this.#waiting.clear();
     this.#mic?.stop();
+    this.#tap?.stop();
     this.#clean?.stop();
-    this.#clean = this.#mic = this.#analyser = this.#silence = null;
+    this.#clean = this.#mic = this.#tap = this.#analyser = this.#silence = null;
     this.#ctx?.close().catch(() => {});
     this.#ctx = null;
     this.#box?.remove();
@@ -124,6 +135,9 @@ export class Voice extends Emitter {
     this.#volumes.set(id, Math.min(1, Math.max(0, volume)));
     this.#gate();
   }
+
+  /** 換到別的視窗玩、或換回來時，重新決定要不要收音和播放。 */
+  refresh() { this.#gate(); }
 
   /** 收到 blocked 事件後，在下一次點擊時呼叫，讓瀏覽器放行聲音。 */
   resume() {
@@ -158,14 +172,18 @@ export class Voice extends Emitter {
   async #useMic(stream, ai) {
     const track = stream.getAudioTracks()[0];
     this.#mic = track;
+    // 防回音會暫停送出，所以另外接一支只給自己量音量和去雜音用。
+    const tap = this.#tap = track.clone();
+    this.#echo = new Gate();
+    this.#open = true;
     this.#analyser = this.#ctx.createAnalyser();
     this.#analyser.fftSize = 512;
     this.#buffer = new Float32Array(this.#analyser.fftSize);
-    const source = this.#ctx.createMediaStreamSource(stream);
+    const source = this.#ctx.createMediaStreamSource(new MediaStream([tap]));
     if (ai) {
       try {
         const clean = await cleanTrack(this.#ctx, source);
-        if (this.#mic !== track) return clean.stop();
+        if (this.#mic !== track) { tap.stop(); return clean.stop(); }
         this.#clean = clean;
         clean.node.connect(this.#analyser);
       } catch (err) { console.warn('[net] AI 去雜音啟動失敗', err); }
@@ -174,8 +192,9 @@ export class Voice extends Emitter {
     // 拔掉耳機或系統收回麥克風：換一支，換不到就改成收聽。
     track.addEventListener('ended', async () => {
       if (this.#mic !== track) return;
+      tap.stop();
       this.#clean?.stop();
-      this.#clean = this.#mic = this.#analyser = null;
+      this.#clean = this.#mic = this.#tap = this.#analyser = null;
       this.#gate();
       await this.join();
     });
@@ -294,8 +313,9 @@ export class Voice extends Emitter {
   /** 依目前規則，決定對每個人送什麼、播什麼。 */
   #gate() {
     const { comms, id: me } = this.#room;
-    if (this.#mic) this.#mic.enabled = this.live;
-    if (this.#clean) { this.#clean.track.enabled = this.live; this.#clean.run(this.live); }
+    if (this.#tap) this.#tap.enabled = this.live;
+    this.#clean?.run(this.live);
+    this.#send();
     for (const [id, c] of this.#calls) {
       const sender = c.call.peerConnection?.getSenders()[0];
       const track = this.#trackFor(id);
@@ -303,20 +323,40 @@ export class Voice extends Emitter {
       if (c.audio) {
         const volume = this.#volumes.get(id) ?? 1;
         c.audio.volume = volume;
-        c.audio.muted = this.deafened || volume === 0 || !canHear(comms, id, me);
+        c.audio.muted = this.deafened || volume === 0 || !this.#win.active || !canHear(comms, id, me);
       }
     }
+  }
+
+  // ---- 防回音 ----
+
+  #send() {
+    const on = this.live && this.#open && this.#win.active;
+    if (this.#mic && this.#mic.enabled !== on) this.#mic.enabled = on;
+    if (this.#clean && this.#clean.track.enabled !== on) this.#clean.track.enabled = on;
+  }
+
+  /** 看著大家的音量，把喇叭漏回麥克風的聲音擋下來。 */
+  #guard() {
+    if (!this.#mic) return;
+    let far = this.narration;
+    for (const c of this.#calls.values()) if (c.audio && !c.audio.muted) far = Math.max(far, farLevel(c.call.peerConnection) * c.audio.volume);
+    this.#open = !this.live || this.#ctx?.state !== 'running' || !this.#analyser || this.#echo.step(performance.now(), this.#loudness(), far);
+    this.#send();
+  }
+
+  #loudness() {
+    this.#analyser.getFloatTimeDomainData(this.#buffer);
+    let sum = 0;
+    for (const v of this.#buffer) sum += v * v;
+    return Math.sqrt(sum / this.#buffer.length);
   }
 
   // ---- 誰在說話 ----
 
   #meter() {
-    if (this.#analyser) {
-      this.#analyser.getFloatTimeDomainData(this.#buffer);
-      let sum = 0;
-      for (const v of this.#buffer) sum += v * v;
-      this.#level(this.#room.id, this.live ? Math.sqrt(sum / this.#buffer.length) * 2 : 0);
-    }
+    // 沒有真的送出去時不亮，免得喇叭的聲音讓自己看起來在說話。
+    if (this.#analyser) this.#level(this.#room.id, this.live && this.#open ? this.#loudness() * 2 : 0);
     for (const [id, c] of this.#calls) {
       const receiver = c.call.peerConnection?.getReceivers()[0];
       const level = receiver?.getSynchronizationSources?.()[0]?.audioLevel ?? 0;

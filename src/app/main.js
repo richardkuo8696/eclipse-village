@@ -316,6 +316,7 @@ setRoleNames(setup.roleNames);
 const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
 store.subscribe(audio.update);
+audio.on('narrating', (on) => { if (room) room.voice.narration = on ? 0.15 : 0; });
 audio.on('settings', (sound) => store.set({ sound }));
 
 enter(() => net.restoreRoom({ peerOptions })); // 重新整理後回到原本的房間

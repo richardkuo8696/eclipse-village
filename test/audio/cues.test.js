@@ -127,6 +127,7 @@ test('有人說話時壓低音樂，錄音時安靜', () => {
   assert.equal(duckFor({}, false), 1);
   assert.ok(duckFor({ voice: { levels: { a: 0.5 } } }, false) < 0.3);
   assert.equal(duckFor({ recording: true }, false), 0);
+  assert.equal(duckFor({ voice: { mic: true, levels: { a: 0.5 } } }, false), 0);
 });
 test('新手玩法不提到燈', () => {
   for (const seed of [1, 2, 3]) {

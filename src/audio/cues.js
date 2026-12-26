@@ -126,11 +126,11 @@ export function countdownFor(p) {
 /** 自己操作的聲音能不能播。同桌的夜晚全部安靜，免得聽出誰剛點了 */
 export const personalAllowed = (p) => !(p?.together && ['deal', 'night'].includes(p.phase));
 
-/** 音樂要讓給人聲：有人說話、正在通話、旁白時壓低；錄音時完全安靜 */
+/** 音樂要讓給人聲：有人說話、正在通話、旁白時壓低；錄音、開著麥克風時完全安靜，免得被收進去傳給大家 */
 export function duckFor(state, narrating) {
-  if (state.recording) return 0;
+  if (state.recording || state.voice?.mic) return 0;
   const talking = Object.values(state.voice?.levels ?? {}).some((v) => v > 0.12);
   if (talking) return 0.22;
   if (narrating) return 0.35;
-  return state.voice?.mic || state.video?.active ? 0.5 : 1;
+  return state.video?.active ? 0.5 : 1;
 }
