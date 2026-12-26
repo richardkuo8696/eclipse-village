@@ -8,7 +8,8 @@ export function publicPart(state) {
   const result = view?.phase === 'result' ? view.result : null;
   return {
     phase: view?.phase ?? (room ? 'lobby' : 'home'),
-    step: view?.phase === 'night' && view.step ? { kind: view.step.kind, index: view.step.index } : null,
+    step: view?.phase === 'night' && view.step ? { kind: view.step.kind, index: view.step.index, total: view.step.total } : null,
+    lamps: view?.players.some((p) => p.lanterns !== null) ?? false, // 新手玩法沒有送燈
     endsAt: view?.endsAt ?? null,
     left: view?.endsAt ? view.endsAt - view.now : null,
     people: room?.players.length ?? 0,
@@ -31,18 +32,19 @@ const music = (name, at = 0) => ({ type: 'music', name, at });
 
 const NIGHT = {
   open: () => [sfx('nightfall'), say('open', 0.9)],
-  tap: (i) => [sfx('beat'), say(`tap-${Math.min(i, 2)}`, 0.35)],
+  tap: ({ index, total }) => [sfx('beat'), say(total === 3 && index === 2 ? 'tap-lamp' : index ? 'tap-more' : 'tap', 0.35)],
   vision: () => [sfx('vision'), say('look', 0.7)],
 };
 
-/** 揭曉的時間要和 src/ui/index.js 的 results() 一致 */
+/** 揭曉的秒數。要和 src/ui 的 results() 與 SWAP_MS 一致，否則旁白會比畫面早說出誰贏；測試有檢查 */
+export const REVEAL = { out: 2.2, swaps: 4.8, done: 6.9, swap: 1.7 };
+
 function resultCues({ winners, out, swaps }) {
-  const turns = Math.min(swaps, 6);
-  const end = 5 + turns * 1.1;
+  const end = REVEAL.done + swaps * REVEAL.swap;
   const who = winners.length > 1 ? 'many' : winners[0] ?? 'none';
   const list = [sfx('reveal'), say('result', 0.1)];
-  if (out) list.push(sfx('out', 1.9));
-  for (let i = 1; i <= turns; i++) list.push(sfx('swap', 3.7 + i * 1.1));
+  if (out) list.push(sfx('out', REVEAL.out));
+  for (let i = 1; i <= swaps; i++) list.push(sfx('swap', REVEAL.swaps + i * REVEAL.swap));
   return [...list, sfx(`win-${winners[0] ?? 'none'}`, end), say(who, end + 1.2), music('village', end + 7)];
 }
 
@@ -57,8 +59,8 @@ export function cuesFor(prev, next) {
   if (late) return next.phase === 'result' ? [music('village', 1)] : [];
   switch (next.phase) {
     case 'deal': return [sfx('deal'), say('deal', 0.9)];
-    case 'night': return NIGHT[next.step?.kind]?.(next.step.index) ?? [];
-    case 'dawn': return [sfx('dawn'), say('dawn', 1.6)];
+    case 'night': return NIGHT[next.step?.kind]?.(next.step) ?? [];
+    case 'dawn': return [sfx('dawn'), say(next.lamps ? 'dawn-lamp' : 'dawn', 1.6)];
     case 'day': return [say('day', 0.3)];
     case 'vote': return [sfx('vote-open'), say('vote', 1)];
     case 'result': return resultCues(next.result);

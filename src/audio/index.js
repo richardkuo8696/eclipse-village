@@ -4,7 +4,7 @@ import { LOOPS, LINES, PERSONAL, PUBLIC, TAIL } from './sounds.js';
 import { countdownFor, cuesFor, duckFor, musicFor, personalAllowed, publicPart, stageOf } from './cues.js';
 
 const KEY = 'eclipse-village:sound';
-const DEFAULTS = { on: true, music: 0.6, sfx: 0.8, voice: 1 };
+const DEFAULTS = { on: true, musicOn: true, music: 0.6, sfx: 0.8, voice: 1 };
 const RATE = 32000;        // 音樂解碼後的取樣率，省下約三分之一記憶體
 const LATE = { sfx: 0.5, say: 1.5 }; // 檔案太晚下載完就不播，免得對不上畫面（秒）
 
@@ -24,7 +24,8 @@ export function createAudio({ base = './assets/audio/' } = {}) {
   let state = {};
   let wanted = null;         // 應該播放的音樂
   let playing = null;        // { name, gain, sources, next, timer }
-  let narrating = null;
+  let narrating = null;      // { source, gain }
+  const ringing = new Set(); // 這個階段還在響的公開提示，換段時淡出
   let duck = 1;
   let countdownKey = '';
   const timers = { stage: new Set(), countdown: new Set() };
@@ -97,34 +98,48 @@ export function createAudio({ base = './assets/audio/' } = {}) {
     const stage = part && stageOf(part);
     let data;
     try { data = await buffer(name); } catch { return null; }
-    if (ctx.currentTime - asked > LATE[kind] || (kind === 'say' && stage !== (part && stageOf(part)))) return null;
+    if (!ctx || ctx.currentTime - asked > LATE[kind] || (!PERSONAL.includes(name) && stage !== (part && stageOf(part)))) return null;
     const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
     source.buffer = data;
-    source.connect(kind === 'say' ? bus.voice : bus.sfx);
+    source.connect(gain);
+    gain.connect(kind === 'say' ? bus.voice : bus.sfx);
     source.start();
-    return source;
+    return { source, gain };
   }
   async function narrate(line) {
     hush();
     if (settings.voice === 0) return;
-    const source = await shot(`say-${line}`, 'say');
-    if (!source) return;
+    const voice = await shot(`say-${line}`, 'say');
+    if (!voice) return;
     hush();
-    narrating = source;
+    narrating = voice;
     updateDuck();
-    source.onended = () => { if (narrating === source) { narrating = null; updateDuck(); } };
+    voice.source.onended = () => { if (narrating === voice) { narrating = null; updateDuck(); } };
   }
   function hush() {
     const old = narrating;
     narrating = null;
-    if (old) { old.onended = null; old.stop(); updateDuck(); }
+    if (old) { silence(old); updateDuck(); }
+  }
+  /** 很快淡出，直接切斷會有爆音 */
+  function silence({ source, gain }) {
+    source.onended = null;
+    glide(gain.gain, 0, 0.04);
+    source.stop(ctx.currentTime + 0.25);
+  }
+  async function cue(name) {
+    const sound = await shot(name, 'sfx');
+    if (!sound) return;
+    ringing.add(sound);
+    sound.source.onended = () => ringing.delete(sound);
   }
 
   // ── 音樂 ──
   function setMusic(name) { wanted = name; syncMusic(); }
   async function syncMusic() {
     if (!ctx) return;
-    const name = settings.on && settings.music > 0 ? wanted : null;
+    const name = settings.on && settings.musicOn && settings.music > 0 ? wanted : null;
     if ((playing?.name ?? null) === name) return;
     stopMusic();
     if (!name) return;
@@ -169,7 +184,7 @@ export function createAudio({ base = './assets/audio/' } = {}) {
     for (const { type, name, at } of cues) {
       const id = setTimeout(() => {
         timers[group].delete(id);
-        if (type === 'sfx') shot(name, 'sfx'); else if (type === 'say') narrate(name); else setMusic(name);
+        if (type === 'sfx') cue(name); else if (type === 'say') narrate(name); else setMusic(name);
       }, at * 1000);
       timers[group].add(id);
     }
@@ -185,7 +200,9 @@ export function createAudio({ base = './assets/audio/' } = {}) {
       const moved = !prev || stageOf(prev) !== stageOf(next) || prev.speaker !== next.speaker;
       if (moved) {
         clear('stage');
-        hush();
+        hush(); // 大家都看完會提早換段，上一段的聲音要先停
+        ringing.forEach(silence);
+        ringing.clear();
         setMusic(musicFor(next));
       }
       schedule(cuesFor(prev, next), 'stage');
@@ -204,7 +221,7 @@ export function createAudio({ base = './assets/audio/' } = {}) {
       if (personalAllowed(part)) shot(name, 'sfx');
     },
     get settings() { return { ...settings }; },
-    /** set({ on, music, sfx, voice })，音量 0..1。會記在這台裝置 */
+    /** set({ on, musicOn, music, sfx, voice })，音量 0..1。musicOn 只關背景音樂。會記在這台裝置 */
     set(patch) {
       settings = { ...settings, ...patch };
       try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* 無痕模式 */ }

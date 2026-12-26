@@ -187,7 +187,7 @@ state = {
   voice: { mic, denied, levels: { id: 0..1 } },
   video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
-  sound: { on, music, sfx, voice },     // 音量 0..1，用 { type: 'sound', ...patch } 改
+  sound: { on, musicOn, music, sfx, voice }, // on 是全部聲音，musicOn 只管背景音樂。 音量 0..1，用 { type: 'sound', ...patch } 改
   net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
@@ -202,7 +202,7 @@ dispatch 事件：
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
 { type: 'chat', text } { type: 'whisper', to, text }
-{ type: 'sound', on?, music?, sfx?, voice? } { type: 'sfx', name }   // name: tap confirm cancel click message
+{ type: 'sound', on?, musicOn?, music?, sfx?, voice? } { type: 'sfx', name }   // name: tap confirm cancel click message
 { type: 'guide' }
 ```
 
