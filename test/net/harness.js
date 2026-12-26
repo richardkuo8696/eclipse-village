@@ -53,6 +53,19 @@ export async function startHarness() {
     /** 每位玩家一個獨立的瀏覽器環境，等於各自一台裝置。 */
     async device({ permissions = ['microphone', 'camera'], hash = '' } = {}) {
       const context = await browser.newContext({ permissions, viewport: { width: 390, height: 844 } });
+      // 假麥克風的嗶嗶聲會被瀏覽器當雜音消掉，改用穩定的音調，「聽不聽得到」才測得準。
+      await context.addInitScript(() => {
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = async (want) => {
+          if (!want.audio) return real(want);
+          const ctx = new AudioContext();
+          const tone = ctx.createOscillator();
+          const out = ctx.createMediaStreamDestination();
+          tone.connect(out);
+          tone.start();
+          return out.stream;
+        };
+      });
       const page = await context.newPage();
       page.on('pageerror', (e) => console.error('[pageerror]', e));
       await page.goto(`${origin}/${hash}`);

@@ -36,10 +36,17 @@ export async function cleanTrack(ctx, source) {
   const node = new RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary: await binary });
   const out = ctx.createMediaStreamDestination();
   out.channelCount = 1;
-  source.connect(node).connect(out);
+  node.connect(out);
+  let running = false;
   return {
     track: out.stream.getAudioTracks()[0],
     node,
-    stop() { source.disconnect(); node.disconnect(); node.destroy(); },
+    /** 靜音或不能說話時停下模型，手機才不會白白耗電發熱。 */
+    run(on) {
+      if (on === running) return;
+      running = on;
+      if (on) source.connect(node); else source.disconnect(node);
+    },
+    stop() { this.run(false); node.disconnect(); node.destroy(); },
   };
 }
