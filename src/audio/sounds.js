@@ -1,0 +1,21 @@
+// 聲音清單。檔案在 docs/assets/audio/<名稱>.mp3，由 tools/audio/ 產生。
+
+/** 音樂一圈的長度（秒）。檔案後面還有 TAIL 秒尾音，下一圈會疊上去，所以沒有接縫 */
+export const LOOPS = {
+  village: 72 * 60 / 92, // 首頁、等人、結果之後
+  night: 48 * 60 / 66,
+  day: 96 * 60 / 104,
+  vote: 48 * 60 / 120,
+};
+export const TAIL = 4;
+
+/** 自己操作時的聲音。介面只能播放這些，所有角色都相同 */
+export const PERSONAL = ['tap', 'confirm', 'cancel', 'click', 'message'];
+
+/** 全場都聽得到的提示，只由 cues.js 依公開資訊決定何時播放 */
+export const PUBLIC = ['join', 'leave', 'deal', 'nightfall', 'beat', 'vision', 'dawn', 'vote-open', 'tick', 'hurry',
+  'reveal', 'out', 'swap', 'win-village', 'win-wolf', 'win-scapegoat', 'win-none'];
+
+/** 旁白。台詞在 tools/audio/narrate.py，對所有人都一樣 */
+export const LINES = ['deal', 'open', 'tap-0', 'tap-1', 'tap-2', 'look', 'dawn', 'day', 'hurry', 'vote', 'result',
+  'village', 'wolf', 'scapegoat', 'none', 'many'];
