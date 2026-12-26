@@ -31,6 +31,8 @@
 .ev-target .fill { fill: none; stroke: var(--ev-accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .ev-target .spark { position: absolute; inset: 0; border: 3px solid currentColor; border-radius: 50%; pointer-events: none; animation: ev-spark .7s ease-out forwards; }
 @keyframes ev-spark { to { transform: scale(1.7); opacity: 0 } }
+.ev-target.shake svg { animation: ev-shake .3s; }
+@keyframes ev-shake { 25% { transform: translateX(-5px) } 75% { transform: translateX(5px) } }
 .ev-target.hold[aria-pressed="true"] .halo { opacity: 0; } /* 看牌時不蓋色 */
 .ev-target.hold { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .ev-target:hover .halo { opacity: .3; }

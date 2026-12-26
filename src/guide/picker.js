@@ -33,10 +33,16 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
     i.addEventListener('animationend', () => i.remove());
     b.append(i);
   };
+  const shake = (b) => {
+    b.classList.remove('shake');
+    void b.offsetWidth; // 連點時重新播放
+    b.classList.add('shake');
+  };
   const choose = (id) => {
     if (!opt) return;
     spark(btns.get(id));
     if (opt.done) return;
+    if (opt.decoys.has(id)) { shake(btns.get(id)); return; }
     if (opt.live) {
       if (picked[0] === id) return;
       picked = [id]; paint(); onCommit([id]);
@@ -82,15 +88,17 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
   }
   /**
    * targets 目標代號陣列，labelOf(target) 給螢幕閱讀器的名字，count 要點幾個，
-   * canSkip 顯示「睡覺」按鈕，live 用於投票：點了立刻生效，可以一直改
+   * canSkip 顯示「睡覺」按鈕，live 用於投票：點了立刻生效，可以一直改，
+   * decoys 是點不了的目標：光圈長得一樣，點了只有漣漪和輕晃，讓每個人的畫面相同
    */
-  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], labelOf = String }) {
+  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], decoys = [], labelOf = String }) {
     hide();
-    opt = { count, live, done };
+    opt = { count, live, done, decoys: new Set(decoys.filter((id) => !targets.includes(id))) };
     picked = [...selected];
     const dock = document.createElement('div');
     dock.className = 'ev-dock';
-    for (const id of targets) {
+    // 固定用代號排序：疊放次序和 Tab 順序也不能看出哪些是真的目標
+    for (const id of [...targets, ...opt.decoys].sort()) {
       let b;
       if (DOCKED[id]) {
         b = dockButton(...DOCKED[id], () => choose(id));
@@ -99,6 +107,7 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
         b = document.createElement('button');
         b.type = 'button'; b.className = 'ev-target'; b.innerHTML = RING;
         b.setAttribute('aria-label', labelOf(id));
+        if (opt.decoys.has(id)) b.setAttribute('aria-disabled', 'true');
         b.addEventListener('click', () => choose(id));
         root.append(b);
       }
@@ -120,11 +129,11 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
    * 每次畫面更新都可以呼叫。turn 是這一輪的代號（例如 `night:1`），換了才會重畫。
    * prompt 直接用引擎的 view.prompt；null 就收起來。
    */
-  function update({ prompt, turn, live = false, labelOf, selected }) {
+  function update({ prompt, turn, live = false, labelOf, selected, decoys = [] }) {
     if (!prompt) { if (opt) hide(); return; }
-    const next = `${turn}|${prompt.targets.join()}`;
+    const next = `${turn}|${prompt.targets.join()}|${decoys.join()}`;
     if (next === key) { if (prompt.done && !live) { opt.done = true; since = 0; } return; }
-    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected });
+    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected, decoys });
     key = next;
   }
   return { show, update, hide, destroy() { hide(); root.remove(); }, get active() { return !!opt && !opt.done; } };
