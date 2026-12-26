@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ROLES, setRoleNames, cleanRoleNames } from '../src/shared/roles.js';
 import { commsFrom, createHost, fitMode } from '../src/app/host.js';
 
 const fake = (views) => ({ viewFor: (id) => views[id] });
@@ -45,4 +46,12 @@ test('1 位真人加電腦能玩完整局，斷線代打，再玩一局累計分
   host.restore(saved);
   assert.deepEqual(host.viewFor('me').result.scores, second.scores);
   host.dispose();
+});
+test('自訂角色稱呼：清理、套用、還原預設', () => {
+  const before = ROLES.seer.name;
+  assert.deepEqual(cleanRoleNames({ seer: '  很長很長的名字喔 ', nobody: 'x', thief: 3 }), { seer: '很長很長的名' });
+  setRoleNames({ seer: '看星星的' });
+  assert.equal(ROLES.seer.name, '看星星的');
+  setRoleNames({});
+  assert.equal(ROLES.seer.name, before);
 });

@@ -18,6 +18,7 @@ const web = http.createServer(async (req, res) => {
     res.end(body);
   } catch { res.writeHead(404); res.end(); }
 }).listen(0, '127.0.0.1');
+await new Promise((r) => web.once('listening', r));
 const port = web.address().port;
 const peerPort = 9100 + Math.floor(Math.random() * 500);
 const peer = PeerServer({ port: peerPort, host: '127.0.0.1', path: '/' });

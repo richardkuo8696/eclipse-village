@@ -26,3 +26,22 @@ export const ROLES = {
 };
 
 export const ROLE_IDS = Object.keys(ROLES);
+
+// 房主可以自己輸入角色的稱呼，只影響顯示文字。沒填的用預設名稱。
+export const MAX_ROLE_NAME = 6;
+const DEFAULT_NAMES = Object.fromEntries(ROLE_IDS.map((id) => [id, ROLES[id].name]));
+export const defaultRoleName = (id) => DEFAULT_NAMES[id];
+
+export function cleanRoleNames(names) {
+  const clean = {};
+  for (const id of ROLE_IDS) {
+    const name = typeof names?.[id] === 'string' ? [...names[id].trim()].slice(0, MAX_ROLE_NAME).join('') : '';
+    if (name && name !== DEFAULT_NAMES[id]) clean[id] = name;
+  }
+  return clean;
+}
+
+export function setRoleNames(names) {
+  const custom = cleanRoleNames(names);
+  for (const id of ROLE_IDS) ROLES[id].name = custom[id] ?? DEFAULT_NAMES[id];
+}

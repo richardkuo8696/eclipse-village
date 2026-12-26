@@ -7,6 +7,7 @@ import { startPractice } from '../guide/index.js';
 import * as net from '../net/index.js';
 import { createStore } from '../shared/emitter.js';
 import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
+import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
 import { createHost, commsFrom } from './host.js';
 
 const SOLO_BOTS = 4;
@@ -41,13 +42,13 @@ let solo = null;        // 單機玩家名單
 let lastComms = '';
 const clips = new Map();
 const recorder = { current: null };
-const setup = { mode: DEFAULT_MODE, moon: 'random', together: false };
+const setup = { mode: DEFAULT_MODE, moon: 'random', together: false, roleNames: cleanRoleNames(store.get().profile.roleNames) };
 
 function loadProfile() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? { name: '' }; } catch { return { name: '' }; }
 }
-function saveProfile(name) {
-  const profile = { ...store.get().profile, name };
+function saveProfile(patch) {
+  const profile = { ...store.get().profile, ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(profile)); } catch { /* 無痕模式 */ }
   store.set({ profile });
 }
@@ -70,7 +71,11 @@ function describeRoom() {
     ...room.settings,
   };
 }
-const refreshRoom = () => store.set({ room: describeRoom() });
+function refreshRoom() {
+  const next = describeRoom();
+  setRoleNames(next?.roleNames ?? setup.roleNames);
+  store.set({ room: next });
+}
 
 function onHostChange() {
   if (!host) return;
@@ -111,7 +116,7 @@ function startSolo() {
 
 async function enter(connect, name) {
   leave();
-  if (name) saveProfile(name);
+  if (name) saveProfile({ name });
   store.set({ net: { status: 'connecting' } });
   try {
     room = await connect();
@@ -176,7 +181,7 @@ async function setCamera(on) {
 }
 
 const handlers = {
-  solo: ({ name }) => { if (name) saveProfile(name); startSolo(); },
+  solo: ({ name }) => { if (name) saveProfile({ name }); startSolo(); },
   create: ({ name }) => enter(() => net.createRoom({ name, peerOptions }), name),
   join: ({ name, code }) => enter(() => net.joinRoom({ name, code, peerOptions }), name),
   leave,
@@ -190,6 +195,12 @@ const handlers = {
     Object.assign(setup, patch);
     if (room?.isHost) room.setSettings(setup);
     refreshRoom();
+  },
+  // 房主自訂角色稱呼：記在這台裝置，下次開房自動套用，並同步給同房間的人
+  roleNames({ names }) {
+    const roleNames = cleanRoleNames(names);
+    saveProfile({ roleNames });
+    handlers.settings({ roleNames });
   },
   start: begin,
   again: () => {
@@ -229,6 +240,7 @@ function dispatch(event) {
   Promise.resolve(handler(event)).catch(fail);
 }
 
+setRoleNames(setup.roleNames);
 const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
 
