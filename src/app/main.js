@@ -14,6 +14,7 @@ import { createHost, commsFrom } from './host.js';
 const SOLO_BOTS = 4;
 const BOT_NAMES = ['阿柴', '小鹿', '麥子', '石頭', '杏仁', '阿燈', '鈴鐺', '栗子', '霧霧', '豆豆', '松果', '青苔'];
 const SETTINGS_KEY = 'eclipse-village:profile';
+const LESSON_KEY = 'eclipse-village:lesson-done';
 
 const params = new URLSearchParams(location.search);
 // ?peer=host:port 讓測試使用本機的牽線伺服器
@@ -80,7 +81,12 @@ function refreshRoom() {
 
 function onHostChange() {
   if (!host) return;
-  if (solo) { store.set({ view: host.viewFor(solo[0].id) }); return; }
+  if (solo) {
+    const view = host.viewFor(solo[0].id);
+    if (view?.phase === 'result') finishLesson();
+    store.set({ view });
+    return;
+  }
   const comms = JSON.stringify(commsFrom(host, room.players));
   if (host.running && comms !== lastComms) { lastComms = comms; room.setComms(JSON.parse(comms)); }
   room.pushViews();
@@ -102,7 +108,19 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  host.start({ players, mode: setup.mode, moon: setup.moon });
+  const pacing = solo ? { pace: 'wait', lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
+  host.start({ players, mode: setup.mode, moon: setup.moon, ...pacing });
+}
+
+// 這台裝置第一次「自己玩」會邊玩邊教，玩到結果才算學完
+let learned = false;
+function lessonDone() {
+  try { return learned || localStorage.getItem(LESSON_KEY) !== null; } catch { return learned; }
+}
+function finishLesson() {
+  if (learned) return;
+  learned = true;
+  try { localStorage.setItem(LESSON_KEY, '1'); } catch { /* 無痕模式：這次開著的期間記得就好 */ }
 }
 
 function startSolo() {
@@ -246,16 +264,6 @@ const ui = createUI({ root: document.getElementById('ui'), dispatch });
 store.subscribe((state) => ui.render(state));
 
 enter(() => net.restoreRoom({ peerOptions })); // 重新整理後回到原本的房間
-
-const PRACTICED_KEY = 'eclipse-village:practiced';
-function practiceOnce() {
-  try {
-    if (localStorage.getItem(PRACTICED_KEY)) return;
-    localStorage.setItem(PRACTICED_KEY, '1');
-  } catch { return; }
-  dispatch({ type: 'guide' });
-}
-if (!params.has('debug')) practiceOnce();
 
 watchForUpdate({ idle: () => !room && !solo && store.get().net.status !== 'connecting' });
 
