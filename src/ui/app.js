@@ -430,6 +430,7 @@ function Game(p) {
   const quiet = p.card || p.cine || p.show;
   const ghost = !!v.me.out && !(p.show?.news.has(v.me.id)); // 出局後繼續看
   const live = phase !== 'result' && !quiet;
+  const counting = live && ['night', 'day', 'vote'].includes(phase); // 公布票數時不顯示，免得數字先洩漏結果
   const pill = html`<${DeckPill} v=${v} open=${() => setSheet('deck')} />`;
   const busy = v.prompt?.targets.length > 0; // 畫面下方正在用，出局的人的按鈕縮到旁邊
   const rush = ghost && v.long.canRush && v.prompt?.ability !== 'shoot';
@@ -442,7 +443,7 @@ function Game(p) {
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
     ${phase !== 'result' && !quiet && (p.waiting ? html`<${Line} extra=${pill} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} extra=${pill} />`)}
-    ${live && html`<div class="deck-float">${pill}</div>`}
+    ${counting && html`<div class="deck-float">${pill}</div>`}
     ${phase !== 'result' && !quiet && !p.talkTo && html`<div class="me-key">${together
       ? html`<${Who} hold=${p.hold} />`
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
