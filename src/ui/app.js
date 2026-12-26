@@ -11,6 +11,7 @@ export function App(p) {
   const phase = state.view?.phase ?? (state.room ? 'lobby' : 'home');
   const [sheet, setSheet] = useState(null);
   useEffect(() => setSheet(null), [phase]);
+  useEffect(() => p.scene.setCalm(!!sheet), [sheet]);
   const x = { ...p, phase, sheet, setSheet };
   return html`
     ${state.room && html`<${Tags} ...${x} />`}
@@ -140,14 +141,14 @@ function Invite({ room, close }) {
 function Setup({ room, dispatch, close }) {
   const n = room.players.length;
   const set = (patch) => dispatch({ type: 'settings', mode: room.mode, moon: room.moon, together: room.together, ...patch });
-  const modes = Object.entries(MODES);
+  const modes = Object.entries(MODES).filter(([, m]) => n >= m.minPlayers && n <= m.maxPlayers);
   return html`<${Sheet} label="設定" close=${close} class="setup">
     <div class="pair">
       ${[[true, 'table', '同桌'], [false, 'apart', '遠端']].map(([v, i, t]) => html`<button type="button" class=${`tile ${!!room.together === v ? 'on' : ''}`} aria-pressed=${!!room.together === v} onClick=${() => set({ together: v })}><${Icon} name=${i} /><b>${t}</b></button>`)}
     </div>
     ${modes.length > 0 && html`<div class="tiles">
-      ${modes.map(([id, m], i) => { const ok = n <= (m.maxPlayers ?? 12); const on = room.mode ? room.mode === id : i === 0;
-        return html`<button type="button" disabled=${!ok} class=${`tile wide ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set({ mode: id })}><b>${m.name}</b><small>${m.line}</small></button>`; })}
+      ${modes.map(([id, m], i) => { const on = room.mode ? room.mode === id : i === 0;
+        return html`<button type="button" class=${`tile wide ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set({ mode: id })}><b>${m.name}</b><small>${m.line}</small></button>`; })}
     </div>`}
     <div class="moons">
       ${['random', ...Object.keys(MOONS)].map((id) => { const m = MOONS[id]; return html`<button type="button" class=${`tile ${room.moon === id ? 'on' : ''}`} aria-pressed=${room.moon === id} disabled=${m && n < m.minPlayers} onClick=${() => set({ moon: id })}><${Icon} name=${m ? id : 'dice'} /><b>${m?.name ?? '隨機'}</b></button>`; })}
@@ -168,11 +169,12 @@ function Tags({ state, scene, act, phase, seen }) {
         const a = scene.headOf(el.dataset.id);
         el.style.visibility = a && !scene.flying ? 'visible' : 'hidden';
         if (!a) continue;
-        const half = el.firstElementChild.offsetWidth / 2 + 4;
+        const s = Math.max(0.72, Math.min(1.15, a.r / 30));
+        const half = (el.firstElementChild.offsetWidth / 2) * s + 4;
         const x = Math.max(half, Math.min(innerWidth - half, a.x));
         el.style.transform = `translate(${x}px, ${a.y}px)`;
         el.style.zIndex = Math.round(a.y);
-        el.style.setProperty('--s', Math.max(0.72, Math.min(1.15, a.r / 30)));
+        el.style.setProperty('--s', s);
       }
     };
     place();
@@ -202,7 +204,7 @@ function Tags({ state, scene, act, phase, seen }) {
         <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>${p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</div>
       </div>
     </div>`;
-  })}</div>
+  })}${phase === 'result' && act >= 3 && (v.result.pool ?? []).map((role, i) => html`<div class="tag" data-id=${`c:${i}`} key=${`c:${i}`}><div class="stack"><div class="fate small"><${Face} role=${role} /></div></div></div>`)}</div>
   ${v && html`<${Lines} v=${v} act=${act} scene=${scene} />`}`;
 }
 
@@ -317,7 +319,7 @@ function Hold({ state, dispatch, size, show, off }) {
   const on = state.recording;
   const start = (e) => { if (off) return; e.currentTarget.setPointerCapture?.(e.pointerId); dispatch({ type: 'clipStart' }); };
   const stop = () => dispatch({ type: 'clipStop' });
-  return html`<${Btn} name="play" label=${on ? '放開送出' : '按住錄音'} show=${show} size=${size} on=${on} disabled=${off} class="rec" guide="clip" onPointerDown=${start} onPointerUp=${stop} onPointerCancel=${stop} onContextMenu=${(e) => e.preventDefault()} />`;
+  return html`<${Btn} name="voice" label=${on ? '放開送出' : '按住錄音'} show=${show} size=${size} on=${on} disabled=${off} class="rec" guide="clip" onPointerDown=${start} onPointerUp=${stop} onPointerCancel=${stop} onContextMenu=${(e) => e.preventDefault()} />`;
 }
 
 // ── 按住才看 ───────────────────────────────────────
@@ -327,33 +329,40 @@ function Demo({ role }) {
   return html`<div class="demo" ref=${r}></div>`;
 }
 
-const chip = (t, v, nameOf, scene) => html`<span class="who" style=${`--c:${t.startsWith('p:') ? scene.colorOf(t) : 'var(--ev-person)'}`}>${t.startsWith('p:') ? nameOf(t) : html`<${Icon} name="bright" />`}</span>`;
+const chip = (t, nameOf, scene) => html`<span class="who" style=${`--c:${t.startsWith('p:') ? scene.colorOf(t) : 'var(--ev-person)'}`}>${t.startsWith('p:') ? nameOf(t) : html`<${Icon} name="bright" />`}</span>`;
+
+// 夜裡這一下要做什麼：圖示加四到六個字。代號來自引擎的 abilities.js
+const TASK = {
+  see: ['seer', '看穿他'], steal: ['thief', '偷他的身分'], swap: ['trickster', '對調兩個人'], compare: ['alchemist', '比對兩個人'],
+  sink: ['drunk', '換一顆月石'], hush: ['hushwolf', '讓他閉嘴'], peek: ['eye', '偷看月石'], crow: ['rooster', '天亮翻開它'],
+  suspect: ['werewolf', '誰是狼？'], sniff: ['eye', '誰知道最多？'], omen: ['sleep', '誰會出局？'], lantern: ['lantern', '送他一盞燈'],
+};
 
 /** 每個人看到的卡片大小、底色、亮度都一樣，內容才不同 */
 function Peek({ v, nameOf, scene }) {
-  const vision = v.step?.kind === 'vision' || v.phase === 'dawn' || (v.phase === 'night' && v.step?.kind === 'open');
-  const news = (v.reveals ?? []);
-  const last = news.at(-1);
   const role = v.me.role;
-  if (vision && last) return html`<div class="peek"><${News} r=${last} v=${v} nameOf=${nameOf} scene=${scene} /></div>`;
-  const known = v.players.filter((p) => p.known && p.id !== v.me.id).slice(0, 4);
+  const kind = v.step?.kind;
+  const task = kind === 'tap' && TASK[v.prompt?.ability];
+  const news = v.reveals?.findLast?.((r) => r.kind !== 'crow');
+  const known = v.players.filter((p) => p.known && p.id !== v.me.id).slice(0, 5);
+  let body;
+  if (task) body = html`<${Icon} name=${task[0]} /><b>${task[1]}</b>`;
+  else if (news && news.kind !== 'calm' && (kind || v.phase === 'dawn')) body = html`<${News} r=${news} nameOf=${nameOf} scene=${scene} />`;
+  else if (kind === 'vision' || v.phase === 'dawn') body = html`<${Icon} name="calm" /><b>一夜無事</b>`;
   return html`<div class="peek">
-    <${Face} role=${role} full class="hero" />
-    <div class="peek-side"><b>${ROLES[role].name}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small></div>
-    ${known.length > 0 && html`<div class="known">${known.map((p) => html`<span>${chip(`p:${p.id}`, v, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
+    ${body ? html`<div class="news">${body}</div>` : html`<${Face} role=${role} full class="hero" />
+      <div class="peek-side"><b>${ROLES[role].name}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small></div>`}
+    ${!body && known.length > 0 && html`<div class="known">${known.map((p) => html`<span>${chip(`p:${p.id}`, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
   </div>`;
 }
 
-function News({ r, v, nameOf, scene }) {
-  const targets = (r.targets ?? []).map((t) => (/^[pc]:/.test(t) ? t : `p:${t}`));
-  const roles = [r.role ?? []].flat();
-  const val = r.value;
-  if (r.kind === 'calm') return html`<div class="news"><${Icon} name="calm" /></div>`;
-  return html`<div class="news">
-    ${targets.length > 0 && html`<div class="news-row">${targets.map((t, i) => html`${i > 0 && html`<${Icon} name=${/swap|dream|steal|switch/.test(r.kind) ? 'swap' : 'plus'} />`}<span class="news-one">${roles[i] && html`<${Face} role=${roles[i]} />`}${chip(t, v, nameOf, scene)}</span>`)}</div>`}
-    ${targets.length === 0 && roles.map((x) => html`<${Face} role=${x} />`)}
-    ${val === 'same' || val === true ? html`<${Icon} name="check" />` : val === 'different' || val === false ? html`<${Icon} name="close" />` : typeof val === 'number' ? html`<b class="num">${val}</b>` : ROLES[val] ? html`<${Face} role=${val} />` : null}
-  </div>`;
+function News({ r, nameOf, scene }) {
+  const role = (t) => r.roles?.[t] ?? (r.targets.length === 1 ? r.role : null);
+  return html`
+    ${r.kind === 'bells' && html`<span class="tally"><${Icon} name="swap" /><b class="num">${r.value}</b></span>`}
+    ${r.targets?.length > 0 && html`<div class="news-row">${r.targets.map((t) => html`<span class="news-one">${role(t) && html`<${Face} role=${role(t)} /><b>${ROLES[role(t)].name}</b>`}${chip(t, nameOf, scene)}</span>`)}</div>`}
+    ${r.kind === 'compare' && html`<${Icon} name=${r.value === 'same' ? 'check' : 'close'} /><b>${r.value === 'same' ? '同一邊' : '不同邊'}</b>`}
+    ${r.kind === 'steal' && html`<${Icon} name="swap" />`}`;
 }
 
 /** 本局有哪些角色：看圖就懂 */
@@ -370,13 +379,13 @@ function Deck({ v, close }) {
 function Result({ state, dispatch, act }) {
   const r = state.view.result;
   const teams = r.winners;
-  const mine = ROLES[r.final[state.view.me.id]]?.team;
+  const won = r.winnerIds ? r.winnerIds.includes(state.view.me.id) : teams.includes(ROLES[r.final[state.view.me.id]]?.team);
   const host = !state.room.code || state.room.hostId === state.room.me;
   if (act < 3) return null;
   return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
       <span class="win-face"><${Icon} name=${{ village: 'villager', wolf: 'werewolf', scapegoat: 'scapegoat' }[teams[0]] ?? 'peace'} /></span>
       <b>${teams.length ? `${teams.map((t) => TEAMS[t].name).join('、')}贏了` : '沒有人贏'}</b>
-      ${teams.includes(mine) && html`<i class="rays" aria-hidden="true"></i>`}
+      ${won && html`<i class="rays" aria-hidden="true"></i>`}
     </div>
     <div class="dock">${host
       ? html`<${Btn} name="replay" label="再玩一次" show size="xl" class="main pulse" guide="again" onClick=${() => dispatch({ type: 'again' })} />`

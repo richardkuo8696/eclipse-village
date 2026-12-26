@@ -15,9 +15,9 @@ const baseTheme = {
   phases: {
     dusk: {
       top: '#3b3a86', horizon: '#ff9d7a', fog: '#c9808f', fogNear: 20, fogFar: 74,
-      sun: '#ffc08a', sunPower: 2.3, sunDir: [-0.55, 0.5, 0.35],
-      sky: '#a08fe0', ground: '#8a5a58', ambient: 1.35,
-      stars: 0.35, moon: '#fff0cf', eclipse: 0.0, glow: 1.0, fire: 1.0, fireCool: 0,
+      sun: '#ffd0a0', sunPower: 2.1, sunDir: [-0.55, 0.5, 0.35],
+      sky: '#b3a6f0', ground: '#8a6a6a', ambient: 1.55,
+      stars: 0.35, moon: '#fff0cf', eclipse: 0.0, glow: 1.0, fire: 0.8, fireCool: 0,
     },
     night: {
       top: '#0d1036', horizon: '#3d4a97', fog: '#2c3777', fogNear: 14, fogFar: 62,
@@ -38,10 +38,10 @@ const baseTheme = {
       stars: 0.0, moon: '#ffffff', eclipse: 0.0, glow: 0.1, fire: 0.85, fireCool: 0,
     },
     vote: {
-      top: '#43265f', horizon: '#ff7a55', fog: '#a5506a', fogNear: 18, fogFar: 70,
-      sun: '#ff9f6e', sunPower: 2.3, sunDir: [-0.6, 0.42, 0.45],
-      sky: '#9a78d0', ground: '#7a4148', ambient: 1.2,
-      stars: 0.35, moon: '#ffd7a8', eclipse: 0.3, glow: 1.0, fire: 1.15, fireCool: 0,
+      top: '#4a3478', horizon: '#ff9a72', fog: '#a5648a', fogNear: 18, fogFar: 70,
+      sun: '#ffc79a', sunPower: 2.0, sunDir: [-0.6, 0.42, 0.45],
+      sky: '#a793ea', ground: '#7a5a78', ambient: 1.5,
+      stars: 0.35, moon: '#ffd7a8', eclipse: 0.3, glow: 1.0, fire: 0.8, fireCool: 0,
     },
   },
 
@@ -55,7 +55,7 @@ const baseTheme = {
     pumpkin: '#f08a35', cream: '#fff6e4',
   },
 
-  fire: { outer: '#ff6a24', mid: '#ffab2e', core: '#fff2b0', coolOuter: '#4a63ff', coolMid: '#7fc0ff', coolCore: '#f0fbff', light: '#ff9a4a', coolLight: '#86aaff' },
+  fire: { outer: '#ff6a24', mid: '#ffab2e', core: '#fff2b0', coolOuter: '#4a63ff', coolMid: '#7fc0ff', coolCore: '#f0fbff', light: '#ffb070', coolLight: '#86aaff' },
 
   // 每個座位一種代表色，最多 12 人
   players: ['#e8604c', '#3f8fd6', '#f2b33d', '#57ab66', '#9a6bd0', '#ef8a3c', '#35aba6', '#e678a8', '#7b8f3a', '#6a7fe0', '#b86a4a', '#8d93a5'],

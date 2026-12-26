@@ -81,7 +81,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   let w = 1;
   let h = 1;
   let pr = 1;
-  let maxPr = Math.min(devicePixelRatio || 1, lite ? 1.6 : 2);
+  let maxPr = Math.min(devicePixelRatio || 1, lite ? 1.5 : 2);
+  const maxPixels = lite ? 1.1e6 : 3.4e6; // 大螢幕也不會畫超過這麼多點
   let ringR = [3, 3.6];
   let ringCam = { pos: V(0, 7, 12), look: V(0, 0.6, 0) };
   let inset = { top: 0.13, bottom: 0.24 };
@@ -90,6 +91,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   const walk = { to: null, yaw: 0 };
   const cam = { pos: V(0, 3, 30), look: V(0, 3, 0) };
   let flight = null;
+  let ready = false;
   const env = {};
   const toEnv = (p) => {
     const o = { ...p, sunDir: V(...p.sunDir).normalize() };
@@ -149,7 +151,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
         let lo = 9; let hi = -9; let side = 0;
         for (const p of pts) { v.copy(p).project(probe); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); side = Math.max(side, Math.abs(v.x)); }
         const off = (lo + hi) / 2 - (top + bot) / 2;
-        if (k === 4 && side < 0.95 && hi - lo <= top - bot) {
+        if (k === 4 && side < 1 - (inset.side ?? 0.05) && hi - lo <= top - bot) {
           ringCam = { pos: probe.position.clone(), look: V(0, ty, 0) };
           return;
         }
@@ -162,9 +164,10 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const r = canvas.getBoundingClientRect();
     const nw = Math.max(1, Math.round(r.width || innerWidth));
     const nh = Math.max(1, Math.round(r.height || innerHeight));
-    if (nw === w && nh === h && renderer.getPixelRatio() === pr) return;
+    if (nw === w && nh === h && ready) return;
+    ready = true;
     w = nw; h = nh;
-    pr = Math.min(pr === 1 ? maxPr : pr, maxPr);
+    pr = Math.min(maxPr, Math.sqrt(maxPixels / (w * h)));
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(pr);
@@ -290,7 +293,22 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   // ── 每格 ─────────────────────────────────────────
   let last = performance.now();
   let raf = 0;
-  let slow = 0;
+  let slow = 1;
+  let cutAt = 0;
+  let tickNo = 0;
+  let calm = false;
+  let touchedAt = 0;
+  /** 每格間隔（秒）。手機平時 30 格，轉視角與移動時 60 格，面板蓋住時更省 */
+  const gap = (now) => {
+    if (calm) return 1 / 12;
+    if (!lite) return 1 / 60;
+    return drag.on || flight || now - touchedAt < 600 ? 1 / 60 : 1 / 30;
+  };
+  function pump(now) {
+    raf = requestAnimationFrame(pump);
+    if (now - last < gap(now) * 1000 - 4) return;
+    frame(now);
+  }
   const listeners = new Set();
   function frame(now = performance.now(), forced, draw = true) {
     const raw = (now - last) / 1000;
@@ -298,11 +316,18 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     last = now;
     const t = (frame.t = (frame.t ?? 0) + dt);
     resize();
-    // 掉格就降低解析度，手機維持順暢
+    // 畫不完就先降解析度，再關影子，讓舊手機也順、也不燙
     if (forced === undefined && raw < 0.5) {
-      slow = lerp(slow, raw, 0.04);
-      if (slow > 0.027 && pr > 0.8 && t - (frame.cut ?? 0) > 2) { frame.cut = t; maxPr = pr = Math.max(0.8, pr * 0.82); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer?.setPixelRatio(pr); composer?.setSize(w, h); }
+      slow = lerp(slow, raw / gap(now), 0.04);
+      if (slow > 1.5 && t - cutAt > 2.5) {
+        cutAt = t;
+        slow = 1;
+        if (pr > 0.85) { maxPr = Math.max(0.8, pr * 0.82); ready = false; resize(); } else renderer.shadowMap.enabled = false;
+      }
     }
+    // 手機的影子隔三格更新一次就夠
+    renderer.shadowMap.autoUpdate = !lite;
+    if (lite) renderer.shadowMap.needsUpdate = tickNo++ % 3 === 0 || forced !== undefined;
 
     const k = 1 - Math.exp(-dt * 1.7);
     for (const key in target) {
@@ -321,7 +346,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     sun.position.copy(env.sunDir).multiplyScalar(34).add(c);
     shared.uTime.value = t; shared.uGlow.value = env.glow; shared.uRimColor.value.copy(env.sky).lerp(env.sun, 0.45);
     puffs.u.uTime.value = t; puffs.u.c.value.copy(env.horizon).lerp(env.sky, 0.4); puffs.u.px.value = (h * pr) / 900;
-    fire.update(t, env, (h * pr) / 900);
+    fire.update(t, env, (h * pr) / 900, composer ? 0.45 : 1);
     clouds.rotation.y = t * 0.006;
 
     for (const s of stones) {
@@ -334,7 +359,6 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     moveCamera(dt);
     if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); }
     for (const fn of listeners) fn(t);
-    if (loop && forced === undefined) raf = requestAnimationFrame((n) => frame(n));
   }
 
   // ── 螢幕座標與點擊 ───────────────────────────────
@@ -363,6 +387,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   }
   /** 頭頂，用來放名牌、頭像與視訊泡泡 */
   function headOf(id) {
+    if (id.startsWith('c:')) { const a = stones[+id.slice(2)]; return a.up > 0.4 ? project(tmp2.copy(a.g.position).setY(a.g.position.y + 0.42), 0.5) : null; }
     const p = people.get(idOf(id));
     return p && shot !== 'home' ? project(tmp2.copy(p.v.root.position).setY(p.v.root.position.y + (p.v.goal.out ? 0.9 : 1.98)), 0.5) : null;
   }
@@ -392,7 +417,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   let canWalk = false;
   let onTap = null;
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const pd = (e) => { down = { x: e.clientX, y: e.clientY, yaw: drag.yaw, pitch: drag.pitch, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); };
+  const pd = (e) => { touchedAt = performance.now(); down = { x: e.clientX, y: e.clientY, yaw: drag.yaw, pitch: drag.pitch, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); };
   const pm = (e) => {
     if (!down || e.pointerId !== down.id) return;
     const dx = e.clientX - down.x;
@@ -426,8 +451,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   canvas.addEventListener('pointerup', pu);
   canvas.addEventListener('pointercancel', pu);
 
-  if (loop) raf = requestAnimationFrame((n) => { last = n; frame(n); });
-  else resize();
+  resize();
+  if (loop) raf = requestAnimationFrame(pump);
 
   return {
     frame, anchorOf, headOf, targetAt, setShot, glance, renderer,
@@ -435,13 +460,15 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     get flying() { return !!flight; },
     onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onTap(fn) { onTap = fn; },
-    setInset(v) { if (v.top !== inset.top || v.bottom !== inset.bottom) { inset = v; fit(); } },
+    setInset(v) { if (v.top !== inset.top || v.bottom !== inset.bottom || v.side !== inset.side) { inset = v; fit(); } },
     setWalkable(v) { canWalk = v; if (!v && shot === 'walk') setShot('ring'); },
     setSky(name, instant) {
       target = toEnv(theme.phases[name] ?? theme.phases.dusk);
       if (instant) Object.assign(env, toEnv(theme.phases[name]));
     },
     setStones(v) { stonesOn = v; },
+    /** 有面板蓋住場景時少畫幾格，省電也不發燙 */
+    setCalm(v) { calm = v; },
     setPlayers(list, me) {
       const ids = list.map((p) => p.id);
       if (meId === me && ids.join() === order.join()) return;

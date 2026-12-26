@@ -9,6 +9,7 @@ import { ROLES } from '../shared/roles.js';
 export const html = htm.bind(h);
 
 const EXTRA = {
+  voice: '<path d="M12 27v10M22 18v28M32 11v42M42 20v24M52 27v10" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>',
   bot: '<rect x="14" y="22" width="36" height="28" rx="12" fill="currentColor"/><path d="M32 22v-9" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="11" r="5" fill="currentColor"/><circle cx="25" cy="35" r="4.5" fill="var(--ev-cut)"/><circle cx="39" cy="35" r="4.5" fill="var(--ev-cut)"/>',
   camera: '<rect x="8" y="18" width="34" height="29" rx="9" fill="currentColor"/><path d="M45 29l9-6c2-1 4 0 4 2v16c0 2-2 3-4 2l-9-6z" fill="currentColor"/>',
   cameraOff: '<rect x="8" y="18" width="34" height="29" rx="9" fill="currentColor"/><path d="M45 29l9-6c2-1 4 0 4 2v16c0 2-2 3-4 2l-9-6z" fill="currentColor"/><path d="M12 10l42 45" stroke="var(--ev-cut)" stroke-width="11" stroke-linecap="round"/><path d="M12 10l42 45" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',

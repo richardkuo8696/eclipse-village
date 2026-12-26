@@ -19,6 +19,7 @@ export function createUI({ root, dispatch }) {
   let state = null;
   let prev = {};
   let peeking = false;
+  let peeked = null; // 這一拍已經看過要做什麼
   let picked = [];
   // 結果畫面自己的進度：看票 → 出局 → 換回真相 → 勝利
   let act = 0;
@@ -36,8 +37,8 @@ export function createUI({ root, dispatch }) {
   });
   const peek = createPeek({
     layer: touch, anchorOf,
-    onOpen() { peeking = true; draw(); },
-    onClose(ms) { peeking = false; if (ms > 350) coach.done('peek'); draw(); },
+    onOpen() { peeking = true; peeked = prev.step; draw(); },
+    onClose(ms) { peeking = false; if (ms > 350) { coach.done('peek'); coach.done('task'); } draw(); },
   });
   const coach = createCoach({ layer: touch, anchorOf });
 
@@ -76,7 +77,7 @@ export function createUI({ root, dispatch }) {
       scene.lookAt(p.id, p.point ?? (speaker !== p.id ? speaker : null));
     }
   }
-  const won = (id) => { const r = state.view.result; return r?.winners.includes(ROLES[r.final[id]]?.team); };
+  const won = (id) => { const r = state.view.result; return r?.winnerIds?.includes(id) ?? r?.winners.includes(ROLES[r.final[id]]?.team); };
   /** 剛剛用文字說話的人，讓人物動嘴巴 */
   const talking = () => {
     const l = state?.view?.log?.at(-1) ?? state?.lobbyLog?.at(-1);
@@ -114,16 +115,20 @@ export function createUI({ root, dispatch }) {
       if ((phase === 'night' || phase === 'dawn') && !scene.flying) scene.glance();
       if (prev.phase === 'result') list.forEach((p) => scene.setRole(p.id, null));
       if (phase === 'result') results(v); else { actTimers.forEach(clearTimeout); act = 0; }
-      scene.setInset({
-        lobby: { top: 0.2, bottom: 0.27 }, vote: { top: 0.18, bottom: 0.24 }, result: { top: 0.27, bottom: 0.21 },
-      }[phase] ?? { top: 0.19, bottom: 0.24 });
     }
+    // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
+    const H = innerHeight;
+    const flat = H <= 500; // 橫拿手機時按鈕在兩側
+    scene.setInset({ top: (flat ? (phase === 'result' ? 118 : 62) : phase === 'result' ? 230 : 150) / H, bottom: (flat ? 8 : (phase === 'night' || phase === 'vote' ? 112 : 172) + (H <= 700 && innerWidth < H && (phase === 'day' || phase === 'lobby') ? 52 : 0)) / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
     const prompt = (phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote' ? v.prompt : null;
     const turn = `${phase}:${v?.step?.index ?? 0}`;
-    picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf });
+    // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
+    const decoys = prompt && phase === 'night'
+      ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
+    picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
     // 按住自己看身分。所有人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
@@ -131,7 +136,8 @@ export function createUI({ root, dispatch }) {
     if (canPeek) peek.show(self, '按住看自己的身分'); else { peek.hide(); peeking = false; }
 
     if (phase === 'deal' || v?.step?.kind === 'open' || v?.step?.kind === 'vision') coach.hint('peek', self, 'hold');
-    else if (prompt && !prompt.done) coach.hint('pick', prompt.targets.filter((t) => t !== 'peace'), 'tap');
+    else if (phase === 'night' && prompt && !prompt.done && peeked !== turn && !picked.length) coach.hint('task', self, 'hold');
+    else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
     else if (phase === 'day') coach.hint('point', v.players.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'tap');
     else coach.clear();
     root.dataset.phase = phase;

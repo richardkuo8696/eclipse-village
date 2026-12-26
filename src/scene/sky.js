@@ -154,7 +154,7 @@ export function createFire(theme) {
 
   return {
     group,
-    update(t, s, px) {
+    update(t, s, px, halo = 1) {
       time.value = t;
       cool.value = s.fireCool;
       power.value = s.fire;
@@ -162,7 +162,7 @@ export function createFire(theme) {
       light.color.lerpColors(warm, cold, s.fireCool);
       light.intensity = 26 * s.fire * fl * (0.35 + 0.65 * Math.min(1, s.stars + s.eclipse + s.glow * 0.6));
       glow.material.uniforms.c.value.copy(light.color);
-      glow.material.uniforms.k.value = 0.34 * s.fire * fl * (0.3 + 0.7 * Math.min(1, s.glow));
+      glow.material.uniforms.k.value = 0.34 * halo * s.fire * fl * (0.3 + 0.7 * Math.min(1, s.glow));
       sparks.material.uniforms.px.value = px;
     },
   };
