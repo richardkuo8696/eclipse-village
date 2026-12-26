@@ -292,7 +292,7 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
         // 泡泡再高也不會跑出畫面上緣
         const y = Math.max(a.y, el.firstElementChild.offsetHeight * s + 4);
         el.style.transform = `translate(${x}px, ${y}px)`;
-        el.style.zIndex = Math.round(a.y);
+        el.style.zIndex = Math.round(a.y) + (el.classList.contains('heal') ? 2000 : el.classList.contains('gone') ? 0 : 1000);
         el.style.setProperty('--s', s);
       }
     };
@@ -312,11 +312,14 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
     const far = audience && p.id !== me && phase === 'day' && !audience.includes(p.id);
     const talk = (state.voice.levels[p.id] ?? 0) > 0.12;
     const gone = down(p);
+    // 女巫：藥水寫在名牌上，人擠在一起時也不會看成隔壁的人。同桌時旁人看得到，所以不寫
+    const q = phase === 'night' && !state.room.together && v.prompt?.ability === 'potion' && !v.prompt.done && v.prompt.targets.includes(`p:${p.id}`) ? v.prompt : null;
+    const potion = q && (q.heal && q.victim === `p:${p.id}` ? 'heal' : 'poison');
     // 查過的人、同伴，或出局後看到的身分。同桌時旁人看得到畫面，所以不寫，改在「我是誰」裡看
     const secret = !gone && p.id !== me && !state.room.together && (v?.me.out && p.known ? roleName(p.known) : p.side ? (p.side === 'wolf' ? '狼人' : '好人') : p.known && ROLES[p.known]?.team === 'wolf' ? '同伴' : null);
-    return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''} ${gone ? 'gone' : ''}`} data-id=${p.id} key=${p.id}>
+    return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''} ${gone ? 'gone' : ''} ${potion ?? ''}`} data-id=${p.id} key=${p.id}>
       <div class="stack">
-        ${fresh && phase !== 'result' && html`<div class="bub"><b style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}</b>${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
+        ${fresh && phase !== 'result' && phase !== 'night' && html`<div class="bub"><b style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}</b>${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
         ${phase === 'result' && act >= 2 && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
         ${phase !== 'result' && (gone || secret) ? html`<div class="marks"><span class=${`mark ${gone ? 'dead' : 'know'}`}>${gone ? `出局・${roleName(p.out.role)}` : secret}</span></div>` : null}
@@ -325,7 +328,7 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
           ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
           ${p.silenced && html`<span class="mark"><${Icon} name="micOff" /></span>`}
         </div>` : null}
-        <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</div>
+        <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>${potion && html`<${Icon} name=${potion} />`}${potion === 'heal' ? `救${p.name}` : p.id === me ? '你' : p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</div>
       </div>
     </div>`;
   })}</div>

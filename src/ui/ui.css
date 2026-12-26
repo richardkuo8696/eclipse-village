@@ -190,6 +190,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .nm .ic { font-size: 14px; color: #ffe9ae; }
 .tag.me .nm { box-shadow: 0 0 0 2.5px #fff3d2, 0 2px 5px rgb(6 10 46 / .35); }
 .mark.dead { background: #2a2433; color: #f3c9c4; font-size: 13px; height: 24px; } .mark.know { font-size: 14px; height: 26px; border: 1.5px dashed currentColor; }
+.tag.heal .nm { background: #0d7f63; box-shadow: 0 0 0 2.5px #baffe6; font-size: 17px; --ev-cut: #0d7f63; } .tag.heal .ic { font-size: 20px; color: #fff; }
 .tag.gone .nm { opacity: .75; filter: grayscale(.8); }
 .top.away { visibility: hidden; } @media (max-width: 360px) { .roster .when { font-size: 9px !important; } } .roster .when { white-space: nowrap; color: var(--ev-silver); font-size: 11px; }
 .tag.far { opacity: .3; } .tag.lost { filter: grayscale(1); opacity: .6; }

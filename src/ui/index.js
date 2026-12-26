@@ -151,9 +151,6 @@ export function createUI({ root, dispatch }) {
   const coach = createCoach({ layer: touch, anchorOf });
   const guide = createCoach({ layer: over, anchorOf }); // 指著按鈕的手，要畫在按鈕上面
 
-  /** 女巫的光圈上放藥水圖示：點被咬的人是解藥，點別人是毒藥 */
-  const potions = (q) => (q?.ability === 'potion' ? Object.fromEntries(q.targets.map((t) => [t, t === q.victim && q.heal ? 'heal' : 'poison'])) : null);
-
   const nameOf = (t) => {
     if (t === 'peace') return '今天不投任何人';
     if (t?.startsWith('c:')) return `月石 ${+t.slice(2) + 1}`;
@@ -279,7 +276,7 @@ export function createUI({ root, dispatch }) {
     // 同桌時每個人看到的光圈都一樣，旁人從光圈位置猜不出角色。遠端和自己玩只亮真的能點的
     const decoys = prompt && phase === 'night' && room.together
       ? [...list.filter((p) => p.id !== v.me.id && !p.out).map((p) => `p:${p.id}`), ...(v.long ? [] : ['c:0', 'c:1', 'c:2'])].filter((t) => !prompt.targets.includes(t)) : [];
-    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys, icons: room?.together ? null : potions(prompt) });
+    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
     // 同桌玩時也可以按住自己看身分，每個人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
@@ -288,7 +285,7 @@ export function createUI({ root, dispatch }) {
     touch.hidden = cardOpen();
 
     if (cine || cardOpen()) coach.clear();
-    else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
+    else if (prompt && !prompt.done) coach.hint('pick', (prompt.heal && !room.together ? [prompt.victim] : [...prompt.targets, ...decoys]).filter((t) => t !== 'peace').sort(), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
     root.classList.toggle('has-card', cardOpen());

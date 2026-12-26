@@ -92,10 +92,9 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
    * targets 目標代號陣列，labelOf(target) 給螢幕閱讀器的名字，count 要點幾個，
    * canSkip 顯示「睡覺」按鈕，live 用於投票：點了立刻生效，可以一直改，
    * text 是下方的一句說明，請用 PICK_TEXT，每個人都要相同，
-   * icons 是光圈上的小圖示 { 目標: 圖示代號 }，只能用在別人看不到畫面的時候，
    * decoys 是點不了的目標：光圈長得一樣，點了只有漣漪和輕晃，讓每個人的畫面相同
    */
-  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], decoys = [], text = '', labelOf = String, icons = null }) {
+  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], decoys = [], text = '', labelOf = String }) {
     hide();
     opt = { count, live, done, decoys: new Set(decoys.filter((id) => !targets.includes(id))) };
     picked = [...selected];
@@ -109,7 +108,7 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
         dock.append(b);
       } else {
         b = document.createElement('button');
-        b.type = 'button'; b.className = 'ev-target'; b.innerHTML = RING + (icons?.[id] ? `<span class="badge">${icon(icons[id])}</span>` : '');
+        b.type = 'button'; b.className = 'ev-target'; b.innerHTML = RING;
         b.setAttribute('aria-label', labelOf(id));
         if (opt.decoys.has(id)) b.setAttribute('aria-disabled', 'true');
         b.addEventListener('click', () => choose(id));
@@ -138,11 +137,11 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
    * 每次畫面更新都可以呼叫。turn 是這一輪的代號（例如 `night:1`），換了才會重畫。
    * prompt 直接用引擎的 view.prompt；null 就收起來。
    */
-  function update({ prompt, turn, live = false, labelOf, selected, decoys = [], text, icons }) {
+  function update({ prompt, turn, live = false, labelOf, selected, decoys = [], text }) {
     if (!prompt) { if (opt) hide(); return; }
     const next = `${turn}|${prompt.targets.join()}|${decoys.join()}`;
     if (next === key) { if (prompt.done && !live) { opt.done = true; since = 0; } return; }
-    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected, decoys, text, icons });
+    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected, decoys, text });
     key = next;
   }
   return { show, update, hide, destroy() { hide(); root.remove(); }, get active() { return !!opt && !opt.done; } };
