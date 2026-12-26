@@ -91,7 +91,7 @@ export function knownLines(v) {
 const secretOf = ([title, ...lines], extra = {}) => ({ title, lines, ...extra });
 
 /**
- * @param last  { ability, target, beat }：這位玩家在這一拍選了誰。可用 trackPick 取得
+ * @param last  不傳也可以，引擎的 prompt.did 會說明剛才做了什麼。{ ability, target, beat }：這位玩家在這一拍選了誰。可用 trackPick 取得
  * 回傳 { mode, key, headline, title, lines, secret, button }。
  * headline 是 'secret' 或 'public'：直接顯示時哪一句用最大的字。
  * mode card：停下來看，按 button 才往下。mode banner：不擋畫面，直接操作。
@@ -108,7 +108,7 @@ export function stepFor(v, { solo = false, last = null } = {}) {
 
   if (v.phase === 'night' && v.step.kind === 'open') {
     const news = v.reveals?.map((r) => newsLine(r, v)).find(Boolean);
-    return card('天黑了', [`每個人都要點 ${v.step.total} 次`, '你點誰，別人不會知道'], secretOf(news ?? [identity(v).title, ROLES[v.me.role].line]), '開始點');
+    return card('天黑了', [`今晚每個人要點 ${v.step.total} 次`, '你點誰，別人不會知道'], secretOf(news ?? [identity(v).title, ROLES[v.me.role].line]), '開始點');
   }
   if (v.phase === 'night' && v.step.kind === 'tap') {
     if (v.prompt?.done) return banner('選好了', [solo ? '馬上看結果' : '等其他人選完']);
@@ -118,7 +118,7 @@ export function stepFor(v, { solo = false, last = null } = {}) {
   if (v.phase === 'night') {
     const r = v.reveals?.findLast((x) => x.step === v.step.index + 1 && x.kind !== 'crow');
     const news = r && newsLine(r, v);
-    const own = last && last.beat === v.step.index ? last : {};
+    const own = v.prompt?.did ? { ability: v.prompt.did, target: v.prompt.picked?.[0] } : last?.beat === v.step.index ? last : {};
     return card('剛才的結果', [], secretOf(news ?? afterPick(own.ability, own.target, v.step.index, v), news ? { targets: r.targets, roles: r.roles } : {}), more > 1 ? '下一次' : '天亮');
   }
   if (v.phase === 'dawn') {
