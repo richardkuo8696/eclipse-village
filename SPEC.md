@@ -1,6 +1,6 @@
 # 月蝕村共用規格
 
-原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，名稱、角色、美術、文字、音效全部自己做，不使用任何市售桌遊的名稱、插圖或規則書文字。
+原創遊戲。玩法是「一個夜晚、身分會被換走、天亮投票」，遊戲名稱、美術、說明文字、音效全部自己做，不使用任何市售桌遊的插圖或規則書文字。
 
 產品原則（來自 Richard）：
 - 像走進一座真實有立體感的 3D 卡通村莊，不是坐在牌桌前看牌。不要方塊積木感。
@@ -46,7 +46,7 @@
 
 角色與名稱、能力短句在 [`src/shared/roles.js`](src/shared/roles.js)，月相在 [`src/shared/moons.js`](src/shared/moons.js)。畫面上的名稱一律從這裡讀，不要各自寫死。
 
-命名原則：狼人、村民、獵人、預言家、盜賊是這個類型通用的詞，直接使用，讓玩過的人一看就懂。其餘角色用我們自己的名字，不整套照搬任何市售桌遊的角色名單。
+命名原則：經典角色的名稱依 Richard 指定，必須和《一夜終極狼人》繁體中文版一模一樣：狼人、爪牙（`minion`）、預言家（`seer`）、強盜（`thief`）、搗蛋鬼（`trickster`）、酒鬼（`drunk`）、失眠者（`insomniac`）、守夜人（`twins`）、獵人、村民、皮匠（`scapegoat`）。噤聲狼、聽鐘人、煉金師、報曉雞、鎮長是我們新增的角色。
 
 - 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor`
 - 陣營：`village wolf scapegoat`
