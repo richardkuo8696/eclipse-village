@@ -176,7 +176,8 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const top = 1 - inset.top * 2;
     const bot = -1 + inset.bottom * 2;
     const v = V();
-    for (let d = 6; d < 40; d += 0.25) {
+    // 從所有人都在鏡頭前面的距離開始找
+    for (let d = 3 + Math.max(...pts.map((p) => p.z)) / Math.cos(pitch); d < 40; d += 0.25) {
       let ty = 0.6;
       for (let k = 0; k < 5; k++) {
         probe.position.set(0, ty + Math.sin(pitch) * d, Math.cos(pitch) * d);

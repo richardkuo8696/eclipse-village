@@ -23,6 +23,7 @@ export function createUI({ root, dispatch }) {
   const sfx = (name) => dispatch({ type: 'sfx', name });
   hud.addEventListener('click', (e) => {
     const b = e.target.closest('button');
+    if (b?.dataset.guide === 'tell' || b?.dataset.guide === 'ready') guide.done(b.dataset.guide);
     if (b) sfx(b.matches('.x, .shade') ? 'cancel' : b.matches('.go, .main, .yes') ? 'confirm' : 'click');
   });
   touch.addEventListener('click', (e) => { if (e.target.closest('.ev-target')) sfx('tap'); });
@@ -53,7 +54,9 @@ export function createUI({ root, dispatch }) {
     sync(); draw();
   }
 
+  let covered = false; // 有面板蓋著畫面
   let talkTo = null; // 討論時走去找誰
+  const onSheet = (on) => { covered = on; if (on) guide.clear(); else draw(); };
   const talk = (id) => { talkTo = id; draw(); };
 
   const send = (action) => dispatch({ type: 'act', action });
@@ -88,6 +91,7 @@ export function createUI({ root, dispatch }) {
     onClose: closeCard,
   });
   const coach = createCoach({ layer: touch, anchorOf });
+  const guide = createCoach({ layer: over, anchorOf }); // 指著按鈕的手，要畫在按鈕上面
 
   const nameOf = (t) => {
     if (t === 'peace') return '今天不投任何人';
@@ -103,7 +107,6 @@ export function createUI({ root, dispatch }) {
     if (id === v.me.id) return false;
     if (v.players.find((p) => p.id === v.me.id)?.point !== id) send({ type: 'point', target: id });
     talk(id);
-    coach.done('point');
     return true;
   });
 
@@ -140,7 +143,7 @@ export function createUI({ root, dispatch }) {
     actTimers = [];
     act = 0;
     const swaps = v.result.swaps?.length ?? 0;
-    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) visit({}); if (n === 3) play('win'); people(); draw(); }, ms));
+    const at = (ms, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) visit({}); if (n === 3) { scene.setStones(false); play('win'); } people(); draw(); }, ms));
     // 大家同時走到自己投的人身邊，之前不會看到誰投誰
     visit(v.result.votes);
     at(2200, 1);
@@ -179,10 +182,10 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : 228;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? 262 : 228;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 270 : phase === 'day' && !wide ? 270 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
-    scene.setStones(phase === 'night' || phase === 'result');
+    scene.setStones(phase === 'night' || (phase === 'result' && act < 3));
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
     const prompt = !cine && ((phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote') && !cardOpen() ? v.prompt : null;
@@ -200,7 +203,6 @@ export function createUI({ root, dispatch }) {
 
     if (cine || cardOpen()) coach.clear();
     else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
-    else if (phase === 'day') coach.hint('point', v.players.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
     root.classList.toggle('has-card', cardOpen());
@@ -209,7 +211,12 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} skip=${endCine} talkTo=${talkTo} talk=${talk} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} skip=${endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
+    // 白天指著下一步：先「告訴大家」，說過了指「去投票」
+    const v = state.view;
+    const me = v?.players.find((p) => p.id === v.me.id);
+    const b = v?.phase === 'day' && !me?.ready && !talkTo && !covered && (hud.querySelector('[data-guide=tell]') ?? hud.querySelector('[data-guide=ready]'));
+    if (b) guide.hint(b.dataset.guide, b); else guide.clear();
   }
 
   // 文字說完後嘴巴要停，定時補一次
@@ -224,7 +231,7 @@ export function createUI({ root, dispatch }) {
       clearInterval(beat);
       clearTimeout(cineTimer);
       actTimers.forEach(clearTimeout);
-      picker.destroy(); peek.destroy(); coach.destroy();
+      picker.destroy(); peek.destroy(); coach.destroy(); guide.destroy();
       mount(null, hud);
       scene.destroy();
     },
