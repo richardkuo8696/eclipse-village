@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
 import { openBook, identity, knownLines } from '../guide/index.js';
-import { MODES } from '../engine/index.js';
+import { DEFAULT_MODE, MIN_PLAYERS, MODES } from '../engine/index.js';
 import { claimText } from '../engine/speech.js';
 import { MOONS } from '../shared/moons.js';
 import { ROLES, ROLE_IDS, TEAMS, MAX_ROLE_NAME, defaultRoleName } from '../shared/roles.js';
 import { html, Icon, Btn, Face, roleName } from './dom.js';
-import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine } from './explain.js';
+import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine, nightOrder, orderTip } from './explain.js';
 
 export function App(p) {
   const { state } = p;
@@ -39,6 +39,18 @@ function Toast({ text, at }) {
 }
 
 const SOLO_MINUTES = [5, 3];
+/** 房間現在會玩的玩法。人數不合時開局會改用預設玩法，畫面照實顯示 */
+function modeNow(id, n) {
+  const m = MODES[id];
+  return m && Math.max(n, MIN_PLAYERS) >= m.minPlayers && n <= m.maxPlayers ? id : DEFAULT_MODE;
+}
+/** 所有玩法，一個一格。n 是目前人數，不給就全部都能選 */
+function Modes({ value, n = Infinity, pick }) {
+  return html`<div class="tiles">${Object.entries(MODES).map(([id, m]) => {
+    const few = Math.max(n, MIN_PLAYERS) < m.minPlayers;
+    return html`<button type="button" class=${`tile wide ${value === id ? 'on' : ''}`} data-mode=${id} aria-pressed=${value === id} disabled=${few} onClick=${() => pick(id)}><b>${m.name}</b><small>${few ? `要 ${m.minPlayers} 人以上` : m.line}</small></button>`;
+  })}</div>`;
+}
 /** 還沒玩完過第一局。鍵值由 src/app/main.js 寫入 */
 function firstTime() {
   try { return localStorage.getItem('eclipse-village:lesson-done') === null; } catch { return true; }
@@ -91,11 +103,25 @@ function Home({ state, dispatch }) {
           </div>`}
     </div>
     <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
-    ${solo && html`<${Sheet} label="討論時間" close=${() => setSolo(false)} class="setup">
-      <h3>白天要討論多久？<small>想好了可以提早投票</small></h3>
-      <div class="pair">${SOLO_MINUTES.map((n) => html`<button type="button" class=${`tile minutes ${n === (state.profile?.minutes ?? 5) ? "on" : ""}`} data-guide=${`solo-${n}`} onClick=${() => dispatch({ type: 'solo', name: name.trim(), minutes: n })}><b>${n} 分鐘</b><small>${n === 5 ? '慢慢想，第一次玩選這個' : '玩快一點'}</small></button>`)}</div>
-    </${Sheet}>`}
+    ${solo && html`<${Solo} state=${state} dispatch=${dispatch} name=${name.trim()} close=${() => setSolo(false)} />`}
   </div>`;
+}
+
+/** 自己玩：上面選玩法，下面按討論時間就開始 */
+function Solo({ state, dispatch, name, close }) {
+  const saved = state.profile ?? {};
+  const [mode, setMode] = useState(Object.hasOwn(MODES, saved.mode ?? '') ? saved.mode : DEFAULT_MODE);
+  const start = (minutes) => dispatch({ type: 'solo', name, mode, ...(minutes && { minutes }) });
+  return html`<${Sheet} label="自己玩" close=${close} class="setup modes solo-setup">
+    <h3>選玩法</h3>
+    <${Modes} value=${mode} pick=${setMode} />
+    <div class="solo-go">
+      <h3>${mode === 'blitz' ? '討論 1 分鐘' : '討論多久？按了就開始'}</h3>
+      ${mode === 'blitz'
+        ? html`<button type="button" class="start" data-guide="solo-5" onClick=${() => start()}><${Icon} name="play" />開始</button>`
+        : html`<div class="pair">${SOLO_MINUTES.map((n) => html`<button type="button" class="start" data-guide=${`solo-${n}`} onClick=${() => start(n)}><${Icon} name="play" />${n} 分鐘</button>`)}</div>`}
+    </div>
+  </${Sheet}>`;
 }
 
 // ── 等人 ───────────────────────────────────────────
@@ -104,6 +130,7 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
   const bot = room.players.find((p) => p.id === kick);
   const host = room.hostId === room.me;
   const enough = room.players.length >= 3;
+  const mode = MODES[modeNow(room.mode, room.players.length)];
   const invite = async () => {
     if (matchMedia('(pointer: coarse)').matches && navigator.share && !room.together) {
       try { await navigator.share({ title: '月蝕村', url: room.invite }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -113,7 +140,12 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
   return html`
     <div class="top">
       <${Btn} name="close" label="離開" show size="sm" onClick=${() => dispatch({ type: 'leave' })} />
-      ${room.code && html`<button type="button" class="code" onClick=${() => setSheet('invite')} aria-label=${`房號 ${room.code}，開啟邀請`}>${room.code}</button>`}
+      <div class="room-head">
+        ${room.code && html`<button type="button" class="code" onClick=${() => setSheet('invite')} aria-label=${`房號 ${room.code}，開啟邀請`}>${room.code}</button>`}
+        ${host
+          ? html`<button type="button" class="mode-now" aria-label=${`玩法：${mode.name}，點一下更換`} onClick=${() => setSheet('mode')}><span>玩法</span><b>${mode.name}</b><em>更換</em></button>`
+          : html`<p class="mode-now"><span>玩法</span><b>${mode.name}</b></p>`}
+      </div>
       ${host ? html`<${Btn} name="gear" label="設定" show size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
     </div>
     <${Line} text=${lobbyLine(room)} />
@@ -139,6 +171,10 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
       <${Cam} state=${state} dispatch=${dispatch} />
     </div>
     ${sheet === 'invite' && html`<${Invite} room=${room} close=${() => setSheet(null)} />`}
+    ${sheet === 'mode' && host && html`<${Sheet} label="選玩法" close=${() => setSheet(null)} class="setup modes">
+      <h3>選玩法<small>點一個就換好</small></h3>
+      <${Modes} value=${mode.id} n=${room.players.length} pick=${(id) => { dispatch({ type: 'settings', mode: id }); setSheet(null); }} />
+    </${Sheet}>`}
     ${sheet === 'setup' && html`<${Setup} room=${room} dispatch=${dispatch} close=${() => setSheet(null)} />`}`;
 }
 
@@ -205,19 +241,16 @@ function Setup({ room, dispatch, close }) {
   const [naming, setNaming] = useState(false);
   const n = room.players.length;
   const set = (patch) => dispatch({ type: 'settings', mode: room.mode, moon: room.moon, together: room.together, ...patch });
-  const modes = Object.entries(MODES).filter(([, m]) => n >= m.minPlayers && n <= m.maxPlayers);
   if (naming) return html`<${Sheet} label="角色稱呼" close=${close} class="setup"><${Names} room=${room} dispatch=${dispatch} back=${() => setNaming(false)} /></${Sheet}>`;
   return html`<${Sheet} label="設定" close=${close} class="setup">
     <div class="pair">
       ${[[true, 'table', '同桌', '坐在一起，各拿手機'], [false, 'apart', '遠端', '各在各家，用語音聊']].map(([v, i, t, d]) => html`<button type="button" class=${`tile ${!!room.together === v ? 'on' : ''}`} aria-pressed=${!!room.together === v} onClick=${() => set({ together: v })}><${Icon} name=${i} /><b>${t}</b><small>${d}</small></button>`)}
     </div>
-    ${modes.length > 0 && html`<h3>玩法</h3><div class="tiles">
-      ${modes.map(([id, m], i) => { const on = room.mode ? room.mode === id : i === 0;
-        return html`<button type="button" class=${`tile wide ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set({ mode: id })}><b>${m.name}</b><small>${m.line}</small></button>`; })}
-    </div>`}
+    <h3>玩法<small>${n < MIN_PLAYERS ? '可以先選，滿 3 人就能開始' : ''}</small></h3>
+    <${Modes} value=${modeNow(room.mode, n)} n=${n} pick=${(mode) => set({ mode })} />
     <h3>今晚的月亮<small>${MOONS[room.moon]?.line ?? '每一局隨機出現不同的事'}</small></h3>
     <div class="moons">
-      ${['random', ...Object.keys(MOONS)].map((id) => { const m = MOONS[id]; return html`<button type="button" class=${`tile ${room.moon === id ? 'on' : ''}`} aria-pressed=${room.moon === id} disabled=${m && n < m.minPlayers} onClick=${() => set({ moon: id })}><${Icon} name=${m ? id : 'dice'} /><b>${m?.name ?? '隨機'}</b></button>`; })}
+      ${['random', ...Object.keys(MOONS)].map((id) => { const m = MOONS[id]; return html`<button type="button" class=${`tile ${room.moon === id ? 'on' : ''}`} aria-pressed=${room.moon === id} disabled=${m && Math.max(n, MIN_PLAYERS) < m.minPlayers} onClick=${() => set({ moon: id })}><${Icon} name=${m ? id : 'dice'} /><b>${m?.name ?? '隨機'}</b>${m && Math.max(n, MIN_PLAYERS) < m.minPlayers && html`<small>要 ${m.minPlayers} 人以上</small>`}</button>`; })}
     </div>
     <button type="button" class="tile row-tile" onClick=${() => setNaming(true)}><${Icon} name="person" /><b>改角色稱呼</b></button>
   </${Sheet}>`;
@@ -363,11 +396,13 @@ function Game(p) {
         <${Hold} state=${state} dispatch=${dispatch} size="sm" show off=${hush} />`}
       <${Cam} state=${state} dispatch=${dispatch} />
     </div>`}
+    ${(phase === 'day' || phase === 'vote') && !quiet && html`<${Btn} name="sleep" label="夜晚順序" show size="sm" class="order-btn" guide="order" onClick=${() => setSheet('order')} />`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
     ${peeking && !p.card && html`${!together && html`<div class="shade" onClick=${() => p.hold(false)}></div>`}<div class="peek info" onClick=${() => !together && p.hold(false)}>
       <${Identity} v=${v} />
       ${together && step?.headline === 'secret' && step.secret ? html`<h4>現在要做</h4><${Secret} s=${step.secret} nameOf=${p.nameOf} scene=${scene} />` : html`<h4>你知道的事</h4><${Secret} s=${{ title: '', lines: knownLines(v).length ? knownLines(v) : ['還沒有查到線索'] }} nameOf=${p.nameOf} scene=${scene} />`}
       ${!together && html`<button type="button" class="go">關上</button>`}</div>`}
+    ${p.sheet === 'order' && html`<${Order} v=${v} close=${() => setSheet(null)} />`}
     ${p.sheet === 'roles' && html`<${Book} v=${v} over=${p.over} scene=${scene} close=${() => setSheet(null)} />`}`;
 }
 /** 上方的說明：第一行要做什麼，第二行補充 */
@@ -494,6 +529,21 @@ function Who({ hold, big, seen }) {
 }
 
 /** 圖示說明書：公開資訊，每個人看到的都一樣 */
+/** 夜晚誰先誰後，討論時拿來推理。所有人看到的內容相同 */
+function Order({ v, close }) {
+  const { steps, idle } = nightOrder(v.deck, v.moon);
+  return html`<${Sheet} label="夜晚順序" close=${close} class="setup modes order">
+    <h3>夜晚順序</h3>
+    <p class="order-tip">大家同時點，但照這個順序算。${orderTip(v.deck, v.moon)}</p>
+    <ol>${steps.map((s) => html`<li class=${s.swap ? 'swap' : ''}>
+      <span class="faces">${s.moon ? html`<${Icon} name=${s.moon} />` : s.roles.map((id) => html`<${Face} role=${id} />`)}</span>
+      <p><b>${s.moon ? MOONS[s.moon].name : s.roles.map(roleName).join('、')}</b>${s.swap && html`<em>會換身分</em>`}<small>${s.text}</small></p>
+    </li>`)}</ol>
+    ${idle.length > 0 && html`<p class="order-tip">${idle.map(roleName).join('、')}：晚上不會影響身分。</p>`}
+    <p class="order-tip">列出的角色可能沒人拿到，牌在中間。</p>
+  </${Sheet}>`;
+}
+
 function Book({ v, over, scene, close }) {
   useEffect(() => {
     scene.setCalm(true);

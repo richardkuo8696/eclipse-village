@@ -195,7 +195,7 @@ state = {
 dispatch 事件：
 
 ```js
-{ type: 'solo', name, minutes? }    // 立刻和電腦玩。minutes 是討論時間 3 或 5，會記在 state.profile.minutes
+{ type: 'solo', name, minutes?, mode? }    // 立刻和電腦玩。mode 是玩法，會記在 state.profile.mode，閃電夜固定討論 1 分鐘。minutes 是討論時間 3 或 5，會記在 state.profile.minutes
 { type: 'create', name } { type: 'join', name, code } { type: 'leave' } { type: 'retry' }
 { type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'roleNames', names: { [roleId]: string } }   // 房主自訂稱呼，整份送出，空白代表預設
 { type: 'start' } { type: 'again' }

@@ -8,7 +8,7 @@ import * as net from '../net/index.js';
 import { createAudio } from '../audio/index.js';
 import { watchForUpdate } from './update.js';
 import { createStore } from '../shared/emitter.js';
-import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
+import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS, MODES } from '../engine/index.js';
 import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
 import { createHost, commsFrom } from './host.js';
 
@@ -67,7 +67,7 @@ const roster = () => solo ?? room?.players ?? [];
 const nextBotName = () => BOT_NAMES.find((name) => !roster().some((p) => p.name === name)) ?? '村民';
 
 function describeRoom() {
-  if (solo) return { code: null, me: solo[0].id, hostId: solo[0].id, players: solo.map((p) => ({ ...p, connected: true })), ...setup };
+  if (solo) return { code: null, me: solo[0].id, hostId: solo[0].id, players: solo.map((p) => ({ ...p, connected: true })), ...setup, mode: soloMode() };
   if (!room?.me) return null; // 剛連上、還沒拿到自己的座位
   return {
     code: room.code,
@@ -114,8 +114,8 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  const pacing = solo ? { pace: 'wait', talk: soloMinutes() * 60, lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
-  host.start({ players, mode: setup.mode, moon: setup.moon, ...pacing });
+  const pacing = solo ? { pace: 'wait', talk: soloMode() === 'blitz' ? 60 : soloMinutes() * 60, lesson: lessonDone() ? undefined : solo[0].id } : { pace: 'timed' };
+  host.start({ players, mode: solo ? soloMode() : setup.mode, moon: solo ? 'random' : setup.moon, ...pacing });
 }
 
 // 這台裝置第一次「自己玩」會邊玩邊教，玩到結果才算學完
@@ -134,11 +134,18 @@ function soloMinutes() {
   return SOLO_MINUTES.includes(minutes) ? minutes : 5;
 }
 
+// 自己玩的玩法記在這台裝置。第一局教學固定用預設玩法
+function soloMode() {
+  const { mode } = store.get().profile;
+  return lessonDone() && Object.hasOwn(MODES, mode ?? '') ? mode : DEFAULT_MODE;
+}
+
 function startSolo() {
   leave();
   const name = store.get().profile.name || '你';
   solo = [{ id: 'me', name, isBot: false }];
-  for (let i = 0; i < SOLO_BOTS; i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true });
+  const bots = Math.max(SOLO_BOTS, MODES[soloMode()].minPlayers - 1);
+  for (let i = 0; i < bots; i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true });
   makeHost(() => Date.now());
   refreshRoom();
   begin();
@@ -237,9 +244,10 @@ async function setCamera(on) {
 }
 
 const handlers = {
-  solo: ({ name, minutes }) => {
+  solo: ({ name, minutes, mode }) => {
     if (name) saveProfile({ name });
     if (SOLO_MINUTES.includes(minutes)) saveProfile({ minutes });
+    if (Object.hasOwn(MODES, mode ?? '')) saveProfile({ mode });
     startSolo();
   },
   create: ({ name }) => enter(() => net.createRoom({ name, peerOptions }), name),

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whyLine, mineLine, swapLine, outLine } from '../../src/ui/explain.js';
+import { whyLine, mineLine, swapLine, outLine, nightOrder, orderTip } from '../../src/ui/explain.js';
+import { MODES } from '../../src/engine/index.js';
 import { decideWinners } from '../../src/engine/judge.js';
 
 const nameOf = (t) => t.replace('p:', '').toUpperCase();
@@ -24,4 +25,18 @@ test('結果說得出自己的變化、交換與出局', () => {
   assert.equal(swapLine({ by: 'a', a: 'p:a', b: 'p:b' }, nameOf, r.initial), '強盜A和B交換身分');
   assert.equal(swapLine({ by: 'moon', a: 'p:a', b: 'p:b' }, nameOf), '鏡月把A和B的身分對調');
   assert.deepEqual(outLine(r, nameOf), ['A被投出去了', '拿到 2 票，票數最高']);
+});
+
+test('夜晚順序和引擎的結算順序一致，只列這一局有的角色', () => {
+  const all = nightOrder(['werewolf', 'hushwolf', 'minion', 'twins', 'seer', 'alchemist', 'thief', 'trickster', 'drunk', 'insomniac', 'bellringer', 'rooster', 'hunter'], 'mirror');
+  assert.deepEqual(all.steps.filter((s) => s.swap).map((s) => s.roles[0] ?? s.moon), ['thief', 'trickster', 'drunk', 'mirror']);
+  const at = (id) => all.steps.findIndex((s) => s.roles.includes(id));
+  for (const id of ['seer', 'alchemist']) assert.ok(at(id) < at('thief'));
+  for (const id of ['insomniac', 'bellringer', 'rooster']) assert.ok(at(id) > at('drunk') && at(id) < all.steps.length - 1);
+  assert.deepEqual(all.idle, ['hunter']);
+  for (const { decks } of Object.values(MODES)) for (const deck of Object.values(decks)) {
+    const { steps, idle } = nightOrder(deck, 'calm');
+    assert.deepEqual([...steps.flatMap((s) => s.roles), ...idle].sort(), [...new Set(deck)].sort());
+    assert.ok(!/undefined/.test(JSON.stringify(steps) + orderTip(deck, 'calm')));
+  }
 });

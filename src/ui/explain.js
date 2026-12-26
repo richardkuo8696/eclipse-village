@@ -55,3 +55,38 @@ export function mineLine(r, id) {
   const side = ROLES[now]?.team === 'scapegoat' ? '自己一邊' : `${TEAMS[ROLES[now]?.team]?.name}這邊`;
   return `${was && was !== now ? `你從${role(was)}被換成${role(now)}` : `你是${role(now)}`}，${side}，${won ? '你贏了' : '你輸了'}`;
 }
+
+/**
+ * 夜晚結算的順序，只列這一局牌組有的角色。內容只看公開的牌組和月相，所有人看到的相同。
+ * 順序以 src/engine/game.js 的 openNight、closeTap、openDawn 為準。
+ * swap 表示這一步會換身分；moon 是月相自己做的事。
+ */
+export function nightOrder(deck, moon) {
+  const has = (id) => deck.includes(id);
+  const steps = [];
+  const add = (ids, text, more = {}) => { const roles = ids.filter(has); if (roles.length) steps.push({ roles, text, ...more }); };
+  const pack = ['werewolf', 'hushwolf', 'minion'].filter(has);
+  if (pack.length) steps.push({ roles: pack, text: `認出誰是狼${has('werewolf') ? `。只有一隻狼時，${role('werewolf')}可以偷看一張中間的牌` : ''}` });
+  add(['twins'], '認出另一位同伴');
+  add(['seer'], '看牌，看到的是還沒換過的身分');
+  add(['alchemist'], '比兩個人是否同陣營，比的是還沒換過的身分');
+  add(['thief'], '和一個人交換，並看到自己的新身分', { swap: true });
+  add(['trickster'], '把另外兩個人對調，不會看到牌', { swap: true });
+  add(['drunk'], '和一張中間的牌交換，不知道換到什麼', { swap: true });
+  add(['insomniac'], '看自己現在的身分');
+  add(['bellringer'], '聽到有幾個人的身分被換過');
+  add(['rooster'], '翻開一張中間的牌給大家看');
+  if (moon === 'bright') steps.push({ roles: [], moon, text: '翻開一張中間的牌給大家看' });
+  if (moon === 'mirror') steps.push({ roles: [], moon, text: '隨機把兩個人對調，沒有人知道是誰', swap: true });
+  const acting = new Set(steps.flatMap((s) => s.roles));
+  return { steps, idle: [...new Set(deck)].filter((id) => !acting.has(id)) };
+}
+
+/** 用這一局的順序舉一個推理的例子 */
+export function orderTip(deck, moon) {
+  const early = ['seer', 'thief'].filter((id) => deck.includes(id)).map(role).join('和');
+  const last = moon === 'mirror' ? '最後鏡月還會換一次，誰都不能完全確定。' : '';
+  if (deck.includes('trickster') && early) return `${role('trickster')}比${early}晚換。${role('trickster')}說換了誰，${early}先前看到的就可能變了。${last}`;
+  if (deck.includes('thief')) return `${deck.includes('seer') ? `${role('seer')}看完牌，` : ''}${role('thief')}才換牌。被${role('thief')}換過的人，身分就和一開始不同了。${last}`;
+  return `越後面換的越算數，前面看到的可能已經變了。${last}`;
+}
