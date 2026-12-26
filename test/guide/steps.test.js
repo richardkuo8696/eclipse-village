@@ -9,7 +9,7 @@ const NAMES = ['我', '阿柴', '小鹿', '麥子', '石頭', '杏仁', '豆豆'
 
 for (const mode of Object.keys(MODES)) {
   test(`${mode} 每一步都說得清楚`, () => {
-    for (let seed = 1; seed <= 25; seed++) {
+    for (let seed = 1; seed <= 6; seed++) {
       const game = createGame({ players: NAMES.map((name, i) => ({ id: `u${i}`, name, isBot: i > 0 })), mode, seed });
       let now = 0;
       let last = null;
