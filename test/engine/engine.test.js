@@ -46,12 +46,12 @@ function vote(game, votes) {
 
 const FIVE = ['werewolf', 'seer', 'thief', 'trickster', 'insomniac', 'werewolf', 'drunk', 'villager'];
 
-test('換牌依盜賊、搗蛋鬼、醉漢的順序結算', () => {
+test('換牌依強盜、搗蛋鬼、酒鬼的順序結算', () => {
   const game = rig(['werewolf', 'thief', 'trickster', 'drunk', 'insomniac', 'villager', 'seer', 'hunter']);
   const at = night(game, [{ x1: 'p:x0', x2: 'p:x1', x3: 'c:2' }, { x2: 'p:x4' }]);
   assert.equal(game.viewFor('x1', at).me.role, 'werewolf');
   assert.equal(game.viewFor('x4', at).me.role, 'werewolf', '失眠者看到換過之後的自己');
-  assert.equal(game.viewFor('x3', at).me.role, 'drunk', '醉漢不知道換到什麼');
+  assert.equal(game.viewFor('x3', at).me.role, 'drunk', '酒鬼不知道換到什麼');
   const result = vote(game, { x0: 'p:x4', x1: 'p:x4' });
   assert.deepEqual(result.final, { x0: 'thief', x1: 'insomniac', x2: 'trickster', x3: 'hunter', x4: 'werewolf' });
   assert.deepEqual(result.pool, ['villager', 'seer', 'drunk']);
@@ -294,19 +294,25 @@ test('白天指人用玩家代號公開，再點一次收回；真人都按準�
 });
 
 test('電腦玩家聽得懂房主自訂的稱呼，也用它說話', () => {
-  setRoleNames({ twins: '守夜人', insomniac: '失眠者', scapegoat: '皮匠' });
+  setRoleNames({ twins: '兄弟', insomniac: '夜貓子' });
   try {
-    assert.equal(readText('我是守夜人', people(3), 'x0').claim, 'twins');
+    assert.equal(readText('我是兄弟', people(3), 'x0').claim, 'twins');
     const game = rig(FIVE);
     night(game);
     const at = next(game);
     game.act('x4', { type: 'claim', role: 'insomniac' }, at);
-    assert.equal(game.viewFor('x0', at).log.at(-1).text, '我是失眠者。');
+    assert.equal(game.viewFor('x0', at).log.at(-1).text, '我是夜貓子。');
   } finally { setRoleNames({}); }
-  assert.equal(readText('我是守夜人', people(3), 'x0').claim, 'insomniac');
+  assert.equal(readText('我是守夜人', people(3), 'x0').claim, 'twins');
 });
 
 test('角色、玩法、月相的名稱互不重複', () => {
   const all = [...Object.values(ROLES), ...Object.values(MODES), ...Object.values(MOONS)].map((x) => x.name);
   assert.equal(new Set(all).size, all.length);
+});
+
+test('經典角色的名稱和原版一模一樣', () => {
+  const names = { werewolf: '狼人', minion: '爪牙', seer: '預言家', thief: '強盜', trickster: '搗蛋鬼', drunk: '酒鬼',
+    insomniac: '失眠者', twins: '守夜人', hunter: '獵人', villager: '村民', scapegoat: '皮匠' };
+  for (const [id, name] of Object.entries(names)) assert.equal(ROLES[id].name, name);
 });

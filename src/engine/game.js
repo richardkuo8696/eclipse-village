@@ -238,7 +238,7 @@ function closeTap(s, rng, beat) {
     const tap = tapOf(s, id);
     const target = s.taps[id][beat];
     const look = (targets) => Object.fromEntries(targets.map((t) => [t, s.dealt[t]]));
-    if (tap === 'sink' && !target) s.taps[id][beat] = rng.pick(POOL); // 醉漢一定會換
+    if (tap === 'sink' && !target) s.taps[id][beat] = rng.pick(POOL); // 酒鬼一定會換
     if (tap === 'lantern' && target) s.lanterns[idOf(target)] = (s.lanterns[idOf(target)] ?? 0) + 1;
 
     if (target && tap === 'see') {
