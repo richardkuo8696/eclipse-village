@@ -6,7 +6,8 @@ import { createUI } from '../ui/index.js';
 import { startPractice } from '../guide/index.js';
 import * as net from '../net/index.js';
 import { createStore } from '../shared/emitter.js';
-import { createHost, commsFrom, MAX_PLAYERS, MIN_PLAYERS } from './host.js';
+import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
+import { createHost, commsFrom } from './host.js';
 
 const SOLO_BOTS = 4;
 const BOT_NAMES = ['阿柴', '小鹿', '麥子', '石頭', '杏仁', '阿燈', '鈴鐺', '栗子', '霧霧', '豆豆', '松果', '青苔'];
@@ -40,7 +41,7 @@ let solo = null;        // 單機玩家名單
 let lastComms = '';
 const clips = new Map();
 const recorder = { current: null };
-const setup = { mode: undefined, moon: 'random', together: false };
+const setup = { mode: DEFAULT_MODE, moon: 'random', together: false };
 
 function loadProfile() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? { name: '' }; } catch { return { name: '' }; }
@@ -112,7 +113,7 @@ async function enter(connect, name) {
 }
 
 function wireRoom() {
-  room.on('players', refreshRoom);
+  room.on('players', () => { host?.syncOnline(room.players); refreshRoom(); });
   room.on('view', (view) => store.set({ view }));
   room.on('chat', (entry) => store.set((s) => ({ lobbyLog: [...s.lobbyLog, entry].slice(-100) })));
   room.on('settings', refreshRoom);

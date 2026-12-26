@@ -58,10 +58,11 @@
 
 ```js
 export const MODES;  // { [modeId]: { name, line, minPlayers, maxPlayers } }
-export function createGame({ players: [{ id, name, isBot }], mode, moon, seed }); // moon 可為 'random'
+export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores }); // moon 可為 'random'
 game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
+game.setBot(id, isBot, now);       // 真人斷線由電腦代打，回來後交還
 game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
 game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
@@ -74,6 +75,8 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
 
 夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。占星師點一顆月石會看到兩顆。
+
+實際輸出的 view 範例：[`src/engine/samples.json`](src/engine/samples.json)。`prompt.ability` 是 `look` 時 `max` 為 0，代表按住看牌；夜晚能力代號見 `src/engine/abilities.js`。`result.winners` 可能是空陣列（沒有人贏）。
 
 ### action
 
