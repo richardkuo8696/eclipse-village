@@ -6,4 +6,4 @@ export { createPicker } from './picker.js';
 export { createPeek } from './peek.js';
 export { createCoach } from './coach.js';
 export { startPractice } from './practice.js';
-export { stepFor, identity, knownLines, newsLine, trackPick } from './steps.js';
+export { stepFor, suggestFor, identity, knownLines, newsLine, trackPick } from './steps.js';

@@ -17,13 +17,18 @@ for (const mode of Object.keys(MODES)) {
         const v = game.viewFor('u0', now);
         if (v.phase === 'result') break;
         const s = stepFor(v);
-        const texts = [s.title, ...s.lines, ...(s.secret ? [s.secret.title, ...s.secret.lines] : [])];
+        const texts = [s.title, ...s.lines, ...(s.secret ? [s.secret.title || s.secret.lines[0], ...s.secret.lines] : []), ...(s.say ? [s.say.text] : [])];
         for (const t of texts) assert.ok(typeof t === 'string' && t && !/undefined|null|NaN/.test(t), `${s.key}：${t}`);
         const tapping = v.phase === 'night' && v.step.kind === 'tap' && !v.prompt.done;
         if (tapping) assert.ok(s.secret, `${v.prompt.ability} 沒有說明`);
         if (['deal', 'night', 'day'].includes(v.phase)) {
           const open = [s.title, ...s.lines].join();
           for (const { name } of Object.values(ROLES)) if (name !== '狼人') assert.ok(!open.includes(name), `公開文字出現角色：${open}`);
+        }
+        if (s.say) {
+          assert.ok(!/狼人。$|^我是狼人/.test(s.say.text) || !s.say.bluff, `幫狼人說溜嘴：${s.say.text}`);
+          assert.equal(game.act('u0', s.say.action, now).ok, true);
+          assert.equal(stepFor(game.viewFor('u0', now)).say, null);
         }
         if (tapping) game.act('u0', { type: 'pick', targets: [v.prompt.targets[(seed + i) % v.prompt.targets.length]] }, now);
         now += 1000;

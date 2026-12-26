@@ -79,6 +79,24 @@ test('噤聲的人天亮後一段時間不能說話，之後恢復', () => {
   assert.equal(game.act('x1', { type: 'say', text: '嗨' }, until).ok, true);
 });
 
+test('狼人、爪牙、守夜人入夜時認得同伴，其他人沒有消息', () => {
+  const game = rig(['werewolf', 'hushwolf', 'minion', 'twins', 'twins', 'hunter', 'seer', 'mayor', 'villager']);
+  const at = next(game);
+  const news = (id) => { const [r] = game.viewFor(id, at).reveals; return [r.kind, r.targets]; };
+  assert.deepEqual(news('x0'), ['pack', ['p:x1']]);
+  assert.deepEqual(news('x1'), ['pack', ['p:x0']]);
+  assert.deepEqual(news('x2'), ['masters', ['p:x0', 'p:x1']]);
+  assert.deepEqual(news('x3'), ['partner', ['p:x4']]);
+  assert.deepEqual(news('x5'), ['calm', []]);
+  assert.equal(game.viewFor('x2', at).players[0].known, 'werewolf');
+  assert.equal(game.viewFor('x0', at).players[2].known, null, '狼不知道誰是爪牙');
+});
+
+test('疾月的討論時間是平常的三分之二', () => {
+  const dayOf = (moon) => { const game = rig(FIVE, { moon }); night(game); const at = next(game); return ends(game) - at; };
+  assert.ok(Math.abs(dayOf('swift') / dayOf('calm') - 2 / 3) < 0.02);
+});
+
 test('報曉雞和明月公開底牌，鏡月對調兩人', () => {
   const crow = rig(['rooster', 'werewolf', 'villager', 'seer', 'hunter', 'thief']);
   const at = night(crow, [{ x0: 'c:1' }]);
@@ -370,6 +388,37 @@ test('自己玩指定討論時間：只有討論會倒數，電腦的發言分�
       assert.equal(game.viewFor('x0', endsAt).phase, 'vote');
       assert.equal(game.viewFor('x0', endsAt).endsAt, null);
     }
+  }
+});
+
+test('自己玩：電腦馬上接力表態，玩家說話後兩到四秒內有人回應', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const players = people(5).map((p, i) => ({ ...p, isBot: i > 0 }));
+    const game = createGame({ players, pace: 'wait', talk: 300, lesson: 'x0', seed });
+    game.start(0);
+    let at = 0;
+    const until = (time) => { for (; at < time; at += 250) game.tick(at); game.tick(at); };
+    while (game.viewFor('x0', at).phase !== 'day') {
+      game.act('x0', game.viewFor('x0', at).next ? { type: 'next' } : { type: 'skip' }, at);
+      until(at + 250);
+    }
+    const talk = () => game.viewFor('x0', at).log.filter((e) => e.from && e.from !== 'x0');
+    const start = at;
+    until(start + 2250);
+    assert.ok(talk().length >= 1, '兩秒內有人開口');
+    until(start + 20e3);
+    assert.equal(new Set(talk().filter((e) => e.kind === 'claim').map((e) => e.from)).size, 4);
+    const told = at;
+    game.act('x0', { type: 'claim', role: 'seer', targets: ['p:x2'], result: 'werewolf' }, at);
+    until(told + 5e3);
+    const after = talk().filter((e) => e.at > told);
+    assert.ok(after.some((e) => e.from === 'x2'), '被指控的人會回應');
+    assert.ok(new Set(after.map((e) => e.from)).size >= 2, '其他人也會表態');
+    until(told + 30e3);
+    game.act('x0', { type: 'say', text: '大家覺得呢' }, at);
+    const asked = at;
+    until(asked + 4e3);
+    assert.ok(talk().some((e) => e.at > asked), '閒聊也有人回');
   }
 });
 
