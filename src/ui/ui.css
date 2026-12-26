@@ -189,6 +189,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .nm { display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 1; padding: 4px 9px; border-radius: 99px; color: #fff; background: color-mix(in srgb, var(--c, #555), #0a1036 50%); box-shadow: 0 2px 5px rgb(6 10 46 / .35); --ev-cut: #0a1036; }
 .nm .ic { font-size: 14px; color: #ffe9ae; }
 .tag.me .nm { box-shadow: 0 0 0 2.5px #fff3d2, 0 2px 5px rgb(6 10 46 / .35); }
+.mark.dead { background: #2a2433; color: #f3c9c4; font-size: 13px; height: 24px; } .mark.know { font-size: 14px; height: 26px; border: 1.5px dashed currentColor; }
+.tag.gone .nm { opacity: .75; filter: grayscale(.8); }
+.top.away { visibility: hidden; } @media (max-width: 360px) { .roster .when { font-size: 9px !important; } } .roster .when { white-space: nowrap; color: var(--ev-silver); font-size: 11px; }
 .tag.far { opacity: .3; } .tag.lost { filter: grayscale(1); opacity: .6; }
 .bub { max-width: 11em; font-size: 15px; line-height: 1.35; padding: 7px 12px; border-radius: 17px; background: #f4f7ff; color: #1a1c4c; border: 2.5px solid var(--ev-line); position: relative; margin-bottom: 5px; animation: ev-pop .28s cubic-bezier(.3, 1.6, .5, 1); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 @keyframes ev-pop { from { transform: scale(.4); opacity: 0; } }

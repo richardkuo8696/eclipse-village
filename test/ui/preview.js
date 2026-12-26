@@ -3,6 +3,7 @@ import '../../src/art/theme.css';
 import '../../src/ui/ui.css';
 import '../../src/guide/guide.css';
 import { createUI } from '../../src/ui/index.js';
+import LONG from '../../src/engine/samples-long.json';
 
 const NAMES = ['Richard', '阿柴', '小鹿', '麥子', '石頭', '杏仁', '阿燈', '鈴鐺', '栗子', '霧霧', '豆豆', '松果'];
 const DECK = ['werewolf', 'hushwolf', 'seer', 'thief', 'trickster', 'drunk', 'insomniac', 'hunter', 'villager', 'scapegoat', 'bellringer', 'alchemist', 'rooster', 'mayor', 'minion'];
@@ -35,9 +36,23 @@ export function sample(phase, n, patch = {}) {
   return { ...state, ...patch };
 }
 
+/** 多夜玩法用引擎產生的樣本：preview.html?long=day。from 是前一段，兩段接著演就看得到出局 */
+export function longSample(name, table) {
+  const view = structuredClone(LONG[name].view ?? LONG[name]);
+  const at = Date.now() - view.now;
+  view.now += at; view.since += at; if (view.endsAt) view.endsAt += at;
+  const base = sample('lobby', 3);
+  base.room.players = view.players.map((p) => ({ ...p, connected: true }));
+  Object.assign(base.room, { me: view.me.id, hostId: view.me.id, mode: 'long', together: !!table });
+  return { ...base, view };
+}
+
 const q = new URLSearchParams(location.search);
 const events = [];
 const ui = createUI({ root: document.getElementById('ui'), dispatch: (e) => { events.push(e); console.info('dispatch', JSON.stringify(e)); } });
 const show = (phase, patch, n = +(q.get('n') ?? 8)) => ui.render(sample(phase, n, patch));
-show(q.get('phase') ?? 'home', { kind: q.get('kind') ?? undefined, table: q.has('table') });
-window.__ui = { ui, show, events, sample };
+if (q.has('long')) {
+  if (q.has('from')) ui.render(longSample(q.get('from'), q.has('table')));
+  ui.render(longSample(q.get('long'), q.has('table')));
+} else show(q.get('phase') ?? 'home', { kind: q.get('kind') ?? undefined, table: q.has('table') });
+window.__ui = { ui, show, events, sample, longSample };
