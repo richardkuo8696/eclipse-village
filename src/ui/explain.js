@@ -46,6 +46,27 @@ export function outLine(r, nameOf) {
   return [`${voted.map((id) => nameOf(`p:${id}`)).join('、')}被投出去了`, shot[0] ?? (voted.length > 1 ? '同票，一起出局' : null) ?? (r.tally ? `拿到 ${Math.max(...voted.map((id) => r.tally[id] ?? 0))} 票，票數最高` : '票數最高')];
 }
 
+/**
+ * 這一局有哪些角色、各幾個，推理時最重要的公開資訊。只看公開的牌組和已經公布的身分，所有人看到的相同。
+ * hidden 是蓋在中間的張數（一夜玩法）；left 是還沒出局的人數（多夜玩法）。
+ */
+export function deckInfo(v) {
+  const count = {};
+  for (const id of v.deck) count[id] = (count[id] ?? 0) + 1;
+  const gone = v.long ? v.players.filter((p) => p.out) : [];
+  const roles = Object.keys(ROLES).filter((id) => count[id]).map((id) => ({ id, n: count[id], out: gone.filter((p) => p.out.role === id).map((p) => p.id) }));
+  const wolves = roles.filter((r) => isWolf(r.id)).reduce((n, r) => n + r.n - r.out.length, 0);
+  const left = v.long ? v.players.length - gone.length : null;
+  const hidden = v.long ? 0 : v.deck.length - v.players.length;
+  return { roles, wolves, left, hidden, others: (left ?? v.deck.length) - wolves };
+}
+/** 說明牌組的兩句話 */
+export function deckLines(v) {
+  const { wolves, left, hidden } = deckInfo(v);
+  if (v.long) return [`還有 ${left} 個人，其中 ${wolves} 個是狼人`, '每個人的身分整局都不會變'];
+  return [`一共 ${v.deck.length} 張牌，${v.players.length} 個人各拿 1 張，剩下 ${hidden} 張蓋在中間`, `狼人牌有 ${wolves} 張。有些可能蓋在中間，所以場上的狼人可能比較少`];
+}
+
 /** 擊殺演出的兩行字：誰、為什麼。只說公開的事，不說是誰做的 */
 export function killLine({ kind, ids }, v, nameOf) {
   const who = ids.map((id) => nameOf(`p:${id}`)).join('、');
