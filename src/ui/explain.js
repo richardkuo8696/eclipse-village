@@ -3,7 +3,22 @@
 import { ROLES, TEAMS } from '../shared/roles.js';
 import { MOONS } from '../shared/moons.js';
 
-export const STAGE = { lobby: '集合', deal: '看身分', night: '夜晚', dawn: '天亮', day: '討論', vote: '投票', result: '結果' };
+export const STAGE = { lobby: '集合', deal: '看身分', night: '夜晚', dawn: '天亮', day: '討論', vote: '投票', verdict: '公布', result: '結果' };
+
+const CINE = {
+  deal: ['遊戲開始', '先看看你是誰'], night: ['月蝕來了', '夜晚開始，看著自己的畫面'], dawn: ['天亮了', '一起找出狼人'],
+  vote: ['開始投票', '選出你懷疑的人'], result: ['揭曉', '大家走向自己投的人'],
+};
+/** 過場的大字和小字。只用公開的事，所有人看到的一樣 */
+export function cineText(name, v) {
+  const n = v?.long?.round;
+  if (n && name === 'night') return n === 1 ? ['月蝕來了', '第一晚是平安夜'] : [`第${'一二三四五六七八九十'[n - 1] ?? n}夜`, '狼人要咬人了'];
+  if (n && name === 'dawn') return ['天亮了', '看看昨晚有沒有人出局'];
+  if (n && name === 'result') return ['分出勝負', '看看每個人的身分'];
+  return CINE[name];
+}
+/** 多夜玩法：什麼時候、怎麼出局 */
+export const outWhen = ({ round, by }) => (by === 'night' ? `第 ${round} 夜出局` : by === 'vote' ? `第 ${round} 天投出` : `${role('hunter')}帶走`);
 const role = (id) => ROLES[id]?.name ?? '';
 const isWolf = (id) => ROLES[id]?.team === 'wolf' && id !== 'minion';
 
@@ -31,10 +46,21 @@ export function outLine(r, nameOf) {
   return [`${voted.map((id) => nameOf(`p:${id}`)).join('、')}被投出去了`, shot[0] ?? (voted.length > 1 ? '同票，一起出局' : null) ?? (r.tally ? `拿到 ${Math.max(...voted.map((id) => r.tally[id] ?? 0))} 票，票數最高` : '票數最高')];
 }
 
+/** 擊殺演出的兩行字：誰、為什麼。只說公開的事，不說是誰做的 */
+export function killLine({ kind, ids }, v, nameOf) {
+  const who = ids.map((id) => nameOf(`p:${id}`)).join('、');
+  if (kind === 'bite') return [who, '昨晚出局了']; // 是被咬還是被毒不公開
+  if (kind === 'shot') return [who, `被${role('hunter')}帶走了`];
+  const tally = v?.result?.tally ?? v?.long?.vote?.tally;
+  const n = tally && Math.max(...ids.map((id) => tally[id] ?? 0));
+  return [who, n ? `拿到 ${n} 票，被大家投出去了` : '被大家投出去了'];
+}
+
 /** 結果：為什麼這一邊贏 */
 export function whyLine(r, nameOf) {
   const names = (ids) => ids.map((id) => nameOf(`p:${id}`)).join('、');
   const wolves = Object.keys(r.final).filter((id) => isWolf(r.final[id]));
+  if (r.history) return r.winners.includes('village') ? `狼人${names(wolves)}都出局了` : `狼人是${names(wolves)}，和其他人一樣多了`;
   const caught = r.out.filter((id) => isWolf(r.final[id]));
   const goats = r.out.filter((id) => r.final[id] === 'scapegoat');
   const out = [];
@@ -61,8 +87,17 @@ export function mineLine(r, id) {
  * 順序以 src/engine/game.js 的 openNight、closeTap、openDawn 為準。
  * swap 表示這一步會換身分；moon 是月相自己做的事。
  */
-export function nightOrder(deck, moon) {
+export function nightOrder(deck, moon, long = false) {
   const has = (id) => deck.includes(id);
+  if (long) {
+    const steps = [
+      { roles: ['guard'], text: '保護一個人，狼人咬他也不會出局' },
+      { roles: ['werewolf'], text: '第二晚開始，一起咬一個人' },
+      { roles: ['seer'], text: '查一個人是好人還是狼人' },
+      { roles: ['witch'], text: '最後才用藥。知道誰被咬，可以救他，也可以毒別人' },
+    ].filter((s) => s.roles.every(has));
+    return { steps, idle: [...new Set(deck)].filter((id) => !steps.some((s) => s.roles.includes(id))) };
+  }
   const steps = [];
   const add = (ids, text, more = {}) => { const roles = ids.filter(has); if (roles.length) steps.push({ roles, text, ...more }); };
   const pack = ['werewolf', 'hushwolf', 'minion'].filter(has);
@@ -83,7 +118,8 @@ export function nightOrder(deck, moon) {
 }
 
 /** 用這一局的順序舉一個推理的例子 */
-export function orderTip(deck, moon) {
+export function orderTip(deck, moon, long = false) {
+  if (long) return deck.includes('witch') ? `早上沒有人出局，就是有人被救了。早上有兩個人出局，其中一個是${role('witch')}毒的。` : '第一晚沒有人出局。第二晚開始，每晚會少一個人。';
   const early = ['seer', 'thief'].filter((id) => deck.includes(id)).map(role).join('和');
   const last = moon === 'mirror' ? '最後鏡月還會換一次，誰都不能完全確定。' : '';
   if (deck.includes('trickster') && early) return `${role('trickster')}比${early}晚換。${role('trickster')}說換了誰，${early}先前看到的就可能變了。${last}`;

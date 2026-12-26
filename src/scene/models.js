@@ -132,9 +132,26 @@ function createBody(src, { color, material, ink, seat }) {
     for (const m of morphs) for (const [key, i] of Object.entries(m.morphTargetDictionary)) if (names.test(key)) m.morphTargetInfluences[i] = v;
   };
   const o = seat * 1.7;
+  /** 被殺掉時的骨架，姿勢見 death.js */
+  const dying = (d, t) => {
+    const jolt = d.shake ? Math.sin(t * 70) * 0.05 * d.shake : 0;
+    turn('spine', d.spine + jolt, 0, 0);
+    turn('head', d.head - jolt, 0, d.headZ);
+    turn('rightUpperArm', d.armR, 0, down.right * (1 - d.outR));
+    turn('leftUpperArm', d.armL, 0, -down.left * (1 - d.outL));
+    turn('rightLowerArm', 0, d.elbow, 0);
+    turn('leftLowerArm', 0, -d.elbow, 0);
+    turn('rightUpperLeg', d.thighR, 0, 0);
+    turn('leftUpperLeg', d.thighL, 0, 0);
+    turn('rightLowerLeg', d.shin, 0, 0);
+    turn('leftLowerLeg', d.shin * 0.9, 0, 0);
+    morph(/^(blink|.*_blink)$|EYE_Close$/i, d.shut);
+    morph(/^(aa|a)$|MTH_A$/i, d.gasp);
+  };
   return {
     root, height: HEIGHT,
-    update(t, s, look, closed) {
+    update(t, s, look, closed, d) {
+      if (d) { dying(d, t); return; }
       const step = Math.sin(t * 9) * s.walk;
       const breathe = Math.sin(t * (s.sleep > 0.5 ? 1.25 : 2) + o) * 0.02;
       turn('spine', breathe + s.sleep * 0.1 + s.walk * 0.06, look * 0.15, 0);
@@ -152,6 +169,7 @@ function createBody(src, { color, material, ink, seat }) {
       morph(/^(blink|.*_blink)$|EYE_Close$/i, closed ? 1 : 0);
       morph(/^(aa|a)$|MTH_A$/i, s.talk * (0.45 + 0.4 * Math.sin(t * 21 + o)));
     },
+    setDead(v) { for (const m of mats) if (m.userData.uDead) m.userData.uDead.value = v; },
     setPop(v) { for (const m of mats) if (m.userData.uPop) m.userData.uPop.value = v; },
     dispose() { mats.forEach((m) => m.dispose()); root.removeFromParent(); },
   };

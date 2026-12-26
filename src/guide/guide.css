@@ -31,6 +31,7 @@
 .ev-target .halo { fill: var(--ev-accent); opacity: .14; }
 .ev-target .rim { fill: none; stroke: var(--ev-accent); stroke-width: 3; stroke-dasharray: 5 7; stroke-linecap: round; opacity: .9; }
 .ev-target .fill { fill: none; stroke: var(--ev-accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.ev-target .badge { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; color: #ffe9ae; background: #141a45; box-shadow: 0 0 0 2px var(--ev-accent); --ev-cut: #141a45; }
 .ev-target .spark { position: absolute; inset: 0; border: 3px solid currentColor; border-radius: 50%; pointer-events: none; animation: ev-spark .7s ease-out forwards; }
 @keyframes ev-spark { to { transform: scale(1.7); opacity: 0 } }
 .ev-target.shake svg { animation: ev-shake .3s; }
