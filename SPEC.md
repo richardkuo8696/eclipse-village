@@ -170,7 +170,7 @@ state = {
   voice: { mic, denied, levels: { id: 0..1 } },
   video: { active, denied, self: MediaStream | null, streams: { id: MediaStream } },
   recording: false,
-  net: { status, error? }
+  net: { status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'lost', error? }
 }
 ```
 
@@ -178,7 +178,7 @@ dispatch 事件：
 
 ```js
 { type: 'solo' }                    // 立刻和電腦玩
-{ type: 'create', name } { type: 'join', name, code } { type: 'leave' }
+{ type: 'create', name } { type: 'join', name, code } { type: 'leave' } { type: 'retry' }
 { type: 'addBot' } { type: 'removeBot', id } { type: 'settings', mode, moon, together } { type: 'start' } { type: 'again' }
 { type: 'act', action }             // 原樣交給引擎
 { type: 'mic', on } { type: 'camera', on } { type: 'flipCamera' } { type: 'clipStart' } { type: 'clipStop', to? } { type: 'playClip', clipId }
