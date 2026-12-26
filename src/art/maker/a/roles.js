@@ -168,27 +168,32 @@ const guard=(base,scale,side,hair,hr,eye)=>({base,scale,hair,hairR:hr,eye,top:['
    props.lantern(c,side>0?'right':'left',{drop:-.17,k:1.15});}});
 SPEC.twins=guard('Sendagaya_Shibu',1.07,1,['#1a2a5a','#5a86d0','#e8f6ff'],[.0,.62],['#4a3000','#ffb830','#fff8d0']);
 SPEC.twinB=guard('Sakurada_Fumiriya',.97,-1,['#1a2a5a','#5a86d0','#e8f6ff'],[.25,.95],['#4a3000','#ffb830','#fff8d0']);
-// 揭曉前的 12 位玩家：同一種村民服，只差髮型與配色，不帶任何角色道具
-const AV=(base,scale,hair,hr,eye,top,topR,low,o={})=>({base,scale,hair,hairR:hr,eye,top,topR,neck:['#7a5a30','#ffe0a0'],shoe:base==='Vivi'?undefined:['#1a1210','#4a3024','#8a6248'],
- skirt:/Sakurada|_Male/.test(base)?null:{grad:low,trim:'#fff0d0',motif:o.motif??'dia',hem:o.hem??.22,lining:'#fff0e0',flare:.32},cutD:.02,bottom:low&&/Sakurada|_Male/.test(base)?[low[2],low[1],low[0]]:undefined,belt:'#e8c070',hideHair:o.hideHair,pack:{budget:{Face:1500,Body:6050,Seat:380}},expr:{happy:.22},pose(){},
- fit(c,st){if(/Sakurada|_Male/.test(base))kit.boots(c,st,'#6a4430','#e8c89a',{bands:[.13]});else if(!/Vivi/.test(base))kit.boots(c,st,'#6a4430','#e8c89a',{k:.92,bands:[]});if(/Sakurada|Shibu|Shino/.test(base)&&!/Darkness/.test(base))kit.sleeves(c,st,['#fff4e4','#f0dcc4','#d8bca0'],{trim:'#e8c89a',lining:'#c8a888'});
-  if(base==='Vita')kit.sleeves(c,st,['#fff4e4','#f0dcc4','#d8bca0'],{trim:'#e8c89a',lining:'#c8a888'});
-  kit.cape(c,st,{grad:['#ffffff','#c4c8dc'],trim:'#ffffff',lining:'#5a4a5c',from:.85,len:o.len??.52,rx:.225,rz:.165,flare:.08,seat:1,cloth:{motif:'dia',light:'#ffffff',dark:'#8088b0'}});
-  const n=c.at('neck');const g=new T.TorusGeometry(.078,.026,LOD.on?6:10,LOD.on?18:36);g.rotateX(PI/2-.18);g.scale(1.2,1,1.08);g.translate(n.x,n.y-.004,n.z+.006);const m=ds(st,'#f4f4ff');m.userData.seat=true;c.fix(g,m,'upperChest');kit.gem(c,st,'#ffe08a',-.045,.088);}});
-const TP=(a,b,c)=>[a,b,c];
+// 12 位玩家的動漫造型：沿用月夜奇幻的大衣、長裙、披肩，不帶武器、獸耳、尾巴、帽子等會讓人聯想到身分的東西
+// 披肩和領口用座位顏色（白底，由遊戲上色）
+const MALE=/Sakurada|_Male/;
+const AV=(base,scale,o)=>({base,scale,belt:GOLD,collar:.09,...o,pack:{budget:{Face:1500,Body:6050,Seat:380}},expr:{happy:.22},pose:c=>{sway(c,o.side??1);MALE.test(base)?legs(c,1.1):legsF(c);arm(c,'right',[-.50,-.86,.12],[-.22,-.90,.36],.2,SOFT);o.wave?arm(c,'left',[.66,-.42,.42],[.22,.86,.40],1.2,SOFT):arm(c,'left',[.52,-.84,.06],[.10,-.90,.42],-.2,SOFT);},
+ fit(c,st){const [a,b,d]=o.sleeve??o.coat.grad;
+  kit.sleeves(c,st,[a,b,d],{trim:o.coat.trim,lining:o.coat.lining});
+  if(o.glove)kit.gloves(c,st,o.glove,o.coat.trim);
+  if(MALE.test(base))kit.boots(c,st,o.boot??'#1c1a2c',o.coat.trim,{bands:[.13]});else if(!/Vivi/.test(base))kit.boots(c,st,o.boot??'#2a2440',o.coat.trim,{k:.92,bands:[]});
+  if(o.epaulet)kit.epaulets(c,st,o.coat.trim);
+  kit.cape(c,st,{grad:['#ffffff','#c4c8dc'],trim:'#ffffff',lining:o.coat.lining,from:o.capeFrom??.85,len:o.capeLen??.46,rx:.235,rz:.175,flare:.08,seat:1,cloth:{motif:o.coat.motif??'dia',light:'#ffffff',dark:'#8088b0'}});
+  const n=c.at('neck'),g=new T.TorusGeometry(.076,.022,LOD.on?6:10,LOD.on?18:36);g.rotateX(PI/2-.18);g.scale(1.2,1,1.08);g.translate(n.x,n.y-.006,n.z+.006);const m=ds(st,'#f4f4ff');m.userData.seat=true;c.fix(g,m,'upperChest');kit.gem(c,st,o.gem??'#8fe6ff',-.050,.090,o.coat.trim);}});
+const from=(id,o={})=>{const{base,scale,hair,hairR,eye,top,topR,neck,bottom,shoe,skirt,coat,hideHair,bodyMap,browL}=SPEC[id];return AV(base,scale,{hair,hairR,eye,top,topR,neck,bottom,shoe,skirt,coat,hideHair,bodyMap,browL,...o});};
+const CT=(grad,trim,lining,o={})=>({grad,trim,lining,motif:'dia',len:.04,...o});
 export const AVATARS=[
- AV('HairSample_Male',1.08,['#10162e','#38508a','#b0c8f0'],[.05,.26],['#1a2a4a','#5a8ad0','#e8f4ff'],TP('#8a7a68','#e8dcc8','#fffaf0'),[.35,1],['#5a6284','#343a58','#1a1e34']),
- AV('Sendagaya_Shibu',1.08,['#4a2414','#b06a3c','#ffd8a0'],[0,.6],['#3a2008','#b07830','#fff0c0'],TP('#5a3a30','#c88a68','#fff4e8'),[.05,1],['#c8806a','#94503e','#5a2c28']),
- AV('Sakurada_Fumiriya',.98,['#8a5a18','#f0c860','#fff6c8'],[.2,.95],['#103a2a','#40a878','#e0ffe8'],TP('#3a4a34','#a8b888','#ffffff'),[.08,.95],['#6a5a44','#423628','#241c16']),
- AV('Sendagaya_Shino',1.04,['#0c1024','#2c3a6c','#90a8e8'],[0,.6],['#2a1a4a','#7a5ac0','#f0e0ff'],TP('#28406a','#7a9cd0','#ffffff'),[.05,1],['#5a7ab8','#38528a','#203258']),
- AV('Vivi',1.16,['#2a5a4a','#6cc0a0','#e8fff0'],[.12,1.05],['#4a2a10','#c88040','#fff0d0'],null,null,['#e0b070','#b07c48','#6a4428']),
- AV('HairSample_Male',1.05,['#4a1414','#c0503a','#ffc89a'],[.05,.26],['#2a3a10','#80a030','#f4ffc8'],TP('#4a6070','#a8c4d0','#f4fcff'),[.35,1],['#7a6048','#4a382a','#281e18']),
- AV('Victoria_Rubin',1.0,['#a06a20','#ffd878','#fffbe0'],[.4,1.15],['#0a3a5a','#38a0d8','#e0fbff'],TP('#c08a90','#fff0f0','#ffffff'),[.3,1],['#7a9ad8','#4e6aa8','#2c4070']),
- AV('Sakurada_Fumiriya',1.02,['#141414','#40404c','#b0b0c8'],[.25,.95],['#4a1a10','#c05a38','#ffe0c8'],TP('#5a3440','#b87888','#ffffff'),[.08,.95],['#4e5a70','#303a4c','#181e2a']),
- AV('Vita',1.03,['#4a3a7a','#b8a0e8','#ffffff'],[.35,1.15],null,TP('#e8dcc8','#f4ecdc','#fffaf0'),[0,1],['#8a70c0','#5c4890','#35285a'],{hideHair:SPEC.alchemist.hideHair}),
- AV('Darkness_Shibu',1.05,['#7a2040','#e87898','#ffe0e8'],[.05,.85],['#1a4a3a','#40b090','#e0fff4'],TP('#6a5a80','#c8bce0','#ffffff'),[0,.6],['#e098a8','#b06078','#6e3448']),
- AV('HairSample_Female',1.08,['#2a1a10','#7a5438','#f0d0a8'],[.05,.26],['#3a2a10','#a88030','#fff4c8'],TP('#a08a60','#f0e4c0','#ffffff'),[.45,1],['#90a860','#64803e','#3a4c26']),
- AV('Sendagaya_Shibu',1.05,['#1c4a5c','#58b0c0','#e8ffff'],[0,.6],['#4a2a3a','#d07090','#ffe8f0'],TP('#40505a','#98b0b8','#ffffff'),[.05,1],['#6aa0a8','#427078','#26444a']),
+ AV('HairSample_Male',1.08,{hair:['#3a4a7a','#8fa8dc','#f0f6ff'],hairR:[.05,.26],eye:['#5a3a00','#ffb830','#fff4c0'],top:['#0c1430','#2c4078','#6a88c8'],topR:[.35,1],coat:CT(['#26386e','#16234e','#0a1230'],GOLD,'#2f6ad8'),glove:'#141a34',wave:1}),
+ from('hushwolf',{coat:{...SPEC.hushwolf.coat,motif:'moon',hemF:undefined,len:.04},skirt:{...SPEC.hushwolf.skirt,motif:'moon'},gem:'#d090ff'}),
+ from('minion',{coat:CT(['#3a3048','#201a30','#100c1c'],'#e06070','#a82a44'),glove:'#1c1626',gem:'#ff7a8a'}),
+ AV('HairSample_Female',1.06,{hair:['#1a2a80','#5a78f0','#dce8ff'],hairR:[.05,.26],eye:['#1a2a7a','#5a8aff','#e8f4ff'],top:['#2a4ab0','#7aa0f0','#ffffff'],topR:[.45,1],skirt:{grad:['#3a62d8','#2440a0','#101c5c'],trim:GOLD,motif:'moon',stars:40,hem:.12,lining:'#8fb4ff'},coat:CT(['#ffffff','#d4e0fa','#90acec'],GOLD,'#3a62d8',{motif:'moon',len:-.10,flare:.44})}),
+ from('villager',{side:-1,coat:CT(['#fff6e4','#e8dcc0','#b8c890'],GOLD,'#5a9a58',{len:-.22,flare:.40}),gem:'#a8f0a0'}),
+ from('thief',{side:-1,glove:'#1a2230',gem:'#8ff0d8'}),
+ from('trickster',{wave:1,side:-1,gem:'#ffb0e0',boot:'#4a2a98'}),
+ from('rooster',{wave:1,coat:CT(['#fff8ec','#f0d8b0','#d89058'],'#ffd060','#c03a34'),boot:'#6a3a24',gem:'#ff9a5a'}),
+ from('alchemist',{gem:'#7ff0e0'}),
+ from('insomniac',{coat:CT(['#4a5cae','#34449a','#1e2a6a'],'#fff0c8','#dfe8ff',{motif:'moon',len:-.06,flare:.42}),belt:GOLD}),
+ from('bellringer',{side:-1,gem:'#8ff0e0'}),
+ from('mayor',{hair:['#2a2030','#6a5068','#e0c8d8'],eye:['#3a1a5a','#9a5af0','#f0e0ff'],epaulet:1,coat:CT(['#4a3a9a','#2e2270','#181040'],'#ffd46a','#a82a68',{len:.06}),gem:'#c8a0ff'}),
 ];
 export const ROLE={werewolf:wolf,seer,hunter};for(const k in SPEC)ROLE[k]=st=>make(st,SPEC[k]);
 AVATARS.forEach((S,i)=>ROLE['avatar-'+i]=st=>make(st,S));
