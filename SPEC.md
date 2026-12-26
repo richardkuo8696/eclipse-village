@@ -38,7 +38,8 @@
 - `docs/app.js`、`docs/app.css` 是打包產物，只有整合工作提交。
 - 程式是 ES module，用 esbuild 打包，可以直接 `import * as THREE from 'three'`。已安裝：three、peerjs、preact、htm、qrcode-generator。需要新套件請告訴整合工作。
 - 發布位置是 GitHub Pages 的 `/eclipse-village/`，資源一律用相對路徑 `./assets/...`。
-- 目標裝置：手機直式（390×844）到桌面。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
+- 目標裝置：手機、平板、電腦都要能玩，也能混在同一個房間。驗收尺寸：手機直式 390×844 與 320×568、手機橫式 844×390、平板 820×1180 與 1180×820、電腦 1440×900。觸控和滑鼠都要能完成所有操作，旋轉螢幕不能中斷遊戲。
+- 需支援 iOS Safari、Android Chrome、桌面 Chrome / Edge / Safari / Firefox。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
 - 素材只用自己做的、AI 生成的或 CC0，並記在 `docs/assets/CREDITS.md`。
 
 ## 代號
