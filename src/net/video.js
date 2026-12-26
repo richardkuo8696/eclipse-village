@@ -3,7 +3,10 @@ import { Emitter } from './util.js';
 import { canSee } from './comms.js';
 
 export const MAX_CAMERAS = 8;
-const UPLOAD_KBPS = 1000;   // 所有對象加起來的上傳上限，一般家用和行動網路都撐得住
+// 每一位觀眾都要另外壓縮一次畫面，這是手機發熱的主因，所以手機的總量減半、張數也較低。
+const LIGHT = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+const UPLOAD_KBPS = LIGHT ? 500 : 1000;   // 所有對象加起來的上傳上限
+const FPS = LIGHT ? 12 : 15;
 const RETRY_MAX = 15000;
 
 export class Video extends Emitter {
@@ -15,6 +18,8 @@ export class Video extends Emitter {
   constructor(room) {
     super();
     this.#room = room;
+    // 切到別的 App 時停送畫面，回來自動恢復。
+    this.onVisible = () => this.#pause();
   }
 
   get active() { return !!this.self; }
@@ -43,6 +48,7 @@ export class Video extends Emitter {
     if (!r.ok || epoch !== this.#epoch) { stop(stream); return { ok: false, error: r.error ?? 'left' }; }
     this.#use(stream);
     this.#timer = setInterval(() => this.#reconcile(), 2000);
+    document.addEventListener('visibilitychange', this.onVisible);
     this.#reconcile();
     return { ok: true };
   }
@@ -50,6 +56,7 @@ export class Video extends Emitter {
   stop() {
     this.#epoch++;
     clearInterval(this.#timer);
+    document.removeEventListener('visibilitychange', this.onVisible);
     for (const id of [...this.#out.keys()]) this.#drop(this.#out, id);
     this.#retries.clear();
     if (!this.self) return;
@@ -90,8 +97,12 @@ export class Video extends Emitter {
 
   #open() {
     return navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: this.#facing },
+      video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: FPS, max: 20 }, facingMode: this.#facing },
     });
+  }
+
+  #pause() {
+    this.self?.getVideoTracks().forEach((t) => { t.enabled = document.visibilityState === 'visible'; });
   }
 
   #use(stream) {
@@ -99,6 +110,7 @@ export class Video extends Emitter {
     const track = stream.getVideoTracks()[0];
     track.contentHint = 'motion';
     track.addEventListener('ended', () => { if (this.self === stream) this.stop(); });
+    this.#pause();
     this.emit('state', { active: true });
   }
 
@@ -193,7 +205,7 @@ export class Video extends Emitter {
       const sender = c.call.peerConnection?.getSenders()[0];
       const params = sender?.getParameters();
       if (!params?.encodings?.length || c.kbps === kbps) continue;
-      Object.assign(params.encodings[0], { maxBitrate: kbps * 1000, scaleResolutionDownBy: scale });
+      Object.assign(params.encodings[0], { maxBitrate: kbps * 1000, maxFramerate: n > 5 ? 8 : FPS, scaleResolutionDownBy: scale });
       c.kbps = kbps;
       sender.setParameters(params).catch(() => { c.kbps = 0; });
     }

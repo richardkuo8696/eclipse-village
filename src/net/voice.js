@@ -75,7 +75,7 @@ export class Voice extends Emitter {
     if (epoch !== this.#epoch) return { ok: false, error: 'left' };
     this.joined = true;
     if (!this.#timers.length) {
-      this.#timers = [setInterval(() => this.#reconcile(), 2000), setInterval(() => this.#meter(), 120)];
+      this.#timers = [setInterval(() => this.#reconcile(), 2000), setInterval(() => this.#meter(), 200)];
     }
     this.announce();
     this.#gate();
@@ -293,7 +293,7 @@ export class Voice extends Emitter {
   #gate() {
     const { comms, id: me } = this.#room;
     if (this.#mic) this.#mic.enabled = this.live;
-    if (this.#clean) this.#clean.track.enabled = this.live;
+    if (this.#clean) { this.#clean.track.enabled = this.live; this.#clean.run(this.live); }
     for (const [id, c] of this.#calls) {
       const sender = c.call.peerConnection?.getSenders()[0];
       const track = this.#trackFor(id);
