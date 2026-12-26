@@ -38,7 +38,8 @@
 - `docs/app.js`、`docs/app.css` 是打包產物，只有整合工作提交。
 - 程式是 ES module，用 esbuild 打包，可以直接 `import * as THREE from 'three'`。已安裝：three、peerjs、preact、htm、qrcode-generator。需要新套件請告訴整合工作。
 - 發布位置是 GitHub Pages 的 `/eclipse-village/`，資源一律用相對路徑 `./assets/...`。
-- 目標裝置：手機直式（390×844）到桌面。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
+- 目標裝置：手機、平板、電腦都要能玩，也能混在同一個房間。驗收尺寸：手機直式 390×844 與 320×568、手機橫式 844×390、平板 820×1180 與 1180×820、電腦 1440×900。觸控和滑鼠都要能完成所有操作，旋轉螢幕不能中斷遊戲。
+- 需支援 iOS Safari、Android Chrome、桌面 Chrome / Edge / Safari / Firefox。手機要順，`docs/assets/` 總量不超過 15 MB，首次載入不超過 6 MB。
 - 素材只用自己做的、AI 生成的或 CC0，並記在 `docs/assets/CREDITS.md`。
 
 ## 代號
@@ -57,10 +58,11 @@
 
 ```js
 export const MODES;  // { [modeId]: { name, line, minPlayers, maxPlayers } }
-export function createGame({ players: [{ id, name, isBot }], mode, moon, seed }); // moon 可為 'random'
+export function createGame({ players: [{ id, name, isBot }], mode, moon, seed, scores }); // moon 可為 'random'
 game.start(now);
 game.act(playerId, action, now);   // 回傳 { ok, error? }
 game.tick(now);                    // 推進階段、讓電腦玩家行動。整合端每 250 ms 呼叫
+game.setBot(id, isBot, now);       // 真人斷線由電腦代打，回來後交還
 game.viewFor(playerId, now);       // 只含該玩家可以知道的資料
 game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁面後接續
 ```
@@ -73,6 +75,8 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
 
 夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。占星師點一顆月石會看到兩顆。
+
+實際輸出的 view 範例：[`src/engine/samples.json`](src/engine/samples.json)。`prompt.ability` 是 `look` 時 `max` 為 0，代表按住看牌；夜晚能力代號見 `src/engine/abilities.js`。`result.winners` 可能是空陣列（沒有人贏）。
 
 ### action
 
