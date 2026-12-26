@@ -34,9 +34,9 @@ const svg = (name) => (EXTRA[name] ? `<svg viewBox="0 0 64 64" width="1em" heigh
 export const Icon = ({ name }) => html`<i class="ic" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: svg(name) }} />`;
 
 /** 圓形大按鈕。label 給螢幕閱讀器；show 為 true 時才在下方顯示文字 */
-export function Btn({ name, label, show, size = '', on, class: cls = '', guide, ...rest }) {
+export function Btn({ name, label, sub, show, size = '', on, class: cls = '', guide, ...rest }) {
   return html`<button type="button" class=${`rb ${size} ${on ? 'on' : ''} ${cls}`} aria-label=${label} aria-pressed=${on === undefined ? undefined : String(!!on)} data-guide=${guide} ...${rest}>
-    <span class="rb-face"><${Icon} name=${name} /></span>${show && html`<span class="rb-label">${label}</span>`}
+    <span class="rb-face"><${Icon} name=${name} /></span>${show && html`<span class="rb-label">${label}${sub && html`<small>${sub}</small>`}</span>`}
   </button>`;
 }
 

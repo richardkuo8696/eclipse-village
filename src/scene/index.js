@@ -359,7 +359,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     for (const s of stones) {
       s.up = damp(s.up, stonesOn ? 1 : 0, 3.2, dt);
       s.g.visible = s.up > 0.02;
-      s.g.position.set((s.i - 1) * 1.02, -0.8 + s.up * 2.3 + Math.sin(t * 1.6 + s.i * 1.3) * 0.05 * s.up, 1.35);
+      s.g.position.set((s.i - 1) * 1.02, -0.8 + s.up * 2.62 + Math.sin(t * 1.6 + s.i * 1.3) * 0.05 * s.up, 0.6);
       s.g.rotation.y = Math.sin(t * 0.8 + s.i) * 0.22;
     }
     stepPeople(t, dt);
