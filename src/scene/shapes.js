@@ -42,7 +42,7 @@ function weld(geo) {
 }
 
 /** 像枕頭一樣的圓角盒子，底部在 y=0 */
-export function puff(w, h, d, { r = 0.3, seg = 3, taper = 0, wobble = 0.03, bend = 0 } = {}) {
+export function puff(w, h, d, { r = 0.3, seg = 2, taper = 0, wobble = 0.03, bend = 0 } = {}) {
   const radius = Math.min(w, h, d) * 0.5 * Math.min(1, r * 2);
   const g = weld(new RoundedBoxGeometry(w, h, d, seg, radius));
   return deform(g, (v) => {
@@ -67,7 +67,7 @@ export function ball(r, { sx = 1, sy = 1, sz = 1, detail = 2, lump = 0, seed = 0
 }
 
 /** 以 [半徑, 高度] 控制點旋轉出平滑曲面 */
-export function turn(points, { seg = 20, rings = 18, bend = 0, lobes = 0, lobeAmp = 0 } = {}) {
+export function turn(points, { seg = 16, rings = 11, bend = 0, lobes = 0, lobeAmp = 0 } = {}) {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal');
   const pts = curve.getPoints(rings).map((p) => new THREE.Vector2(Math.max(p.x, 0.0001), p.y));
   const g = weld(new THREE.LatheGeometry(pts, seg));
@@ -85,7 +85,7 @@ export function turn(points, { seg = 20, rings = 18, bend = 0, lobes = 0, lobeAm
 }
 
 /** 沿曲線的圓管，兩端收圓 */
-export function tube(points, r0, r1 = r0, { seg = 14, rad = 8 } = {}) {
+export function tube(points, r0, r1 = r0, { seg = 10, rad = 7 } = {}) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, seg, 1, rad, false);
   const p = g.attributes.position;

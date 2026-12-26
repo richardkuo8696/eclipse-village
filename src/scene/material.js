@@ -1,4 +1,5 @@
-// 全場景共用的柔軟黏土質感材質：漸層明暗、邊緣光、手工斑駁紋理、窗戶發光、枝葉擺動。
+// 全場景共用的動漫材質：分明的明暗、俐落的邊緣光、頭髮光環、墨線、窗戶發光、枝葉擺動。
+// aux.x：0 素面 1 木紋 2 灰泥 3 石頭 4 平塗（眼睛） 5 頭髮 6 皮膚
 import * as THREE from 'three';
 
 export const shared = {
@@ -7,24 +8,49 @@ export const shared = {
   uRim: { value: 0.4 },
   uRimColor: { value: new THREE.Color('#ffffff') },
   uMottle: { value: 0.1 },
+  uFlat: { value: 1 },
 };
 
-function rampTexture({ ramp, steps }) {
-  const n = 64;
+/** cuts：[開始位置, 亮度]。soft 越小，明暗交界越俐落 */
+function rampTexture({ cuts, soft }) {
+  const n = 256;
   const d = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
-    let t = i / (n - 1);
-    if (steps > 0) t = Math.min(1, Math.floor(t * steps) / (steps - 1 || 1));
-    const x = t * (ramp.length - 1);
-    const k = Math.min(ramp.length - 2, Math.floor(x));
-    const v = ramp[k] + (ramp[k + 1] - ramp[k]) * (x - k);
-    // toon 材質會用這個值乘上光色，所以背光面也留一點光，暗部不會死黑
-    d.fill(Math.round(255 * Math.max(0, (v - ramp[0] * 0.75) / (1 - ramp[0] * 0.75))), i * 4, i * 4 + 4);
+    const t = i / (n - 1);
+    let v = cuts[0][1];
+    for (let k = 1; k < cuts.length; k++) v += (cuts[k][1] - cuts[k - 1][1]) * THREE.MathUtils.smoothstep(t, cuts[k][0] - soft, cuts[k][0] + soft);
+    d.fill(Math.round(255 * v), i * 4, i * 4 + 4);
   }
   const t = new THREE.DataTexture(d, n, 1);
-  t.minFilter = t.magFilter = steps > 0 ? THREE.NearestFilter : THREE.LinearFilter;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
+}
+
+const SWAY = `float ev_s = aux.z * sin(uTime * 1.4 + ev_w.x * 0.7 + ev_w.z * 0.9);
+        transformed.x += ev_s * 0.09; transformed.z += ev_s * 0.05;`;
+const WORLD = `vec4 ev_w = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          ev_w = instanceMatrix * ev_w;
+        #endif
+        ev_w = modelMatrix * ev_w;`;
+
+/** 墨線：把背面沿法線推出去一點。粗細隨距離調整，遠近看起來一致 */
+export function inkMaterial(theme, scale = 1) {
+  const m = new THREE.MeshBasicMaterial({ color: theme.material.ink, side: THREE.BackSide });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = shared.uTime;
+    s.uniforms.uInk = { value: theme.material.outline * scale };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aux; uniform float uTime, uInk;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${WORLD}
+        float ev_d = distance(ev_w.xyz, cameraPosition);
+        ${SWAY}
+        transformed += normalize(normal) * uInk * clamp(ev_d, 2., 26.) * (1. - step(3.5, aux.x) * step(aux.x, 4.5));`);
+  };
+  m.customProgramCacheKey = () => 'ev-ink' + scale;
+  return m;
 }
 
 export function clayMaterial(theme, { instancedTint = false } = {}) {
@@ -41,18 +67,13 @@ export function clayMaterial(theme, { instancedTint = false } = {}) {
         attribute vec3 aux; varying vec3 vAux; varying vec3 vWp; uniform float uTime;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vAux = aux;
-        vec4 ev_w = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          ev_w = instanceMatrix * ev_w;
-        #endif
-        ev_w = modelMatrix * ev_w;
+        ${WORLD}
         vWp = ev_w.xyz;
-        float ev_s = aux.z * sin(uTime * 1.4 + ev_w.x * 0.7 + ev_w.z * 0.9);
-        transformed.x += ev_s * 0.09; transformed.z += ev_s * 0.05;`);
+        ${SWAY}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vAux; varying vec3 vWp;
-        uniform float uGlow, uRim, uMottle, uPop; uniform vec3 uRimColor, uPopColor;
+        uniform float uGlow, uRim, uMottle, uPop, uFlat; uniform vec3 uRimColor, uPopColor;
         float ev_h(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
         float ev_n(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
           return mix(mix(mix(ev_h(i),ev_h(i+vec3(1,0,0)),f.x),mix(ev_h(i+vec3(0,1,0)),ev_h(i+vec3(1,1,0)),f.x),f.y),
@@ -60,11 +81,19 @@ export function clayMaterial(theme, { instancedTint = false } = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 ev_p = vAux.x > .5 && vAux.x < 1.5 ? vWp * vec3(9., 1.3, 9.) : vWp * (vAux.x > 1.5 ? 3.6 : 2.0);
         float ev_m = ev_n(ev_p) * .65 + ev_n(ev_p * 2.7) * .35 - .5;
-        diffuseColor.rgb *= 1. + ev_m * uMottle * (vAux.x > .5 ? 2.2 : 1.);`)
+        diffuseColor.rgb *= 1. + ev_m * uMottle * (vAux.x > 3.5 ? 0. : vAux.x > .5 ? 2.2 : 1.);`)
       .replace('#include <opaque_fragment>', `
-        float ev_f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+        float ev_f = smoothstep(.62, .68, 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.));
+        if (vAux.x > 4.5 && vAux.x < 5.5) {
+          float ev_z = sin(vWp.x * 34. + vWp.z * 27.) * .035;
+          float ev_r = smoothstep(.50, .53, normal.y + ev_z) * (1. - smoothstep(.66, .69, normal.y - ev_z));
+          outgoingLight += diffuseColor.rgb * ev_r * .55 + uRimColor * ev_r * .1;
+        }
         outgoingLight += uRimColor * ev_f * uRim * (.45 + .55 * normal.y) * (diffuseColor.rgb * .7 + .3);
-        outgoingLight += uPopColor * uPop * (.12 + ev_f * .9);
+        outgoingLight += uPopColor * uPop * (.12 + ev_f * .7);
+        // 皮膚只留淡淡的暖色陰影，臉才乾淨
+        if (vAux.x > 5.5) outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.0, .95, .94) * uFlat * 1.04, .68);
+        if (vAux.x > 3.5 && vAux.x < 4.5) outgoingLight = diffuseColor.rgb * uFlat;
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * (.35 + 1.25 * uGlow), vAux.y);
         #include <opaque_fragment>`);
   };
