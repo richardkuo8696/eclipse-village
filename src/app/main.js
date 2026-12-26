@@ -101,7 +101,7 @@ function begin() {
   const players = roster();
   if (players.length < MIN_PLAYERS) return;
   room?.setLocked(true);
-  host.start({ players, mode: setup.mode, moon: setup.moon });
+  host.start({ players, mode: setup.mode, moon: setup.moon, roleNames: setup.roleNames });
 }
 
 function startSolo() {

@@ -9,11 +9,24 @@ export function nameOf(target, players) {
   return players.find((p) => `p:${p.id}` === target)?.name ?? '某人';
 }
 
-export function claimText({ role, targets = [], result }, players) {
-  const me = `我是${ROLES[role].name}`;
+const NAME_MAX = 8;
+export const defaultNames = Object.fromEntries(Object.entries(ROLES).map(([id, r]) => [id, r.name]));
+
+// 房主自訂的角色名稱蓋過內建名稱，空白或不認識的略過
+export function mergeNames(custom) {
+  const names = { ...defaultNames };
+  for (const id of Object.keys(names)) {
+    const name = Object.hasOwn(custom ?? {}, id) && typeof custom[id] === 'string' ? custom[id].trim().slice(0, NAME_MAX) : '';
+    if (name) names[id] = name;
+  }
+  return names;
+}
+
+export function claimText({ role, targets = [], result }, players, title = defaultNames) {
+  const me = `我是${title[role]}`;
   const names = targets.map((t) => nameOf(t, players));
   const seen = Array.isArray(result) ? result : [result];
-  const roleNames = seen.map((r) => ROLES[r]?.name);
+  const roleNames = seen.map((r) => title[r]);
   const known = roleNames.length > 0 && roleNames.every(Boolean);
   switch (role) {
     case 'seer':
@@ -33,7 +46,7 @@ export function claimText({ role, targets = [], result }, players) {
       if (names.length === 2 && result) return `${me}，${names[0]}和${names[1]}${result === 'same' ? '是同一邊' : '不同邊'}。`;
       break;
     case 'insomniac':
-      if (known) return seen[0] === 'insomniac' ? `${me}，天亮前還是我自己。` : `我原本是${ROLES[role].name}，醒來變成${roleNames[0]}。`;
+      if (known) return seen[0] === 'insomniac' ? `${me}，天亮前還是我自己。` : `我原本是${title[role]}，醒來變成${roleNames[0]}。`;
       break;
     case 'bellringer':
       if (Number.isInteger(result)) return result === 0 ? `${me}，昨晚沒有人被換過。` : `${me}，昨晚有${result}個人被換過。`;
@@ -50,10 +63,6 @@ export function claimText({ role, targets = [], result }, players) {
 }
 
 const byLength = (list) => [...list].sort((a, b) => b.name.length - a.name.length);
-const ROLE_WORDS = [
-  ...Object.entries(ROLES).map(([id, r]) => ({ id, name: r.name })),
-  { id: 'werewolf', name: '狼' },
-];
 
 function findPlayers(text, players, selfId) {
   const found = [];
@@ -68,12 +77,13 @@ function findPlayers(text, players, selfId) {
   return found.sort((a, b) => a.at - b.at).map((f) => f.id);
 }
 
-function findRole(text) {
-  return byLength(ROLE_WORDS).find((r) => text.includes(r.name))?.id ?? null;
+function findRole(text, title) {
+  const words = Object.entries(title).map(([id, name]) => ({ id, name }));
+  return byLength([...words, { id: 'werewolf', name: '狼' }]).find((r) => text.includes(r.name))?.id ?? null;
 }
 
 // 回傳 { claim, accuse, trust, asked }，看不懂的部分留空。
-export function readText(text, players, selfId) {
+export function readText(text, players, selfId, title = defaultNames) {
   const out = { claim: null, accuse: null, trust: null, asked: [] };
   for (const part of text.split(/[，。,.!！；;\n]+/)) {
     const question = /[?？嗎呢]/.test(part);
@@ -82,7 +92,7 @@ export function readText(text, players, selfId) {
       out.asked.push(...who);
       continue;
     }
-    const role = findRole(part);
+    const role = findRole(part, title);
     const denies = /不是|不可能是|沒有/.test(part);
     if (/^我(就|才|真的)?是/.test(part.trim()) && role && !who.length) out.claim = role;
     else if (who.length === 1) {

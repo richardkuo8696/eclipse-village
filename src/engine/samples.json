@@ -29,6 +29,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -187,6 +205,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -352,6 +388,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -515,6 +569,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -684,6 +756,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -852,6 +942,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -1028,6 +1136,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -1204,6 +1330,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -1404,6 +1548,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -1631,7 +1793,7 @@
     "result": [
      "scapegoat"
     ],
-    "text": "我是占星師，杏仁是替罪羊。"
+    "text": "我是預言家，杏仁是替罪羊。"
    },
    {
     "id": 6,
@@ -1646,7 +1808,7 @@
     "result": [
      "trickster"
     ],
-    "text": "我是夜賊，我偷了小光，拿到織夢人。"
+    "text": "我是盜賊，我偷了小光，拿到織夢人。"
    },
    {
     "id": 7,
@@ -1778,6 +1940,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -2006,7 +2186,7 @@
     "result": [
      "scapegoat"
     ],
-    "text": "我是占星師，杏仁是替罪羊。"
+    "text": "我是預言家，杏仁是替罪羊。"
    },
    {
     "id": 6,
@@ -2021,7 +2201,7 @@
     "result": [
      "trickster"
     ],
-    "text": "我是夜賊，我偷了小光，拿到織夢人。"
+    "text": "我是盜賊，我偷了小光，拿到織夢人。"
    },
    {
     "id": 7,
@@ -2153,6 +2333,24 @@
    "alchemist",
    "rooster"
   ],
+  "roleNames": {
+   "werewolf": "狼人",
+   "hushwolf": "噤聲狼",
+   "minion": "狼信徒",
+   "seer": "預言家",
+   "thief": "盜賊",
+   "trickster": "織夢人",
+   "drunk": "夢遊者",
+   "insomniac": "守夜人",
+   "twins": "雙燈人",
+   "hunter": "獵人",
+   "villager": "村民",
+   "scapegoat": "替罪羊",
+   "bellringer": "聽鐘人",
+   "alchemist": "煉金師",
+   "rooster": "報曉雞",
+   "mayor": "鎮長"
+  },
   "players": [
    {
     "id": "x0",
@@ -2364,7 +2562,7 @@
     "result": [
      "scapegoat"
     ],
-    "text": "我是占星師，杏仁是替罪羊。"
+    "text": "我是預言家，杏仁是替罪羊。"
    },
    {
     "id": 6,
@@ -2379,7 +2577,7 @@
     "result": [
      "trickster"
     ],
-    "text": "我是夜賊，我偷了小光，拿到織夢人。"
+    "text": "我是盜賊，我偷了小光，拿到織夢人。"
    },
    {
     "id": 7,
