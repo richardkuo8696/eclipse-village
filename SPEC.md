@@ -32,6 +32,7 @@
 | 角色與場景美術 | `src/art/` `docs/assets/` | `art` |
 | 介面與 3D 村莊 | `src/ui/` `src/scene/` `test/ui/` | `ui` |
 | 連線、語音、文字 | `src/net/` `test/net/` | `net` |
+| 音樂、音效、旁白 | `src/audio/` `test/audio/` `tools/audio/` `docs/assets/audio/` | `audio` |
 | 操作與新手引導 | `src/guide/` | `guide` |
 | 整合 | `src/app/` `src/shared/` `tools/` `docs/` 其餘檔案、`package.json` | `main` |
 
