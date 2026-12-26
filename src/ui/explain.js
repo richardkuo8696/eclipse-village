@@ -16,22 +16,13 @@ export function lobbyLine(room) {
 }
 
 /** [要做什麼, 補充說明] */
-export function lineFor(v, looked = false) {
-  const kind = v.step?.kind;
-  if (v.phase === 'deal') {
-    if (!looked) return ['先看你是誰', '按住下面的大按鈕，別讓旁邊的人看到'];
-    const ready = v.players.filter((p) => p.seen).length;
-    return ['記住你的角色', v.players[0]?.seen === undefined ? moonLine(v) ?? '天快黑了' : `等大家看完 ${ready}/${v.players.length}`];
-  }
+export function lineFor(v) {
   if (v.phase === 'night') {
-    if (kind === 'open') return ['天黑了，按住「我是誰」', moonLine(v) ?? '有些人會認出同伴'];
-    if (kind === 'vision') return ['按住「我是誰」，看結果', '你剛才點的人，答案在這裡'];
     if (v.prompt?.done) return ['選好了，等大家', '每個人都在做自己的事'];
     return v.step.index === v.step.total - 1
       ? ['點一個人，送他一盞燈', '送給你相信的人，不會說是誰送的']
       : ['先按住「我是誰」，再點人', '裡面寫著你現在要做什麼'];
   }
-  if (v.phase === 'dawn') return ['天亮了，看誰收到燈', '燈越多，越多人相信他'];
   if (v.phase === 'day') {
     const me = v.players.find((p) => p.id === v.me.id);
     if (me?.silenced) return ['你被噤聲了，先聽大家說', '等一下就能說話'];
@@ -40,6 +31,37 @@ export function lineFor(v, looked = false) {
   }
   if (v.prompt?.done) return ['投好了，還可以改', '等大家投完'];
   return ['點一個人，投他出去', v.moon === 'blood' ? '血月：第二高票也會出局' : '最高票出局，至少要 2 票'];
+}
+
+/** 怎麼贏 */
+export const goalOf = (id) => (id === 'minion' ? '別讓狼人被投出去，自己出局沒關係' : { wolf: '別讓狼人被投出去', village: '找出狼人，把他投出去', scapegoat: '騙大家把你投出去' }[ROLES[id]?.team]);
+
+/**
+ * 這一刻畫面要說什麼。
+ * mode card：中央大卡片，看完按 button 才繼續；banner：上方說明，直接點人。
+ * lines 是公開文字，每個人都一樣。secret 只有自己能看；同桌玩時要按住才顯示。
+ */
+export function stepFor(v, { together = false } = {}) {
+  const kind = v.step?.kind;
+  const news = v.reveals?.findLast?.((r) => r.kind !== 'crow');
+  const told = news && news.kind !== 'calm' ? { title: '你看到的', news, lines: [newsLine(news)] } : { title: '沒有新消息', icon: 'calm', lines: [CALM] };
+  if (v.phase === 'deal') return { mode: 'card', title: '這一局，你是…', lines: moonLine(v) ? [moonLine(v)] : [], secret: { title: '你怎麼贏', icon: 'star', lines: [goalOf(v.me.role)] }, button: '我記住了' };
+  if (v.phase === 'night' && kind === 'open') return { mode: 'card', title: '天黑了', lines: [`大家輪流點人，一共 ${v.step.total} 次`], secret: news && news.kind !== 'calm' ? told : { title: '不用緊張', icon: 'sleep', lines: ['接下來跟著上面的字做就好'] }, button: '開始' };
+  if (v.phase === 'night' && kind === 'vision') return { mode: 'card', title: '剛才的結果', lines: [], secret: told, button: '知道了' };
+  if (v.phase === 'dawn') {
+    const crow = v.reveals?.findLast?.((r) => r.kind === 'crow');
+    const lines = [];
+    if (crow) lines.push(`月石翻開了：${crow.targets.map((t) => role(crow.roles[t])).join('、')}`);
+    const hush = v.players.filter((p) => p.silenced).map((p) => p.name);
+    if (hush.length) lines.push(`${hush.join('、')}被噤聲，一開始不能說話`);
+    if (v.players.some((p) => p.lanterns > 0)) lines.push('頭上的燈越多，越多人相信他');
+    lines.push('有些人的身分可能在夜裡被換過');
+    return { mode: 'card', title: '天亮了', lines, secret: told, button: '去討論' };
+  }
+  const line = lineFor(v);
+  const task = v.phase === 'night' && !v.prompt?.done && TASK[v.prompt?.ability];
+  if (task && !together) return { mode: 'banner', title: task[1], lines: [task[2]] };
+  return { mode: 'banner', title: line[0], lines: [line[1]], secret: task ? { title: task[1], icon: task[0], lines: [task[2]] } : null };
 }
 
 /** 私人畫面：這一輪的任務。代號來自引擎的 abilities.js */

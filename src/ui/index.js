@@ -5,6 +5,7 @@ import { createPicker, createPeek, createCoach } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
 import { html } from './dom.js';
 import { App, SWAP_MS } from './app.js';
+import { stepFor } from './explain.js';
 
 const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vote', result: 'dawn' };
 
@@ -19,7 +20,6 @@ export function createUI({ root, dispatch }) {
   let state = null;
   let prev = {};
   let peeking = false;
-  let peeked = null; // 這一拍已經看過要做什麼
   let picked = [];
   // 結果畫面自己的進度：看票 → 出局 → 換回真相 → 勝利
   let act = 0;
@@ -35,14 +35,16 @@ export function createUI({ root, dispatch }) {
     },
     onChange(ids) { picked = ids; people(); },
   });
-  let looked = false; // 這一局看過自己的身分了沒
-  function openCard() { peeking = true; peeked = prev.step; draw(); }
+  let looked = false; // 同桌玩時，這張卡片按住看過了沒
+  let closed = null; // 已經按掉的卡片
+  const cardKey = (v) => `${v.phase}:${v.step?.index ?? 0}:${v.step?.kind ?? ''}`;
+  const cardOpen = () => { const v = state?.view; return !!v && v.phase !== 'result' && stepFor(v).mode === 'card' && closed !== cardKey(v); };
+  const next = () => { closed = cardKey(state.view); peeking = false; send({ type: 'next' }); sync(); draw(); };
+  function openCard() { peeking = true; draw(); }
   function closeCard(ms) {
     peeking = false;
-    if (ms > 350) {
-      coach.done('peek'); coach.done('task');
-      if (state?.view?.phase === 'deal' && !looked) { looked = true; send({ type: 'seen' }); sync(); }
-    }
+    if (ms > 350) looked = true;
+    sync();
     draw();
   }
   let heldAt = 0;
@@ -118,9 +120,10 @@ export function createUI({ root, dispatch }) {
     const changed = phase !== prev.phase;
     for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) seen.set(l.id, changed && !prev.phase ? 0 : performance.now());
 
+    const card = v ? cardKey(v) : null;
+    if (card !== prev.card) { looked = false; peeking = false; if (phase === 'deal') closed = null; }
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
-      if (phase === 'deal') looked = false;
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       scene.setWalkable(phase === 'lobby' || phase === 'day');
@@ -136,36 +139,37 @@ export function createUI({ root, dispatch }) {
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
     const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : 208;
-    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150 : phase === 'deal' ? 190 : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
+    const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
-    const prompt = (phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote' ? v.prompt : null;
+    const prompt = ((phase === 'night' && (v.step?.kind ?? 'tap') === 'tap') || phase === 'vote') && !cardOpen() ? v.prompt : null;
     const turn = `${phase}:${v?.step?.index ?? 0}`;
     // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
     const decoys = prompt && phase === 'night'
       ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
     picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
-    // 按住自己看身分。所有人都在同一個位置做同一個動作
+    // 同桌玩時也可以按住自己看身分，每個人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
-    const canPeek = v && phase !== 'result' && !(prompt?.targets ?? []).includes(self);
-    if (canPeek) peek.show(self, '按住看自己的身分'); else { peek.hide(); peeking = false; }
+    if (v && room?.together && phase !== 'result' && !cardOpen() && !(prompt?.targets ?? []).includes(self)) peek.show(self, '按住看自己的身分'); else peek.hide();
+    // 卡片開著時不留任何可以點的光圈
+    touch.hidden = cardOpen();
 
-    if (phase === 'deal' || v?.step?.kind === 'open' || v?.step?.kind === 'vision') coach.hint('peek', self, 'hold');
-    else if (phase === 'night' && prompt && !prompt.done && peeked !== turn && !picked.length) coach.hint('task', self, 'hold');
+    if (cardOpen()) coach.clear();
     else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
     else if (phase === 'day') coach.hint('point', v.players.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
-    prev = { phase, step: turn };
+    root.classList.toggle('has-card', cardOpen());
+    prev = { phase, step: turn, card };
   }
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} card=${cardOpen()} waiting=${!!state.view && !cardOpen() && closed === cardKey(state.view)} next=${next} />`, hud);
   }
 
   // 文字說完後嘴巴要停，定時補一次

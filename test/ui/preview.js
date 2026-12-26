@@ -9,7 +9,7 @@ const DECK = ['werewolf', 'hushwolf', 'seer', 'thief', 'trickster', 'drunk', 'in
 
 export function sample(phase, n, patch = {}) {
   const ids = Array.from({ length: n }, (_, i) => `u${i}`);
-  const room = { code: 'K7QM', me: 'u0', hostId: 'u0', invite: 'https://example.com/#K7QM', mode: undefined, moon: 'random', together: false, players: ids.map((id, i) => ({ id, name: NAMES[i], isBot: i > 4, connected: true })) };
+  const room = { code: 'K7QM', me: 'u0', hostId: 'u0', invite: 'https://example.com/#K7QM', mode: undefined, moon: 'random', together: false, ...(patch.table ? { together: true } : {}), players: ids.map((id, i) => ({ id, name: NAMES[i], isBot: i > 4, connected: true })) };
   const state = { room, view: null, lobbyLog: [], voice: { mic: true, denied: false, levels: {} }, video: { active: false, self: null, streams: {} }, recording: false, net: { status: 'online' }, profile: { name: '' } };
   if (phase === 'home') return { ...state, room: null, net: { status: 'idle' }, ...patch };
   if (phase === 'lobby') return { ...state, ...patch };
@@ -39,5 +39,5 @@ const q = new URLSearchParams(location.search);
 const events = [];
 const ui = createUI({ root: document.getElementById('ui'), dispatch: (e) => { events.push(e); console.info('dispatch', JSON.stringify(e)); } });
 const show = (phase, patch, n = +(q.get('n') ?? 8)) => ui.render(sample(phase, n, patch));
-show(q.get('phase') ?? 'home', { kind: q.get('kind') ?? undefined });
+show(q.get('phase') ?? 'home', { kind: q.get('kind') ?? undefined, table: q.has('table') });
 window.__ui = { ui, show, events, sample };
