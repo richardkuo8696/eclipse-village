@@ -1,5 +1,6 @@
-export function icon() { return ''; }
-export function createRoleDemo() { return document.createElement('div'); }
-export function createPicker() { return { update() {}, destroy() {} }; }
-export function createCoach() { return { update() {}, destroy() {} }; }
-export function startPractice({ onDone }) { onDone?.(); }
+export { icon, iconBody, iconNames, setIcon } from './icons.js';
+export { createRoleDemo, DEMO_SECONDS } from './demos.js';
+export { createPicker } from './picker.js';
+export { createPeek } from './peek.js';
+export { createCoach } from './coach.js';
+export { startPractice } from './practice.js';
