@@ -296,7 +296,7 @@ function Game(p) {
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
-    ${phase !== 'result' && !p.card && (p.waiting ? html`<${Line} text=${['等大家看完', '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
+    ${phase !== 'result' && !p.card && (p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
     ${phase !== 'result' && !p.card && html`<div class="me-key">${together
       ? html`<${Who} hold=${p.hold} />`
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
@@ -349,10 +349,10 @@ function Clock({ v }) {
   if (ref.current.vn !== v.now) { ref.current.vn = v.now; ref.current.at = performance.now(); }
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t); }, []);
   const left = v.endsAt ? Math.max(0, v.endsAt - v.now - (performance.now() - ref.current.at)) : 0;
-  const k = Math.max(0, Math.min(1, left / ref.current.total));
+  const k = v.endsAt ? Math.max(0, Math.min(1, left / ref.current.total)) : 1;
   const s = Math.ceil(left / 1000);
   const mark = { deal: 'eye', night: 'sleep', dawn: 'sun', day: 'chat', vote: 'tap' }[v.phase];
-  return html`<div class=${`clock ${v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role="timer" aria-label=${`剩下 ${s} 秒`}>
+  return html`<div class=${`clock ${v.endsAt && v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role=${v.endsAt ? 'timer' : 'presentation'} aria-label=${v.endsAt ? `剩下 ${s} 秒` : STAGE[v.phase]}>
     <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="ev-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
       <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
       <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>

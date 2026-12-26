@@ -232,6 +232,9 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     flight = { t: 0, dur: 3.4, glance: true, a: cam.look.clone(), b: g.look, up, far, from: cam.pos.clone(), to: g.pos };
   }
 
+  /** 已經可以操作了就別再看天空 */
+  function endGlance() { if (flight?.glance) flight = null; }
+
   const want = { pos: V(), look: V() };
   function moveCamera(dt) {
     if (!drag.on && shot === 'ring') { drag.yaw = damp(drag.yaw, 0, 1.6, dt); drag.pitch = damp(drag.pitch, 0, 1.6, dt); }
@@ -462,7 +465,7 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
   if (loop) raf = requestAnimationFrame(pump);
 
   return {
-    frame, anchorOf, headOf, targetAt, setShot, glance, renderer,
+    frame, anchorOf, headOf, targetAt, setShot, glance, endGlance, renderer,
     get shot() { return shot; },
     get flying() { return !!flight; },
     onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); },

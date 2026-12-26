@@ -151,13 +151,14 @@ export function createUI({ root, dispatch }) {
     // 夜裡每個人看到的光圈都一樣，旁人從光圈位置猜不出角色
     const decoys = prompt && phase === 'night'
       ? [...list.filter((p) => p.id !== v.me.id).map((p) => `p:${p.id}`), 'c:0', 'c:1', 'c:2'].filter((t) => !prompt.targets.includes(t)) : [];
-    picker.update({ prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
+    picker.update({ prompt: prompt && phase === 'vote' ? { ...prompt, canSkip: false } : prompt, turn, live: phase === 'vote', labelOf: nameOf, selected: prompt?.picked, decoys });
 
     // 同桌玩時也可以按住自己看身分，每個人都在同一個位置做同一個動作
     const self = v && `p:${v.me.id}`;
     if (v && room?.together && phase !== 'result' && !cardOpen() && !(prompt?.targets ?? []).includes(self)) peek.show(self, '按住看自己的身分'); else peek.hide();
     // 卡片開著時不留任何可以點的光圈
     touch.hidden = cardOpen();
+    if (v && !cardOpen()) scene.endGlance();
 
     if (cardOpen()) coach.clear();
     else if (prompt && !prompt.done) coach.hint('pick', [...prompt.targets, ...decoys].filter((t) => t !== 'peace').sort(), 'tap');
