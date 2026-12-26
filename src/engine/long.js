@@ -480,8 +480,9 @@ const ACTIONS = {
     longBotsHeard(s, rng, write(s, now, { from: id, kind: 'whisper', to: action.to, text }), now);
     return yes;
   },
+  // 出局的人只能打字，錄音會送到所有人的裝置
   clip(s, id, action, now) {
-    if (!canTalk(s, id)) return no('not-now');
+    if (!canTalk(s, id) || isGhostTalk(s, id)) return no('not-now');
     if (typeof action.clipId !== 'string' || !action.clipId || action.clipId.length > 80) return no('bad-clip');
     const entry = { from: id, kind: 'clip', clipId: action.clipId, ms: Math.min(15000, Math.max(0, Number(action.ms) || 0)) };
     if (action.to !== undefined && action.to !== null) {

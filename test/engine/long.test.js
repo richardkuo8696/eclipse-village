@@ -162,6 +162,7 @@ test('多夜：別人的畫面看不到夜晚的秘密，出局的人才看得�
   assert.ok(!game.view('x8').log.some((e) => e.from === 'x7'), '出局的人說話，場上的人看不到');
   assert.equal(game.view('x7').comms.canVoice, false);
   assert.equal(game.act('x7', { type: 'claim', role: 'villager' }, game.at).ok, false);
+  assert.equal(game.act('x7', { type: 'clip', clipId: 'a', ms: 900 }, game.at).ok, false, '出局的人不能錄音');
 });
 
 test('多夜：自己玩出局後可以直接看結局', () => {
