@@ -11,7 +11,7 @@ const isWolf = (id) => ROLES[id]?.team === 'wolf' && id !== 'minion';
 export function lobbyLine(room) {
   const n = room.players.length;
   if (n < 3) return ['人還不夠，最少 3 人', room.hostId === room.me ? '邀請朋友，或按「加電腦」補人' : '邀請朋友，或請房主加電腦'];
-  return room.hostId === room.me ? ['人到齊了就按「開始」', `現在 ${n} 人，最多 12 人`] : ['等房主按開始', '點地上可以到處走走'];
+  return room.hostId === room.me ? ['人到齊了就按「開始」', `現在 ${n} 人，最多 12 人`] : ['等房主按開始', '人到齊就會開始'];
 }
 
 /** 結果：某一次交換。by 是動手的人，'moon' 是鏡月 */
@@ -28,7 +28,7 @@ export function outLine(r, nameOf) {
   if (!r.out.length) return ['沒有人出局', '票數不夠，或大家選擇不投人'];
   const shot = (r.shots ?? []).map((s) => `${role('hunter')}${nameOf(`p:${s.hunter}`)}出局時帶走了${nameOf(`p:${s.target}`)}`);
   const voted = r.out.filter((id) => !(r.shots ?? []).some((s) => s.target === id));
-  return [`${voted.map((id) => nameOf(`p:${id}`)).join('、')}被投出去了`, shot[0] ?? (r.tally ? `拿到 ${Math.max(...voted.map((id) => r.tally[id] ?? 0))} 票，票數最高` : '票數最高')];
+  return [`${voted.map((id) => nameOf(`p:${id}`)).join('、')}被投出去了`, shot[0] ?? (voted.length > 1 ? '同票，一起出局' : null) ?? (r.tally ? `拿到 ${Math.max(...voted.map((id) => r.tally[id] ?? 0))} 票，票數最高` : '票數最高')];
 }
 
 /** 結果：為什麼這一邊贏 */

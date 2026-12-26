@@ -45,6 +45,11 @@ export function createModels(theme, { base = './assets/models/', material, ink }
       const src = file ? await load(file) : null;
       return src && createBody(src, { color, material, ink, seat });
     },
+    /** 在首頁先載好前幾位玩家的造型 */
+    async warm(n) {
+      const list = (await manifest)?.avatars ?? [];
+      for (const file of list.slice(0, n)) await load(file);
+    },
     /** 先載好這局會出現的角色，揭曉時才不會等。整副牌大家都知道，不會洩漏身分 */
     async preload(ids) {
       const roles = (await manifest)?.roles ?? {};
