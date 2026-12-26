@@ -4,6 +4,7 @@
 // secret 是只給自己看的：自己玩或遠端時直接顯示；同桌（together）時按住才顯示。
 import { ROLES, TEAMS } from '../shared/roles.js';
 import { MOONS } from '../shared/moons.js';
+import { claimText } from '../engine/speech.js';
 
 const GOAL = {
   village: '把狼人投出去，你就贏',
@@ -14,14 +15,14 @@ const GUESS = '猜對多一分，猜錯沒關係';
 
 /** 夜晚點選：[做什麼, 為什麼]。count 是第幾次點（0 起算） */
 const TASK = {
-  see: () => ['點一個人，偷看他是誰', '也可以點一顆月石，看兩張沒人拿的牌'],
+  see: () => ['點一個人，偷看他是誰', '也可以點中間發亮的月石，看兩張沒人拿的牌'],
   steal: () => ['點一個人，和他交換身分', '換到什麼，你就變成什麼'],
   swap: (n) => (n ? ['再點第二個人', '這兩個人的身分會互換'] : ['點第一個人', '等一下他會和另一個人互換身分']),
   compare: (n) => (n ? ['再點第二個人', '你會知道他們是不是同一邊'] : ['點第一個人', '等一下比比看，兩個人是不是同一邊']),
-  sink: () => ['點一顆月石，換掉你的身分', '月石是沒人拿的牌，換到什麼你看不到'],
+  sink: () => ['點中間一顆月石，換掉你的身分', '月石是沒人拿的牌，換到什麼你看不到'],
   hush: () => ['點一個人，讓他閉嘴', '天亮後他有一段時間不能說話'],
-  peek: () => ['點一顆月石，偷看它', '只有你一隻狼。知道哪張牌沒人拿，比較好說謊'],
-  crow: () => ['點一顆月石', '天亮時它會翻開，大家都看得到'],
+  peek: () => ['點中間一顆月石，偷看它', '只有你一隻狼。知道哪張牌沒人拿，比較好說謊'],
+  crow: () => ['點中間一顆月石', '天亮時它會翻開，大家都看得到'],
   suspect: () => ['猜猜看，誰是狼人？點他', GUESS],
   sniff: () => ['猜猜看，誰查到最多線索？點他', GUESS],
   omen: () => ['猜猜看，誰會被投出去？點他', GUESS],
@@ -88,11 +89,36 @@ export function knownLines(v) {
   return (v.reveals ?? []).filter((r) => r.kind !== 'crow').map((r) => newsLine(r, v)?.filter((_, i, a) => a.length === 1 || i < a.length - 1)).filter(Boolean).flat();
 }
 
+/**
+ * 白天一鍵發言。好人說實話；狼人和皮匠不能說實話，改成假裝好人。
+ * 回傳 { text, action, bluff }，已經說過就是 null。action 直接交給引擎。
+ */
+export function suggestFor(v) {
+  if (v.phase !== 'day' || !v.comms?.canText || !v.me.truth) return null;
+  if (v.log.some((l) => l.kind === 'claim' && l.from === v.me.id)) return null;
+  const bluff = ROLES[v.me.role].team !== 'village';
+  const mask = ['villager', 'hunter', 'mayor'].find((id) => v.deck.includes(id)) ?? v.deck.find((id) => ROLES[id].team === 'village');
+  const action = bluff ? { type: 'claim', role: mask } : { ...v.me.truth, type: 'claim' };
+  return { text: claimText(action, v.players), action, bluff };
+}
+
+/** 白天給自己看的建議：知道什麼、該怎麼做 */
+function advice(v) {
+  const { team } = ROLES[v.me.role];
+  if (team === 'wolf') return ['假裝你是好人，讓大家懷疑別人'];
+  if (team === 'scapegoat') return ['故意讓大家懷疑你，被投出去就贏'];
+  const seen = v.reveals.filter((r) => ['see', 'steal'].includes(r.kind));
+  const wolf = seen.find((r) => r.kind === 'see' && r.targets.some((t) => t.startsWith('p:') && ['werewolf', 'hushwolf'].includes(r.roles?.[t])));
+  if (wolf) return [`你昨晚看到：${namer(v)(wolf.targets[0])}是狼人`, '告訴大家，再一起把他投出去'];
+  const known = knownLines(v);
+  return known.length ? [`你昨晚知道：${known.at(-1)}`, '狼人還藏在其他人裡'] : ['你沒有線索，聽聽誰的話對不上'];
+}
+
 const secretOf = ([title, ...lines], extra = {}) => ({ title, lines, ...extra });
 
 /**
  * @param last  不傳也可以，引擎的 prompt.did 會說明剛才做了什麼。{ ability, target, beat }：這位玩家在這一拍選了誰。可用 trackPick 取得
- * 回傳 { mode, key, headline, title, lines, secret, button }。
+ * 回傳 { mode, key, headline, title, lines, secret, button }，白天另有 say（見 suggestFor）。
  * headline 是 'secret' 或 'public'：直接顯示時哪一句用最大的字。
  * mode card：停下來看，按 button 才往下。mode banner：不擋畫面，直接操作。
  */
@@ -136,10 +162,14 @@ export function stepFor(v, { solo = false, last = null } = {}) {
     ], secretOf(r ? newsLine(r, v) : known.length ? ['你昨晚知道的事', ...known] : ['你昨晚沒有查到線索', '聽聽看誰的話怪怪的']), '開始討論');
   }
   if (v.phase === 'day') {
-    const known = knownLines(v);
-    return banner('誰是狼人？', [
-      solo ? '看看大家說什麼。想好了就按「投票」' : '說說你知道的事。討論完就按「投票」',
-    ], known.length ? secretOf(['你知道的事', ...known]) : null);
+    const say = suggestFor(v);
+    const muted = !v.comms?.canText;
+    return {
+      ...banner('討論：誰是狼人？', [
+        muted ? '你暫時不能說話，先聽別人說' : say ? '按「告訴大家」說出你的身分' : '聽聽大家的話。想好了就按「去投票」',
+      ], { title: '', lines: advice(v) }),
+      say,
+    };
   }
   if (v.phase === 'vote') {
     const mine = v.prompt?.done && v.prompt.picked?.[0];
