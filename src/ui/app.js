@@ -1,0 +1,425 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import qrcode from 'qrcode-generator';
+import { createRoleDemo } from '../guide/index.js';
+import { MODES } from '../engine/index.js';
+import { MOONS } from '../shared/moons.js';
+import { ROLES, TEAMS } from '../shared/roles.js';
+import { html, Icon, Btn, Face } from './dom.js';
+
+export function App(p) {
+  const { state } = p;
+  const phase = state.view?.phase ?? (state.room ? 'lobby' : 'home');
+  const [sheet, setSheet] = useState(null);
+  useEffect(() => setSheet(null), [phase]);
+  const x = { ...p, phase, sheet, setSheet };
+  return html`
+    ${state.room && html`<${Tags} ...${x} />`}
+    ${phase === 'home' && html`<${Home} ...${x} />`}
+    ${phase === 'lobby' && html`<${Lobby} ...${x} />`}
+    ${state.view && html`<${Game} ...${x} />`}
+    ${sheet === 'chat' && html`<${Chat} ...${x} />`}
+    ${state.net?.error && html`<${Toast} text=${state.net.error} />`}
+    ${state.net?.status === 'connecting' && html`<div class="wait" role="status" aria-label="連線中"><i></i></div>`}`;
+}
+
+function Toast({ text }) {
+  const [on, set] = useState(true);
+  useEffect(() => { set(true); const t = setTimeout(() => set(false), 5000); return () => clearTimeout(t); }, [text]);
+  return on && html`<div class="toast" role="alert">${text}</div>`;
+}
+
+// ── 首頁 ───────────────────────────────────────────
+function Home({ state, dispatch }) {
+  const invited = state.inviteCode;
+  const [name, setName] = useState(state.profile?.name ?? '');
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState('');
+  const who = name.trim() || '村民';
+  const go = (c) => c && dispatch({ type: 'join', name: who, code: c.trim().toUpperCase() });
+  return html`<div class="home">
+    <h1 class="logo" aria-label="月蝕村">${[...'月蝕村'].map((c, i) => html`<span style=${`--i:${i}`}>${c}</span>`)}</h1>
+    <div class="home-foot">
+      ${joining
+        ? html`<form class="code-in" onSubmit=${(e) => { e.preventDefault(); go(code); }}>
+            <button type="button" class="mini" aria-label="返回" onClick=${() => setJoining(false)}><${Icon} name="close" /></button>
+            <input autofocus value=${code} onInput=${(e) => setCode(e.target.value)} placeholder="房號" aria-label="房號" autocapitalize="characters" autocomplete="off" spellcheck=${false} maxlength="12" />
+            <button class="mini go" aria-label="進村"><${Icon} name="door" /></button>
+          </form>`
+        : html`<label class="name-in"><${Icon} name="person" /><input value=${name} onInput=${(e) => setName(e.target.value)} placeholder="你的名字" aria-label="你的名字" maxlength="8" autocomplete="nickname" /></label>
+          <div class="row">
+            ${invited
+              ? html`<${Btn} name="door" label="進村" show size="xl" class="main" guide="join" onClick=${() => go(invited)} />`
+              : html`<${Btn} name="play" label="自己玩" show size="lg" guide="solo" onClick=${() => dispatch({ type: 'solo', name: who })} />
+                <${Btn} name="fire" label="開房間" show size="xl" class="main" guide="create" onClick=${() => dispatch({ type: 'create', name: who })} />
+                <${Btn} name="door" label="加入" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
+          </div>`}
+    </div>
+    <${Btn} name="help" label="怎麼玩" class="corner" size="sm" guide="guide" onClick=${() => dispatch({ type: 'guide' })} />
+  </div>`;
+}
+
+// ── 等人 ───────────────────────────────────────────
+function Lobby({ state, dispatch, sheet, setSheet, scene }) {
+  const { room } = state;
+  const host = room.hostId === room.me;
+  const enough = room.players.length >= 3;
+  const invite = async () => {
+    if (matchMedia('(pointer: coarse)').matches && navigator.share && !room.together) {
+      try { await navigator.share({ title: '月蝕村', url: room.invite }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    setSheet('invite');
+  };
+  return html`
+    <div class="top">
+      <${Btn} name="close" label="離開" size="sm" onClick=${() => dispatch({ type: 'leave' })} />
+      ${room.code && html`<button type="button" class="code" onClick=${() => setSheet('invite')} aria-label=${`房號 ${room.code}，開啟邀請`}>${room.code}</button>`}
+      ${host ? html`<${Btn} name="gear" label="設定" size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
+    </div>
+    <div class="dock">
+      <${Btn} name="invite" label="邀請" show guide="invite" onClick=${invite} />
+      ${host
+        ? enough
+          ? html`<${Btn} name="play" label="開始" show size="xl" class="main pulse" guide="start" onClick=${() => dispatch({ type: 'start' })} />`
+          : html`<${Btn} name="bot" label="加電腦" show size="xl" class="main" onClick=${() => dispatch({ type: 'addBot' })} />`
+        : html`<${Btn} name="chat" label="說話" show size="xl" guide="chat" onClick=${() => setSheet('chat')} />`}
+      ${host && enough
+        ? html`<${Btn} name="bot" label="加電腦" show onClick=${() => dispatch({ type: 'addBot' })} />`
+        : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
+    </div>
+    <div class="side">
+      ${host && html`<${Btn} name="chat" label="文字聊天" size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
+      ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" />`}
+      <${Cam} state=${state} dispatch=${dispatch} />
+      <${BackToFire} scene=${scene} />
+    </div>
+    ${sheet === 'invite' && html`<${Invite} room=${room} close=${() => setSheet(null)} />`}
+    ${sheet === 'setup' && html`<${Setup} room=${room} dispatch=${dispatch} close=${() => setSheet(null)} />`}`;
+}
+
+function BackToFire({ scene }) {
+  const [away, set] = useState(false);
+  useEffect(() => scene.onFrame(() => set(scene.shot === 'walk')), [scene]);
+  return away && html`<${Btn} name="fire" label="回到營火" size="sm" class="warm" onClick=${() => scene.setShot('ring')} />`;
+}
+
+function Mic({ state, dispatch, size = '', show, off }) {
+  const { mic, denied } = state.voice;
+  return html`<${Btn} name=${mic && !off ? 'mic' : 'micOff'} label=${denied ? '麥克風被擋住了' : '通話'} show=${show} size=${size} on=${mic && !off} class=${denied ? 'denied' : ''} disabled=${off}
+    guide="mic" style=${`--lv:${state.voice.levels[state.view?.me.id ?? state.room.me] ?? 0}`} onClick=${() => dispatch({ type: 'mic', on: !mic })} />`;
+}
+function Cam({ state, dispatch }) {
+  const v = state.video;
+  if (!v || !state.room?.code) return null;
+  return html`<${Btn} name=${v.active ? 'camera' : 'cameraOff'} label="鏡頭" size="sm" on=${v.active} class=${v.denied ? 'denied' : ''} guide="camera" onClick=${() => dispatch({ type: 'camera', on: !v.active })} />
+    ${v.active && matchMedia('(pointer: coarse)').matches && html`<${Btn} name="flip" label="切換前後鏡頭" size="sm" onClick=${() => dispatch({ type: 'flipCamera' })} />`}`;
+}
+
+function Sheet({ label, close, children, class: cls = '' }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && close();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, []);
+  return html`<div class="shade" onClick=${close}></div>
+    <section class=${`sheet ${cls}`} role="dialog" aria-label=${label}>
+      <button type="button" class="mini x" aria-label="關閉" onClick=${close}><${Icon} name="close" /></button>${children}
+    </section>`;
+}
+
+function Invite({ room, close }) {
+  const [ok, setOk] = useState(false);
+  const qr = useMemo(() => { const q = qrcode(0, 'M'); q.addData(room.invite); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }, [room.invite]);
+  const copy = async () => { try { await navigator.clipboard.writeText(room.invite); setOk(true); setTimeout(() => setOk(false), 1800); } catch { /* 可手動輸入房號 */ } };
+  return html`<${Sheet} label="邀請朋友" close=${close} class="invite">
+    <div class="qr" role="img" aria-label="掃描加入" dangerouslySetInnerHTML=${{ __html: qr }}></div>
+    <strong class="big-code">${room.code}</strong>
+    <${Btn} name=${ok ? 'check' : 'invite'} label=${ok ? '已複製' : '複製連結'} show class="main" onClick=${copy} />
+  </${Sheet}>`;
+}
+
+function Setup({ room, dispatch, close }) {
+  const n = room.players.length;
+  const set = (patch) => dispatch({ type: 'settings', mode: room.mode, moon: room.moon, together: room.together, ...patch });
+  const modes = Object.entries(MODES);
+  return html`<${Sheet} label="設定" close=${close} class="setup">
+    <div class="pair">
+      ${[[true, 'table', '同桌'], [false, 'apart', '遠端']].map(([v, i, t]) => html`<button type="button" class=${`tile ${!!room.together === v ? 'on' : ''}`} aria-pressed=${!!room.together === v} onClick=${() => set({ together: v })}><${Icon} name=${i} /><b>${t}</b></button>`)}
+    </div>
+    ${modes.length > 0 && html`<div class="tiles">
+      ${modes.map(([id, m], i) => { const ok = n <= (m.maxPlayers ?? 12); const on = room.mode ? room.mode === id : i === 0;
+        return html`<button type="button" disabled=${!ok} class=${`tile wide ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => set({ mode: id })}><b>${m.name}</b><small>${m.line}</small></button>`; })}
+    </div>`}
+    <div class="moons">
+      ${['random', ...Object.keys(MOONS)].map((id) => { const m = MOONS[id]; return html`<button type="button" class=${`tile ${room.moon === id ? 'on' : ''}`} aria-pressed=${room.moon === id} disabled=${m && n < m.minPlayers} onClick=${() => set({ moon: id })}><${Icon} name=${m ? id : 'dice'} /><b>${m?.name ?? '隨機'}</b></button>`; })}
+    </div>
+  </${Sheet}>`;
+}
+
+// ── 頭上的名牌、視訊、對話泡泡 ─────────────────────
+function Tags({ state, scene, act, phase, seen }) {
+  const v = state.view;
+  const list = v?.players ?? state.room.players;
+  const me = v?.me.id ?? state.room.me;
+  const host = state.room.hostId;
+  const box = useRef();
+  useLayoutEffect(() => {
+    const place = () => {
+      for (const el of box.current?.children ?? []) {
+        const a = scene.headOf(el.dataset.id);
+        el.style.visibility = a && !scene.flying ? 'visible' : 'hidden';
+        if (!a) continue;
+        const half = el.firstElementChild.offsetWidth / 2 + 4;
+        const x = Math.max(half, Math.min(innerWidth - half, a.x));
+        el.style.transform = `translate(${x}px, ${a.y}px)`;
+        el.style.zIndex = Math.round(a.y);
+        el.style.setProperty('--s', Math.max(0.72, Math.min(1.15, a.r / 30)));
+      }
+    };
+    place();
+    return scene.onFrame(place);
+  }, [scene]);
+  const log = v?.log ?? state.lobbyLog;
+  const audience = v?.comms?.audience;
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const faces = useFaces(v, act);
+  return html`<div class="tags" ref=${box}>${list.map((p) => {
+    const last = log.findLast?.((l) => l.from === p.id && ['say', 'clip', undefined].includes(l.kind));
+    const fresh = last && performance.now() - (seen.get(last.id) ?? 0) < 4200 + (last.text?.length ?? 0) * 90;
+    const stream = p.id === me ? state.video?.self : state.video?.streams?.[p.id];
+    const far = audience && p.id !== me && phase === 'day' && !audience.includes(p.id);
+    const talk = (state.voice.levels[p.id] ?? 0) > 0.12;
+    return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''}`} data-id=${p.id} key=${p.id}>
+      <div class="stack">
+        ${fresh && phase !== 'result' && html`<div class="say">${last.kind === 'clip' ? html`<${Icon} name="mic" />` : last.text}</div>`}
+        ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
+        ${phase === 'result' && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
+        ${phase !== 'result' && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
+          ${p.claim && html`<${Face} role=${p.claim} class="claim" />`}
+          ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
+          ${p.silenced && html`<span class="mark"><${Icon} name="micOff" /></span>`}
+        </div>` : null}
+        <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>${p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</div>
+      </div>
+    </div>`;
+  })}</div>
+  ${v && html`<${Lines} v=${v} act=${act} scene=${scene} />`}`;
+}
+
+function Cast({ stream }) {
+  const r = useRef();
+  useEffect(() => { if (r.current && r.current.srcObject !== stream) { r.current.srcObject = stream; r.current.play?.().catch(() => {}); } }, [stream]);
+  return html`<video class="cast" ref=${r} muted playsinline autoplay></video>`;
+}
+
+/** 結果階段：先還原成一開始的身分，再一次一次換回真相 */
+function useFaces(v, act) {
+  const [step, setStep] = useState(0);
+  const r = v?.phase === 'result' ? v.result : null;
+  const frames = useMemo(() => {
+    if (!r) return [{}];
+    const cur = {};
+    for (const [id, role] of Object.entries(r.final)) cur[`p:${id}`] = role;
+    (r.pool ?? []).forEach((role, i) => { cur[`c:${i}`] = role; });
+    const key = (t) => (/^[pc]:/.test(t) ? t : `p:${t}`);
+    const out = [{ ...cur }];
+    for (const s of [...(r.swaps ?? [])].reverse()) { const a = key(s.a); const b = key(s.b); [cur[a], cur[b]] = [cur[b], cur[a]]; out.unshift({ ...cur }); }
+    return out.map((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k[0] === 'p').map(([k, x]) => [k.slice(2), x])));
+  }, [r && JSON.stringify([r.final, r.swaps])]);
+  useEffect(() => {
+    if (!r || act < 2) { setStep(0); return undefined; }
+    if (act >= 3) { setStep(frames.length - 1); return undefined; }
+    const t = setInterval(() => setStep((s) => Math.min(frames.length - 1, s + 1)), 1100);
+    return () => clearInterval(t);
+  }, [act, frames]);
+  return !r || act < 2 ? {} : frames[Math.min(step, frames.length - 1)];
+}
+
+/** 白天指著誰、投票投給誰：人物之間的虛線 */
+function Lines({ v, act, scene }) {
+  const g = useRef();
+  const links = v.phase === 'result' && act < 3 ? Object.entries(v.result.votes ?? {}) : v.phase === 'day' ? v.players.filter((p) => p.point).map((p) => [p.id, p.point]) : [];
+  useLayoutEffect(() => scene.onFrame(() => {
+    for (const el of g.current?.children ?? []) {
+      const a = scene.anchorOf(`p:${el.dataset.a}`);
+      const b = el.dataset.b === 'peace' ? scene.anchorOf('peace') : scene.anchorOf(`p:${el.dataset.b}`);
+      if (!a || !b || scene.flying) { el.setAttribute('d', ''); continue; }
+      const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(0.4, (b.r * 0.9) / d);
+      const ex = b.x - dx * k; const ey = b.y - dy * k;
+      el.setAttribute('d', `M${a.x} ${a.y} Q${(a.x + ex) / 2 - dy * 0.16} ${(a.y + ey) / 2 + dx * 0.16 - 14} ${ex} ${ey}`);
+    }
+  }), [scene]);
+  return html`<svg class="lines" aria-hidden="true"><defs><marker id="ev-tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M1 1L9 5L1 9z" /></marker></defs>
+    <g ref=${g}>${links.map(([a, b]) => { const t = String(Array.isArray(b) ? b[0] : b).replace(/^p:/, ''); return html`<path key=${a} data-a=${a} data-b=${t} style=${`stroke:${scene.colorOf(a)}`} marker-end="url(#ev-tip)" />`; })}</g></svg>`;
+}
+
+// ── 遊戲中 ─────────────────────────────────────────
+function Game(p) {
+  const { state, dispatch, send, phase, setSheet, act, peeking, scene } = p;
+  const v = state.view;
+  const me = v.players.find((q) => q.id === v.me.id) ?? {};
+  const hush = v.comms && !v.comms.canVoice;
+  return html`
+    <div class="top">
+      <${Btn} name="close" label="離開" size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
+      ${phase !== 'result' && html`<${Clock} v=${v} />`}
+      <${Btn} name="help" label="怎麼玩" size="sm" onClick=${() => setSheet("roles")} />
+    </div>
+    ${phase === 'day' && html`<div class="dock">
+      <${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
+      ${state.room.code
+        ? html`<${Mic} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`
+        : html`<${Hold} state=${state} dispatch=${dispatch} size="xl" show off=${hush} />`}
+      <${Btn} name="check" label="投票" show on=${!!me.ready} class="yes" guide="ready" onClick=${() => send({ type: 'ready' })} />
+    </div>
+    <div class="side">
+      ${state.room.code && html`<${Hold} state=${state} dispatch=${dispatch} size="sm" off=${hush} />`}
+      <${Cam} state=${state} dispatch=${dispatch} /><${BackToFire} scene=${scene} />
+    </div>`}
+    ${phase === 'result' && html`<${Result} ...${p} />`}
+    ${peeking && html`<${Peek} v=${v} nameOf=${p.nameOf} scene=${scene} />`}
+    ${p.sheet === 'roles' && html`<${Deck} v=${v} close=${() => setSheet(null)} />`}`;
+}
+let leaveAt = 0;
+/** 連點兩下才離開，避免誤觸，也不用跳出文字對話框 */
+function confirmLeave() {
+  const now = Date.now();
+  const ok = now - leaveAt < 2500;
+  leaveAt = now;
+  if (!ok) { const b = document.querySelector('.ev-ui .top .rb'); b?.classList.add('sure'); setTimeout(() => b?.classList.remove('sure'), 2500); }
+  return ok;
+}
+
+/** 月亮一點一點被吃掉，吃完就換下一個階段 */
+function Clock({ v }) {
+  const [, tick] = useState(0);
+  const ref = useRef({});
+  const key = `${v.phase}:${v.step?.index}:${v.step?.kind}`;
+  // 畫面時鐘以引擎給的 now 對齊
+  if (ref.current.key !== key) ref.current = { key, total: Math.max(1, v.endsAt - v.now) };
+  if (ref.current.vn !== v.now) { ref.current.vn = v.now; ref.current.at = performance.now(); }
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t); }, []);
+  const left = v.endsAt ? Math.max(0, v.endsAt - v.now - (performance.now() - ref.current.at)) : 0;
+  const k = Math.max(0, Math.min(1, left / ref.current.total));
+  const s = Math.ceil(left / 1000);
+  const mark = { deal: 'eye', night: 'sleep', dawn: 'sun', day: 'chat', vote: 'tap' }[v.phase];
+  return html`<div class=${`clock ${v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role="timer" aria-label=${`剩下 ${s} 秒`}>
+    <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="ev-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
+      <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
+      <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>
+    <b>${s}</b>
+    ${v.phase === 'night' && v.step ? html`<span class="steps">${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} />${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</span>`}
+  </div>`;
+}
+
+function Hold({ state, dispatch, size, show, off }) {
+  const on = state.recording;
+  const start = (e) => { if (off) return; e.currentTarget.setPointerCapture?.(e.pointerId); dispatch({ type: 'clipStart' }); };
+  const stop = () => dispatch({ type: 'clipStop' });
+  return html`<${Btn} name="play" label=${on ? '放開送出' : '按住錄音'} show=${show} size=${size} on=${on} disabled=${off} class="rec" guide="clip" onPointerDown=${start} onPointerUp=${stop} onPointerCancel=${stop} onContextMenu=${(e) => e.preventDefault()} />`;
+}
+
+// ── 按住才看 ───────────────────────────────────────
+function Demo({ role }) {
+  const r = useRef();
+  useEffect(() => { const d = createRoleDemo(role); r.current.replaceChildren(d.el ?? d); d.play?.(); return () => d.destroy?.(); }, [role]);
+  return html`<div class="demo" ref=${r}></div>`;
+}
+
+const chip = (t, v, nameOf, scene) => html`<span class="who" style=${`--c:${t.startsWith('p:') ? scene.colorOf(t) : 'var(--ev-person)'}`}>${t.startsWith('p:') ? nameOf(t) : html`<${Icon} name="bright" />`}</span>`;
+
+/** 每個人看到的卡片大小、底色、亮度都一樣，內容才不同 */
+function Peek({ v, nameOf, scene }) {
+  const vision = v.step?.kind === 'vision' || v.phase === 'dawn' || (v.phase === 'night' && v.step?.kind === 'open');
+  const news = (v.reveals ?? []);
+  const last = news.at(-1);
+  const role = v.me.role;
+  if (vision && last) return html`<div class="peek"><${News} r=${last} v=${v} nameOf=${nameOf} scene=${scene} /></div>`;
+  const known = v.players.filter((p) => p.known && p.id !== v.me.id).slice(0, 4);
+  return html`<div class="peek">
+    <${Face} role=${role} full class="hero" />
+    <div class="peek-side"><b>${ROLES[role].name}</b><${Demo} role=${role} /><small>${ROLES[role].line}</small></div>
+    ${known.length > 0 && html`<div class="known">${known.map((p) => html`<span>${chip(`p:${p.id}`, v, nameOf, scene)}<${Face} role=${p.known} /></span>`)}</div>`}
+  </div>`;
+}
+
+function News({ r, v, nameOf, scene }) {
+  const targets = (r.targets ?? []).map((t) => (/^[pc]:/.test(t) ? t : `p:${t}`));
+  const roles = [r.role ?? []].flat();
+  const val = r.value;
+  if (r.kind === 'calm') return html`<div class="news"><${Icon} name="calm" /></div>`;
+  return html`<div class="news">
+    ${targets.length > 0 && html`<div class="news-row">${targets.map((t, i) => html`${i > 0 && html`<${Icon} name=${/swap|dream|steal|switch/.test(r.kind) ? 'swap' : 'plus'} />`}<span class="news-one">${roles[i] && html`<${Face} role=${roles[i]} />`}${chip(t, v, nameOf, scene)}</span>`)}</div>`}
+    ${targets.length === 0 && roles.map((x) => html`<${Face} role=${x} />`)}
+    ${val === 'same' || val === true ? html`<${Icon} name="check" />` : val === 'different' || val === false ? html`<${Icon} name="close" />` : typeof val === 'number' ? html`<b class="num">${val}</b>` : ROLES[val] ? html`<${Face} role=${val} />` : null}
+  </div>`;
+}
+
+/** 本局有哪些角色：看圖就懂 */
+function Deck({ v, close }) {
+  const ids = [...new Set(v.deck)];
+  const [open, setOpen] = useState(ids[0]);
+  return html`<${Sheet} label="本局角色" close=${close} class="deck">
+    <div class="deck-show"><${Demo} role=${open} key=${open} /><b>${ROLES[open].name}</b><small>${ROLES[open].line}</small></div>
+    <div class="deck-row">${ids.map((id) => { const n = v.deck.filter((d) => d === id).length; return html`<button type="button" class=${`dk team-${ROLES[id].team} ${open === id ? 'on' : ''}`} aria-label=${ROLES[id].name} onClick=${() => setOpen(id)}><${Face} role=${id} />${n > 1 && html`<em>${n}</em>`}</button>`; })}</div>
+  </${Sheet}>`;
+}
+
+// ── 結果 ───────────────────────────────────────────
+function Result({ state, dispatch, act }) {
+  const r = state.view.result;
+  const teams = r.winners;
+  const mine = ROLES[r.final[state.view.me.id]]?.team;
+  const host = !state.room.code || state.room.hostId === state.room.me;
+  if (act < 3) return null;
+  return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
+      <span class="win-face"><${Icon} name=${{ village: 'villager', wolf: 'werewolf', scapegoat: 'scapegoat' }[teams[0]] ?? 'peace'} /></span>
+      <b>${teams.length ? `${teams.map((t) => TEAMS[t].name).join('、')}贏了` : '沒有人贏'}</b>
+      ${teams.includes(mine) && html`<i class="rays" aria-hidden="true"></i>`}
+    </div>
+    <div class="dock">${host
+      ? html`<${Btn} name="replay" label="再玩一次" show size="xl" class="main pulse" guide="again" onClick=${() => dispatch({ type: 'again' })} />`
+      : html`<${Mic} state=${state} dispatch=${dispatch} show size="xl" />`}</div>`;
+}
+
+// ── 對話 ───────────────────────────────────────────
+function Chat({ state, dispatch, send, setSheet, scene }) {
+  const v = state.view;
+  const log = v?.log ?? state.lobbyLog;
+  const me = v?.me.id ?? state.room.me;
+  const list = v?.players ?? state.room.players;
+  const name = (id) => list.find((p) => p.id === id)?.name ?? '';
+  const [text, setText] = useState('');
+  const [to, setTo] = useState(null);
+  const end = useRef();
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [log.length]);
+  const say = (e) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    dispatch(to ? { type: 'whisper', to, text: t } : { type: 'chat', text: t });
+    setText('');
+    setTo(null);
+  };
+  const truth = v?.me.truth;
+  const deck = v ? [...new Set(v.deck)] : [];
+  return html`<${Sheet} label="對話" close=${() => setSheet(null)} class="chat">
+    <div class="log" aria-live="polite">
+      ${log.map((l) => html`<div key=${l.id} class=${`line ${l.from === me ? 'mine' : ''} ${l.kind ?? 'say'}`} style=${`--c:${scene.colorOf(l.from ?? '') ?? 'var(--ev-person)'}`}>
+        ${l.from && html`<span class="by">${name(l.from)}</span>`}
+        <span class="txt">${l.kind === 'whisper' ? html`<${Icon} name="whisper" />${name(l.to)} ${l.text ?? ''}`
+          : l.kind === 'clip' ? html`<button type="button" class="clip" onClick=${() => dispatch({ type: 'playClip', clipId: l.clipId })}><${Icon} name="play" />${Math.ceil((l.ms ?? 1000) / 1000)}″</button>`
+          : l.kind === 'claim' ? html`<${Face} role=${l.role} />${ROLES[l.role]?.name}` : l.text}</span>
+      </div>`)}<span ref=${end}></span>
+    </div>
+    ${v && v.phase === 'day' && html`<div class="claims" role="group" aria-label="說自己是">
+      ${truth?.role && html`<button type="button" class="dk true" aria-label="說實話" onClick=${() => send({ ...truth, type: 'claim' })}><${Icon} name="chat" /></button>`}
+      ${deck.map((id) => html`<button type="button" class="dk" aria-label=${`我是${ROLES[id].name}`} onClick=${() => send({ type: 'claim', role: id })}><${Face} role=${id} /></button>`)}
+    </div>`}
+    ${v && v.phase === 'day' && v.comms?.whispersLeft > 0 && html`<div class="tos" role="group" aria-label="說悄悄話"><${Icon} name="whisper" />
+      ${list.filter((p) => p.id !== me).map((p) => html`<button type="button" class=${`who ${to === p.id ? 'on' : ''}`} aria-pressed=${to === p.id} style=${`--c:${scene.colorOf(p.id)}`} onClick=${() => setTo(to === p.id ? null : p.id)}>${p.name}</button>`)}</div>`}
+    <form class="say-in" onSubmit=${say}><input value=${text} onInput=${(e) => setText(e.target.value)} maxlength="120" aria-label="訊息" placeholder=${to ? `悄悄告訴${name(to)}` : ''} enterkeyhint="send" autocomplete="off" />
+      <button class="mini go" aria-label="送出"><${Icon} name="send" /></button></form>
+  </${Sheet}>`;
+}
