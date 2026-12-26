@@ -209,7 +209,8 @@ startPractice({ mount, onDone })             // 約 30 秒的互動教學
 ```
 
 - 整局只有兩個手勢：點一下選人、按住才看。按住翻開的內容要往手指上方浮起。
-- 第一次開啟遊戲時自動播放互動教學，之後由 `guide` 按鈕開啟。
+- 不自動跳出教學，由 `guide` 按鈕開啟。第一次「自己玩」改為邊玩邊教：整合傳 `lesson: 玩家代號` 給引擎，玩到 `result` 才記為完成，之後不再傳。
+- 節奏：「自己玩」傳 `pace: 'wait'`（沒有倒數，等玩家做完才往下），連線傳 `'timed'`。
 - 由介面工作在畫面裡使用這些元件。`anchorOf(target)` 由 3D 場景提供，回傳 `{ x, y, r }`（CSS 像素），看不到時回傳 `null`。
 - 介面的主要按鈕都有 `data-guide`：`solo create join invite start mic camera chat clip ready guide again`。
 - 顏色用 `--ev-` 開頭的 CSS 變數，由 `src/art/theme.css` 定義。
