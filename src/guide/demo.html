@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>月蝕村：操作與引導</title>
+<link rel="stylesheet" href="./guide.css">
+<style>
+  body { margin: 0; background: var(--ev-bg); color: var(--ev-ink); font-family: var(--ev-font); }
+  main { max-width: 1120px; margin: auto; padding: 24px 16px 64px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  h1 { font-size: 24px; margin: 0; }
+  #themes { display: flex; gap: 10px; }
+  #themes button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--ev-ink); cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px 16px; margin: 24px 0 40px; }
+  figure { margin: 0; } .ev-demo { outline: 1px solid color-mix(in srgb, var(--ev-ink) 18%, transparent); }
+  figcaption { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 16px; }
+  .icons { display: flex; flex-wrap: wrap; gap: 20px; font-size: 40px; }
+  #go { display: flex; justify-content: center; margin: 24px 0; }
+  #play { position: fixed; inset: 0; z-index: 9; } #play:empty { display: none; }
+</style>
+<main>
+  <header><h1>月蝕村：操作與引導</h1><div id="themes"></div></header>
+  <div id="go"><button class="ev-btn primary" aria-label="開始教學"></button></div>
+  <div class="grid"></div>
+  <div class="icons"></div>
+</main>
+<div id="play"></div>
+<script type="module">
+  import { icon, iconNames, createRoleDemo, startPractice } from './index.js';
+  import { ROLES, ROLE_IDS } from '../shared/roles.js';
+  const params = new URLSearchParams(location.search);
+  const $ = (q) => document.querySelector(q);
+  // 只是示範顏色可以整組替換，不是美術風格提案
+  const themes = [
+    {},
+    { bg: '#f3e6cf', cut: '#f3e6cf', surface: '#d8bd92', ink: '#3a2a20', day: '#bcdcd6', village: '#2f8f7b', wolf: '#c2402f', scapegoat: '#8a4fa3', accent: '#d9822b', person: '#a08c78' },
+    { bg: '#0d2226', cut: '#0d2226', surface: '#1b3d42', ink: '#eafff4', day: '#4d9aa0', village: '#8fe388', wolf: '#ff5d8f', scapegoat: '#c7a6ff', accent: '#ffe45e', person: '#6d9aa0' },
+  ];
+  const keys = Object.keys(themes[1]);
+  themes.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.style.background = t.bg || '#17182b'; b.setAttribute('aria-label', `配色 ${i + 1}`);
+    b.onclick = () => keys.forEach((k) => (t[k] ? document.documentElement.style.setProperty(`--ev-${k}`, t[k]) : document.documentElement.style.removeProperty(`--ev-${k}`)));
+    $('#themes').append(b);
+  });
+  for (const id of ROLE_IDS) {
+    const f = document.createElement('figure');
+    f.append(createRoleDemo(id, { discreet: params.has('discreet') }).el);
+    f.insertAdjacentHTML('beforeend', `<figcaption style="color:var(--ev-${ROLES[id].team})">${icon(id, { size: 26 })}${ROLES[id].name}</figcaption>`);
+    $('.grid').append(f);
+  }
+  $('.icons').innerHTML = iconNames().map((n) => `<span title="${n}">${icon(n)}</span>`).join('');
+  $('#go button').innerHTML = icon('play');
+  $('#go button').onclick = () => startPractice({ mount: $('#play'), onDone: (r) => { document.title = `done:${r.finished}`; } });
+</script>
+</html>

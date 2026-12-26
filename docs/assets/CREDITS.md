@@ -1,0 +1,3 @@
+# 素材與元件來源
+
+- AI 去雜音：RNNoise，經由 [@sapphi-red/web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor) 0.4.2（MIT）。
