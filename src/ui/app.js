@@ -96,8 +96,9 @@ function Home({ state, dispatch }) {
 }
 
 // ── 等人 ───────────────────────────────────────────
-function Lobby({ state, dispatch, sheet, setSheet, scene }) {
+function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
   const { room } = state;
+  const bot = room.players.find((p) => p.id === kick);
   const host = room.hostId === room.me;
   const enough = room.players.length >= 3;
   const invite = async () => {
@@ -113,6 +114,11 @@ function Lobby({ state, dispatch, sheet, setSheet, scene }) {
       ${host ? html`<${Btn} name="gear" label="設定" show size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
     </div>
     <${Line} text=${lobbyLine(room)} />
+    ${bot && html`<div class="talk-to" role="group" aria-label=${`電腦玩家${bot.name}`}>
+      <p><b>${bot.name}</b>是電腦玩家</p>
+      <button type="button" class="go" onClick=${() => { dispatch({ type: 'removeBot', id: bot.id }); setKick(null); }}>移除</button>
+      <button type="button" class="go plain" onClick=${() => setKick(null)}>留下</button>
+    </div>`}
     <div class="dock">
       <${Btn} name="invite" label="邀請" show guide="invite" onClick=${invite} />
       ${host
@@ -329,7 +335,8 @@ function Game(p) {
   const me = v.players.find((q) => q.id === v.me.id) ?? {};
   const hush = v.comms && !v.comms.canVoice;
   const together = !!state.room.together;
-  const { step } = p;
+  // 同桌時大家直接用嘴巴說，沒有「告訴大家」按鈕
+  const step = together && phase === 'day' ? { ...p.step, lines: ['大家輪流說說自己知道的事。說完按「去投票」'] } : p.step;
   const quiet = p.card || p.cine;
   return html`
     <div class="top">
@@ -343,7 +350,7 @@ function Game(p) {
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
     ${p.card && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
     ${phase === 'day' && !quiet && p.talkTo && html`<${TalkTo} ...${p} v=${v} />`}
-    ${phase === 'day' && !quiet && !p.talkTo && html`<${Feed} v=${v} open=${() => setSheet('chat')} />`}
+    ${phase === 'day' && !quiet && !p.talkTo && html`<${Feed} v=${v} together=${together} open=${() => setSheet('chat')} />`}
     ${phase === 'day' && !quiet && html`<${DayDock} ...${p} v=${v} me=${me} hush=${hush} say=${together ? null : step.say} />
     <div class=${`side ${p.talkTo ? 'away' : ''}`}>
       ${state.room.code && html`<${Btn} name="chat" label="打字" show size="sm" guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
@@ -520,14 +527,14 @@ function Result({ state, dispatch, act, nameOf }) {
 const lineText = (l, players) => l.text ?? (l.kind === 'claim' ? claimText(l, players) : '');
 
 /** 討論時固定看得到最近兩句，錯過泡泡也沒關係。點一下看全部 */
-function Feed({ v, open }) {
+function Feed({ v, together, open }) {
   const name = (id) => (id === v.me.id ? '你' : v.players.find((p) => p.id === id)?.name ?? '');
   const mine = v.players.find((p) => p.id === v.me.id)?.name;
   const list = v.log.filter((l) => l.from).slice(-2);
   if (!list.length) return null;
   return html`<button type="button" class="feed" aria-label="看全部對話" onClick=${open}>
     ${list.map((l) => {
-      const text = l.kind === 'whisper' ? `悄悄告訴${name(l.to)}${l.text ? `：${l.text}` : ''}` : l.kind === 'clip' ? '傳了一段錄音' : lineText(l, v.players);
+      const text = l.kind === 'whisper' ? `悄悄告訴${name(l.to)}${l.text && !together ? `：${l.text}` : ''}` : l.kind === 'clip' ? '傳了一段錄音' : lineText(l, v.players);
       const asks = l.from !== v.me.id && mine && text.includes(mine) && /[？?]/.test(text);
       return html`<span key=${l.id} class=${asks ? 'asks' : ''}><b>${name(l.from)}</b>${text}${asks && html`<em>點這裡回答</em>`}</span>`;
     })}

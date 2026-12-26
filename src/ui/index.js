@@ -54,9 +54,15 @@ export function createUI({ root, dispatch }) {
     sync(); draw();
   }
 
+  let kick = null; // 大廳裡房主點到的電腦玩家
+  const setKick = (id) => { kick = id; draw(); };
   let covered = false; // 有面板蓋著畫面
   let talkTo = null; // 討論時走去找誰
-  const onSheet = (on) => { covered = on; if (on) guide.clear(); else draw(); };
+  const onSheet = (on) => {
+    if (covered === on) return;
+    covered = on;
+    if (on) guide.clear(); else setTimeout(draw); // 等這次繪製結束再畫
+  };
   const talk = (id) => { talkTo = id; draw(); };
 
   const send = (action) => dispatch({ type: 'act', action });
@@ -102,6 +108,13 @@ export function createUI({ root, dispatch }) {
 
   scene.onTap((target) => {
     const v = state?.view;
+    // 大廳：房主點電腦玩家可以請他離開
+    if (!v && state?.room?.hostId === state?.room?.me && target?.startsWith('p:')) {
+      const bot = state.room.players.find((p) => p.id === target.slice(2) && p.isBot);
+      kick = bot?.id ?? null;
+      draw();
+      return true;
+    }
     if (v?.phase !== 'day' || !target?.startsWith('p:')) return false;
     const id = target.slice(2);
     if (id === v.me.id) return false;
@@ -170,6 +183,7 @@ export function createUI({ root, dispatch }) {
       scene.setSky(SKY[phase] ?? 'dusk', !prev.phase);
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       talkTo = null;
+      kick = null;
       if (phase !== 'result') scene.setVisits({});
       // 中途加入或重新整理時不補播
       if (v && CINE_MS[phase] && (phase === 'deal' || (prev.phase && prev.phase !== 'home'))) play(phase); else endCineQuietly();
@@ -211,7 +225,7 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} skip=${endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} skip=${endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
     // 白天指著下一步：先「告訴大家」，說過了指「去投票」
     const v = state.view;
     const me = v?.players.find((p) => p.id === v.me.id);
