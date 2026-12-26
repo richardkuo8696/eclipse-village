@@ -104,6 +104,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1340; ove
 .ev-ui .ev-dock .ev-btn { position: relative; margin-bottom: 26px; } .ev-ui .ev-dock .ev-btn::after { content: none; position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; white-space: nowrap; font-size: 16px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgb(6 10 46 / .55), 0 0 8px rgb(6 10 46 / .7); }
 .guide-line { position: absolute; left: 50%; top: calc(var(--safe-t) + 112px); transform: translateX(-50%); margin: 0; padding: 9px 20px; border-radius: 22px; width: max-content; max-width: min(92vw, 560px); box-sizing: border-box; display: grid; gap: 3px; text-align: center; background: rgb(24 34 92 / .93); border: 2.5px solid var(--ev-line); }
 .guide-line b { font-size: 19px; line-height: 1.25; } .guide-line small { font-size: 14px; line-height: 1.35; color: var(--ev-silver); text-wrap: balance; }
+.guide-line i { font-style: normal; font-size: 13px; line-height: 1.2; color: var(--ev-line); } .guide-line small.mine { color: var(--ev-line); }
 .rb-label small { display: block; margin-top: 5px; font-size: 13px; color: var(--ev-silver); text-align: center; }
 .tagline { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 5vh + clamp(76px, 21vmin, 140px) * 1.25); margin: 0; text-align: center; font-size: 17px; color: #fff; text-shadow: 0 0 8px var(--ev-deep), 0 1px 3px var(--ev-deep); }
 .tip { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ev-silver); text-align: center; } .chat .tip { flex: none; margin: 0 0 -8px; }
@@ -153,17 +154,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1340; ove
 .peek-side { flex: 1; min-width: 0; display: grid; gap: 7px; justify-items: center; text-align: center; }
 .peek-side b { font-family: var(--ev-title); transform: skewX(-8deg); padding-bottom: 5px; border-bottom: 2px solid var(--ev-line); font-size: 27px; line-height: 1; font-weight: 400; } .peek-side small { font-size: 15px; }
 .peek { flex-direction: column; flex-wrap: nowrap; gap: 10px; min-height: 400px; }
-.id { width: 100%; display: flex; align-items: center; gap: 16px; } .id .peek-side span { font-size: 17px; line-height: 1.3; }
+.id { width: 100%; display: flex; align-items: center; gap: 16px; } .id .peek-side span { font-size: 17px; line-height: 1.3; text-wrap: balance; }
 .peek h4 { margin: 2px 0 0; width: 100%; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1; color: var(--ev-line); white-space: nowrap; } .peek h4::before, .peek h4::after { content: ""; flex: 1; height: 1.5px; background: rgb(240 203 124 / .5); }
-.todo { width: 100%; min-height: 84px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 52px; } .todo span { display: grid; gap: 4px; } .todo b { font-size: 21px; line-height: 1.2; } .todo small { font-size: 15px; line-height: 1.35; color: var(--ev-silver); }
-.peek .news { gap: 8px; } .peek .news .face { width: 62px; height: 62px; font-size: 40px; } .peek .num { font-size: 52px; }
 .peek.card { pointer-events: auto; z-index: 6; top: 50%; width: min(420px, 92vw); max-height: calc(100% - 24px); overflow: auto; padding: 22px 20px 20px; animation: ev-card .3s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes ev-card { from { transform: translate(-50%, -46%) scale(.92); opacity: 0; } }
 .shade.soft { background: rgb(6 10 46 / .45); z-index: 5; }
+.card.mine-first .secret b { font-size: 27px; } section.card.mine-first h3 { font-size: 20px; color: var(--ev-line); }
 .card h3 { margin: 0; font: 400 30px/1.2 var(--ev-title); transform: skewX(-8deg); color: #fff; } .card .tip { font-size: 16px; text-wrap: balance; }
 .card .inside { width: 100%; flex: 1; display: grid; align-content: center; gap: 12px; min-height: 150px; }
 .card .face.full { width: 150px; height: 215px; } .card .id .peek-side b { font-size: 34px; } .card .id .peek-side span { font-size: 19px; }
-.card .todo { min-height: 0; } .cover { opacity: .9; }
+.secret { display: grid; justify-items: center; gap: 8px; text-align: center; } .secret b { font-size: 21px; line-height: 1.3; text-wrap: balance; } .secret span { font-size: 16px; line-height: 1.4; color: var(--ev-silver); text-wrap: balance; } .secret .news-row { font-size: 24px; } .secret .face { width: 84px; height: 84px; font-size: 54px; } .secret .who { color: #fff; } .lock { font-size: 50px !important; }
+.peek.info { pointer-events: auto; z-index: 6; }
 .card-foot { width: 100%; display: flex; align-items: center; justify-content: center; gap: 22px; } .card-foot .rb-label { font-size: 14px; }
 .go { min-width: 170px; min-height: 60px; padding: 0 28px; border-radius: 99px; border: 3px solid var(--ev-line); background: var(--ev-accent); color: var(--ev-on-accent) !important; font-size: 23px !important; box-shadow: inset 0 0 0 3px var(--ev-deep), 0 4px 0 var(--ev-deep), 0 0 18px rgb(255 214 122 / .4); }
 .go:active { transform: translateY(3px); } .go:disabled { opacity: .35; }

@@ -1,11 +1,10 @@
 // 介面進入點。把狀態變成 3D 場景的樣子與畫面上的按鈕，不存遊戲狀態、不寫角色規則。
 import { render as mount } from 'preact';
 import { createScene } from '../scene/index.js';
-import { createPicker, createPeek, createCoach } from '../guide/index.js';
+import { createPicker, createPeek, createCoach, stepFor, trackPick } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
 import { html } from './dom.js';
 import { App, SWAP_MS } from './app.js';
-import { stepFor } from './explain.js';
 
 const SKY = { deal: 'dusk', night: 'night', dawn: 'dawn', day: 'day', vote: 'vote', result: 'dawn' };
 
@@ -37,9 +36,10 @@ export function createUI({ root, dispatch }) {
   });
   let looked = false; // 同桌玩時，這張卡片按住看過了沒
   let closed = null; // 已經按掉的卡片
-  const cardKey = (v) => `${v.phase}:${v.step?.index ?? 0}:${v.step?.kind ?? ''}`;
-  const cardOpen = () => { const v = state?.view; return !!v && v.phase !== 'result' && stepFor(v).mode === 'card' && closed !== cardKey(v); };
-  const next = () => { closed = cardKey(state.view); peeking = false; send({ type: 'next' }); sync(); draw(); };
+  let last = null; // 這一拍選了誰，結果卡會用到
+  const stepNow = () => (state?.view ? stepFor(state.view, { solo: !state.room?.code, last }) : null);
+  const cardOpen = () => { const s = stepNow(); return s?.mode === 'card' && closed !== s.key; };
+  const next = () => { closed = stepNow().key; peeking = false; send({ type: 'next' }); sync(); draw(); };
   function openCard() { peeking = true; draw(); }
   function closeCard(ms) {
     peeking = false;
@@ -120,7 +120,8 @@ export function createUI({ root, dispatch }) {
     const changed = phase !== prev.phase;
     for (const l of (v?.log ?? state.lobbyLog ?? [])) if (!seen.has(l.id)) seen.set(l.id, changed && !prev.phase ? 0 : performance.now());
 
-    const card = v ? cardKey(v) : null;
+    last = trackPick(v, last);
+    const card = stepNow()?.key ?? null;
     if (card !== prev.card) { looked = false; peeking = false; if (phase === 'deal') closed = null; }
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (changed) {
@@ -138,7 +139,7 @@ export function createUI({ root, dispatch }) {
     const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
     const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
     const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : 208;
+    const top = flat ? (phase === 'result' ? 178 : 62) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 204 : 290) : phase === 'lobby' ? 208 : 228;
     const foot = flat ? 8 : tiny ? 128 : phase === 'night' || phase === 'vote' ? 150  : phase === 'result' ? (short ? 206 : 250) : short ? 248 : 196;
     scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     if (v && phase !== prev?.phase) scene.preloadRoles(v.deck);
@@ -169,7 +170,7 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} card=${cardOpen()} waiting=${!!state.view && !cardOpen() && closed === cardKey(state.view)} next=${next} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
   }
 
   // 文字說完後嘴巴要停，定時補一次

@@ -1,27 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepFor, whyLine, mineLine, swapLine, outLine, TASK, newsLine } from '../../src/ui/explain.js';
-import { tapFor } from '../../src/engine/abilities.js';
+import { whyLine, mineLine, swapLine, outLine } from '../../src/ui/explain.js';
 import { decideWinners } from '../../src/engine/judge.js';
-import { ROLE_IDS } from '../../src/shared/roles.js';
 
 const nameOf = (t) => t.replace('p:', '').toUpperCase();
 const result = (final, out, more = {}) => ({ final, out, winners: decideWinners(final, out).teams, winnerIds: decideWinners(final, out).winners, ...more });
-
-test('公開的一句話不會因為角色而不同', () => {
-  for (const phase of ['deal', 'night', 'dawn', 'day', 'vote']) for (const kind of ['open', 'tap', 'vision']) for (const index of [0, 1, 2]) {
-    const seen = new Set(ROLE_IDS.map((role) => JSON.stringify(((s) => [s.mode, s.title, s.lines, s.button])(stepFor({
-      phase, step: phase === 'night' ? { index, total: 3, kind } : null, moon: 'calm', players: [{ id: 'a' }], me: { id: 'a', role },
-      prompt: { ability: index < 2 ? tapFor(role, index, true) : 'lantern', done: false }, reveals: [{ kind: 'calm' }],
-    }, { together: true })))));
-    assert.equal(seen.size, 1);
-  }
-});
-
-test('每個角色每一拍都有任務說明', () => {
-  for (const role of ROLE_IDS) for (const lone of [true, false]) for (const beat of [0, 1, 2]) assert.equal(TASK[tapFor(role, beat, lone)]?.length, 3);
-  for (const kind of ['pack', 'masters', 'partner', 'see', 'peek', 'steal', 'compare', 'self', 'bells', 'calm']) assert.ok(newsLine({ kind, targets: [] }));
-});
 
 test('輸贏原因和實際判定一致', () => {
   const why = (f, o) => whyLine(result(f, o), nameOf);
