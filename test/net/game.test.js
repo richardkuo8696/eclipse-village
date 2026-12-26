@@ -137,7 +137,13 @@ const watches = (p, name) => p.waitForFunction((name) => {
   const tag = [...document.querySelectorAll('.tag')].find((t) => t.querySelector('.nm')?.textContent.startsWith(name));
   const v = tag?.querySelector('video');
   return v && v.videoWidth > 0 && v.currentTime > 0.5 && !v.paused;
-}, name, { timeout: 20000, polling: 200 });
+}, name, { timeout: 20000, polling: 200 }).catch(async (err) => {
+  console.log(name, JSON.stringify(await p.evaluate(() => ({
+    me: __game.store.get().room?.me, players: __game.store.get().room?.players, streams: Object.keys(__game.store.get().video.streams), net: __game.store.get().net,
+    tags: [...document.querySelectorAll('.tag')].map((t) => [t.querySelector('.nm')?.textContent, ...[...t.querySelectorAll('video')].map((v) => [v.videoWidth, v.currentTime, v.paused, v.readyState])]),
+  }))));
+  throw err;
+});
 const cast = (p) => p.evaluate(() => document.querySelectorAll('video.cast').length);
 
 test('視訊：對方名牌上看得到會動的畫面，關掉就消失；同桌自動全關', async () => {
@@ -145,7 +151,7 @@ test('視訊：對方名牌上看得到會動的畫面，關掉就消失；同�
   const [a, b, c] = pages;
   await press(a, 'camera');
   await press(b, 'camera');
-  await Promise.all([watches(a, 'P1'), watches(b, 'P0'), watches(c, 'P0'), watches(c, 'P1'), watches(a, 'P0')]);
+  await Promise.all([watches(a, 'P1'), watches(b, 'P0'), watches(c, 'P0'), watches(c, 'P1'), watches(a, '你')]);
   await press(b, 'camera');
   await until(c, () => document.querySelectorAll('video.cast').length === 1);
   await press(a, 'mic');
