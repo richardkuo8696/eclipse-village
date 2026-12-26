@@ -46,6 +46,8 @@
 
 角色與名稱、能力短句在 [`src/shared/roles.js`](src/shared/roles.js)，月相在 [`src/shared/moons.js`](src/shared/moons.js)。畫面上的名稱一律從這裡讀，不要各自寫死。
 
+命名原則：狼人、村民、獵人、預言家、盜賊是這個類型通用的詞，直接使用，讓玩過的人一看就懂。其餘角色用我們自己的名字，不整套照搬任何市售桌遊的角色名單。
+
 - 角色：`werewolf hushwolf minion seer thief trickster drunk insomniac twins hunter villager scapegoat bellringer alchemist rooster mayor`
 - 陣營：`village wolf scapegoat`
 - 月相：`calm bright mirror swift blood twinfires`
@@ -74,7 +76,7 @@ game.serialize(); // 搭配匯出的 restoreGame(json)， 房主重新整理頁�
 3. 每人每拍都有一則 reveal。沒有情報的人收到 `kind: 'calm'`，動畫長度相同。
 4. 前兩拍是角色技能，沒有技能的人用直覺猜狼、猜誰會出局。第三拍所有人各送一盞燈，天亮公開每人收到幾盞，不公開是誰送的。
 
-夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。占星師點一顆月石會看到兩顆。
+夜晚的 prompt 一律 `min = max = 1`、`canSkip = true`。預言家點一顆月石會看到兩顆。
 
 實際輸出的 view 範例：[`src/engine/samples.json`](src/engine/samples.json)。`prompt.ability` 是 `look` 時 `max` 為 0，代表按住看牌；夜晚能力代號見 `src/engine/abilities.js`。`result.winners` 可能是空陣列（沒有人贏）。
 
