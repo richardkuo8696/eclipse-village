@@ -8,7 +8,7 @@ import { claimText } from '../engine/speech.js';
 import { MOONS } from '../shared/moons.js';
 import { ROLES, ROLE_IDS, TEAMS, MAX_ROLE_NAME, defaultRoleName } from '../shared/roles.js';
 import { html, Icon, Btn, Face, roleName } from './dom.js';
-import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine, killLine, outWhen, cineText, nightOrder, orderTip } from './explain.js';
+import { STAGE, lobbyLine, swapLine, outLine, whyLine, mineLine, killLine, outWhen, cineText, nightOrder, orderTip, deckInfo, deckLines } from './explain.js';
 
 export function App(p) {
   const { state } = p;
@@ -430,6 +430,7 @@ function Game(p) {
   const quiet = p.card || p.cine || p.show;
   const ghost = !!v.me.out && !(p.show?.news.has(v.me.id)); // 出局後繼續看
   const live = phase !== 'result' && !quiet;
+  const pill = html`<${DeckPill} v=${v} open=${() => setSheet('deck')} />`;
   const busy = v.prompt?.targets.length > 0; // 畫面下方正在用，出局的人的按鈕縮到旁邊
   const rush = ghost && v.long.canRush && v.prompt?.ability !== 'shoot';
   if (v.long?.rush && phase !== 'result') return html`<${Line} text=${['快轉到結局', '馬上就好']} />`;
@@ -440,11 +441,13 @@ function Game(p) {
       ${phase !== 'result' && html`<${Clock} v=${v} />`}
       <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
     </div>
-    ${phase !== 'result' && !quiet && (p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`)}
+    ${phase !== 'result' && !quiet && (p.waiting ? html`<${Line} extra=${pill} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} extra=${pill} />`)}
+    ${live && html`<div class="deck-float">${pill}</div>`}
     ${phase !== 'result' && !quiet && !p.talkTo && html`<div class="me-key">${together
       ? html`<${Who} hold=${p.hold} />`
       : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
-    ${p.card && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
+    ${p.card && p.deckFirst && html`<${DeckCard} v=${v} next=${p.seeDeck} />`}
+    ${p.card && !p.deckFirst && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
     ${phase === 'day' && !quiet && p.talkTo && html`<${TalkTo} ...${p} v=${v} />`}
     ${(phase === 'day' || (ghost && !busy)) && live && !p.talkTo && html`<${Feed} v=${v} together=${together} solo=${!state.room.code} open=${() => setSheet('chat')} />`}
     ${ghost && live && html`<div class=${busy ? 'side ghost' : 'dock'}>
@@ -463,17 +466,20 @@ function Game(p) {
       <${Identity} v=${v} />
       ${together && step?.headline === 'secret' && step.secret ? html`<h4>現在要做</h4><${Secret} s=${step.secret} nameOf=${p.nameOf} scene=${scene} />` : html`<h4>你知道的事</h4><${Secret} s=${{ title: '', lines: knownLines(v).length ? knownLines(v) : ['還沒有查到線索'] }} nameOf=${p.nameOf} scene=${scene} />`}
       ${!together && html`<button type="button" class="go">關上</button>`}</div>`}
+    ${p.sheet === 'deck' && html`<${Sheet} label="這局的角色" close=${() => setSheet(null)} class="setup deck">
+      <h3>這局的角色</h3>${deckLines(v).map((t) => html`<p class="tip">${t}</p>`)}<${DeckList} v=${v} />
+    </${Sheet}>`}
     ${p.sheet === 'order' && html`<${Order} v=${v} close=${() => setSheet(null)} />`}
     ${p.sheet === 'roles' && html`<${Book} v=${v} over=${p.over} scene=${scene} close=${() => setSheet(null)} />`}`;
 }
 /** 上方的說明：第一行要做什麼，第二行補充 */
-const Line = ({ text, over, mine }) => html`<p class="guide-line" role="status">${over && html`<i>${over}</i>`}<b>${text[0]}</b>${text[1] && html`<small>${text[1]}</small>`}${mine?.length > 0 && html`<small class="mine">${mine.join('。')}</small>`}</p>`;
+const Line = ({ text, over, mine, extra }) => html`<p class="guide-line" role="status">${over && html`<i>${over}</i>`}<b>${text[0]}</b>${text[1] && html`<small>${text[1]}</small>`}${mine?.length > 0 && html`<small class="mine">${mine.join('。')}</small>`}${extra}</p>`;
 
 /** 進行中的一句話。自己玩和遠端直接寫出自己的任務；同桌時只寫公開的部分 */
-function Banner({ step, together }) {
+function Banner({ step, together, extra }) {
   const { secret } = step;
-  if (step.headline === 'secret' && secret) return together ? html`<${Line} text=${[step.title, '按住「我是誰」，看你要做什麼']} />` : html`<${Line} over=${step.title} text=${[secret.title, secret.lines[0]]} />`;
-  return html`<${Line} text=${[step.title, step.lines[0]]} mine=${!together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2) : []} />`;
+  if (step.headline === 'secret' && secret) return together ? html`<${Line} text=${[step.title, '按住「我是誰」，看你要做什麼']} extra=${extra} />` : html`<${Line} over=${step.title} text=${[secret.title, secret.lines[0]]} extra=${extra} />`;
+  return html`<${Line} text=${[step.title, step.lines[0]]} mine=${!together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2) : []} extra=${extra} />`;
 }
 
 /** 白天最大的按鈕永遠是下一步：先「告訴大家」，說過了就「去投票」 */
@@ -588,6 +594,32 @@ function Who({ hold, big, seen }) {
   return html`<${Btn} name="eye" label=${big ? (seen ? '按住再看' : '按住看') : '我是誰'} show size=${big ? 'lg' : 'sm'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
     onPointerDown=${(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); set(true); }} onPointerUp=${() => set(false)} onPointerCancel=${() => set(false)} onLostPointerCapture=${() => set(false)}
     onKeyDown=${(e) => { if (key(e)) { e.preventDefault(); set(true); } }} onKeyUp=${(e) => key(e) && set(false)} onContextMenu=${(e) => e.preventDefault()} />`;
+}
+
+/** 一直看得到的一行：還有幾個狼人。點一下看完整清單 */
+function DeckPill({ v, open }) {
+  const { wolves, others, hidden } = deckInfo(v);
+  return html`<button type="button" class="deck-pill" data-guide="deck" aria-label=${`這局有 ${wolves} 個狼人，看所有角色`} onClick=${open}>
+    <${Icon} name="werewolf" /><b>狼人 ×${wolves}</b><span class="others">其他 ×${others}</span>${hidden > 0 && html`<span>中間蓋 ${hidden} 張</span>`}<em>看角色</em></button>`;
+}
+/** 這局每個角色有幾個、會做什麼；多夜玩法劃掉已經出局的 */
+function DeckList({ v, short }) {
+  const { roles } = deckInfo(v);
+  const name = (id) => (id === v.me.id ? '你' : v.players.find((p) => p.id === id)?.name ?? '');
+  const opened = (v.pool ?? []).filter((c) => c.open && c.known);
+  return html`<ul class=${`deck-list ${short ? 'short' : ''}`}>${roles.map((r) => html`<li key=${r.id} class=${`${ROLES[r.id].team === 'wolf' ? 'wolf' : ''} ${r.out.length === r.n ? 'gone' : ''}`}>
+    <${Face} role=${r.id} /><p><b>${roleName(r.id)}<i>×${r.n}</i></b>${!short && html`<small>${ROLES[r.id].line}</small>`}${r.out.length > 0 && html`<small class="out">已出局：${r.out.map(name).join('、')}</small>`}</p></li>`)}</ul>
+    ${!short && roles.some((r) => r.id === 'minion') && html`<p class="tip">${roleName('minion')}幫狼人，但不算在狼人的數量裡</p>`}
+    ${opened.length > 0 && html`<p class="tip">中間翻開的牌：${opened.map((c) => roleName(c.known)).join('、')}</p>`}`;
+}
+/** 開局第一張卡片：公開的，每個人看到的都一樣。看完才看自己是誰 */
+function DeckCard({ v, next }) {
+  return html`<div class="shade soft"></div><section class="peek card deck-card" role="dialog" aria-label="這局的角色">
+    <h3>${v.long ? '這局有' : '這局最多'} ${deckInfo(v).wolves} 個狼人</h3>
+    <div class="deck-scroll">${v.long ? null : html`<p class="tip">${deckInfo(v).hidden} 張牌會蓋在中間，所以場上的狼人可能比較少</p>`}
+    <${DeckList} v=${v} short /></div>
+    <div class="card-foot"><button type="button" class="go" onClick=${next}>看我是誰</button></div>
+  </section>`;
 }
 
 /** 圖示說明書：公開資訊，每個人看到的都一樣 */

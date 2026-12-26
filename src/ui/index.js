@@ -166,6 +166,9 @@ export function createUI({ root, dispatch }) {
   });
   let looked = false; // 同桌玩時，這張卡片按住看過了沒
   let closed = null; // 已經按掉的卡片
+  let deckSeen = false; // 開局先看過這局有哪些角色，再看自己是誰
+  const deckFirst = () => state?.view?.phase === 'deal' && !deckSeen;
+  const seeDeck = () => { deckSeen = true; draw(); };
   let last = null; // 這一拍選了誰，結果卡會用到
   const stepNow = () => (state?.view ? stepFor(state.view, { solo: !state.room?.code, last }) : null);
   const cardOpen = () => { if (cine || show || state?.view?.long?.rush) return false; const s = stepNow(); return s?.mode === 'card' && closed !== s.key; };
@@ -290,6 +293,7 @@ export function createUI({ root, dispatch }) {
       if (phase === 'home') { scene.setShot('home'); scene.setPlayers([], null); } else if (scene.shot === 'home') scene.setShot('ring');
       talkTo = null;
       kick = null;
+      deckSeen = false;
       if (phase !== 'result') scene.setVisits({});
       // 中途加入或重新整理時不補播
       if (v && CINE_MS[phase] && (phase === 'deal' || !late) && !v.long?.rush) play(phase); else endCineQuietly();
@@ -312,8 +316,9 @@ export function createUI({ root, dispatch }) {
     let foot = flat ? (phase === 'result' ? 150 : 74) : tiny ? 128 : phase === 'night' || phase === 'vote' ? (short ? 104 : 126)  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
     // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
     if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);
+    const pill = v && phase !== 'result' && !flat ? 38 : 0; // 說明下面多一行「狼人 ×2」
     scene.setShift(dressing && flat ? 0.24 : 0);
-    scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
+    scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: (top + pill) / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(!v?.long && (phase === 'night' || (phase === 'result' && act < 3)));
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
@@ -340,7 +345,7 @@ export function createUI({ root, dispatch }) {
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} killing=${killing} show=${show} down=${down} skip=${show ? null : endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} dress=${dress} tryFx=${tryFx} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} killing=${killing} show=${show} down=${down} skip=${show ? null : endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} dress=${dress} tryFx=${tryFx} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} deckFirst=${deckFirst()} seeDeck=${seeDeck} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
     // 白天指著下一步：先「告訴大家」，說過了指「去投票」
     const v = state.view;
     const me = v?.players.find((p) => p.id === v.me.id);
