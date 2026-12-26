@@ -1,0 +1,1 @@
+function t({root:e}){return e.textContent="\u6708\u8755\u6751",{render(){},anchorOf(){return null},destroy(){}}}var o=t({root:document.getElementById("ui"),dispatch:()=>{}});o.render({room:null,view:null,voice:{mic:!1,levels:{}},net:{status:"idle"}});
