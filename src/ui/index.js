@@ -119,7 +119,7 @@ export function createUI({ root, dispatch }) {
     // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
     const H = innerHeight;
     const flat = H <= 500; // 橫拿手機時按鈕在兩側
-    scene.setInset({ top: (flat ? (phase === 'result' ? 118 : 62) : phase === 'result' ? 230 : 150) / H, bottom: (flat ? 8 : (phase === 'night' || phase === 'vote' ? 112 : 172) + (H <= 700 && innerWidth < H && (phase === 'day' || phase === 'lobby') ? 52 : 0)) / H, side: flat ? 0.24 : 0.05 });
+    scene.setInset({ top: (flat ? (phase === 'result' ? 118 : 62) : phase === 'result' ? 236 : phase === 'lobby' ? 130 : 188) / H, bottom: (flat ? 8 : (phase === 'night' || phase === 'vote' ? 150 : 196) + (H <= 700 && innerWidth < H && (phase === 'day' || phase === 'lobby') ? 52 : 0)) / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(phase === 'night' || phase === 'result');
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
