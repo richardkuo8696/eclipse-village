@@ -1,4 +1,4 @@
-// 互動教學，不用識字。只教兩個手勢：點一下選人，按住才看。
+// 互動教學。只看圖和手也能玩完，每一步另外配一句短文字。只教兩個手勢：點一下選人，按住才看。
 // 看自己的牌 → 夜晚選人 → 按住看他的牌 → 看見牌被偷換 → 投票。
 // 教的只有一件事：狼人「現在」是誰，跟著牌走，不是跟著人走。
 import { createScene, ramp, arc, mix } from './scene.js';
@@ -6,6 +6,7 @@ import { createPicker } from './picker.js';
 import { createPeek } from './peek.js';
 import { createCoach } from './coach.js';
 import { icon } from './icons.js';
+import { ROLES } from '../shared/roles.js';
 
 const memory = () => ({ getItem: () => null, setItem() {} });
 
@@ -13,10 +14,10 @@ export function startPractice({ mount, onDone = () => {} }) {
   const root = document.createElement('div');
   root.className = 'ev-practice';
   root.innerHTML = `<svg class="stage" aria-hidden="true"></svg><div class="ev-dots" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
-    <button type="button" class="ev-btn ev-close" aria-label="跳過教學">${icon('close')}</button><div class="ev-layer"></div><div class="ev-layer" aria-live="polite" style="opacity:0"></div>`;
+    <button type="button" class="ev-btn ev-close" aria-label="跳過教學">${icon('close')}</button><div class="ev-layer"></div><div class="ev-dock"><p class="ev-say" role="status"></p></div>`;
   mount.append(root);
   const svg = root.querySelector('svg.stage'), dots = [...root.querySelectorAll('.ev-dots i')];
-  const [layer, live] = root.querySelectorAll('.ev-layer');
+  const layer = root.querySelector('.ev-layer'), dock = root.querySelector('.ev-dock'), live = root.querySelector('.ev-say');
   const s = createScene(svg);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let dead = false, raf = 0, W = 0, H = 0, u = 1;
@@ -59,10 +60,10 @@ export function startPractice({ mount, onDone = () => {} }) {
     s.card('c1', p[0], p[1] - st.lift * 78 * u, { face: 'werewolf', c: 'wolf', flip: Math.max(st.xray, st.show), s: (1.35 + st.lift * 1.1) * u, o: st.met, glow: st.swap > 0 && st.swap < 1 ? 1 : 0 });
     s.card('c2', ...q, { face: 'villager', c: 'village', flip: st.show, s: 1.35 * u, o: st.met });
     const [mx, my] = seat.me();
-    s.person('me', mx, my, { s: 1.9 * u, c: 'village', o: st.met });
+    s.person('me', mx, my, { s: 1.9 * u, c: 'village', o: st.met * (1 - st.win) });
     const k = st.met;
-    s.card('mine', mix(W / 2, mx + 62 * u, k), mix(H * 0.46 - st.mine * 64 * u, my + 16 * u, k), { face: 'seer', flip: st.mine, s: mix(4.6, 1.45, k) * u });
-    s.icon('star', 'star', W / 2, H * 0.53, { size: 120 * u * (0.4 + 0.6 * st.win), c: 'accent', o: st.win });
+    s.card('mine', mix(W / 2, mx + 62 * u, k), mix(H * 0.46 - st.mine * 64 * u, my + 16 * u, k), { face: 'seer', flip: st.mine, s: mix(4.6, 1.45, k) * u, o: 1 - st.win });
+    s.icon('star', 'star', W / 2, H * 0.4, { size: 100 * u * (0.4 + 0.6 * st.win), c: 'accent', o: st.win });
   }
 
   const alive = () => { if (dead) throw STOP; };
@@ -89,7 +90,7 @@ export function startPractice({ mount, onDone = () => {} }) {
     return id;
   };
   /** 按住 target 時把 st[key] 翻開。要真的看到（0.5 秒）才算學會，太快放開就再示範一次 */
-  const holdToSee = (key, target, label) => new Promise((r) => {
+  const holdToSee = (key, target, label, seen) => new Promise((r) => {
     let want = 0;
     const flip = () => {
       if (dead) return;
@@ -99,7 +100,7 @@ export function startPractice({ mount, onDone = () => {} }) {
     };
     onHold = (down, ms) => {
       want = down ? 1 : 0; requestAnimationFrame(flip);
-      if (down) coach.clear();
+      if (down) { coach.clear(); say(seen); }
       else if (ms > 500) { peek.hide(); onHold = null; setTimeout(r, 350); } else coach.hint(`hold-${key}`, target, 'hold');
     };
     peek.show(target, label);
@@ -107,40 +108,39 @@ export function startPractice({ mount, onDone = () => {} }) {
   }).then(alive);
   const press = (name, label, cls = '') => new Promise((r) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = `ev-btn primary ${cls}`; b.innerHTML = icon(name); b.setAttribute('aria-label', label);
-    b.style.cssText = 'position:absolute;left:50%;translate:-50% 0;bottom:max(28px,env(safe-area-inset-bottom))';
-    layer.prepend(b);
+    b.type = 'button'; b.className = `ev-btn primary ${cls}`; b.innerHTML = `${icon(name)}<small>${label}</small>`;
+    dock.append(b);
     coach.hint(name, b);
     b.addEventListener('click', () => { coach.clear(); b.remove(); r(); }, { once: true });
   }).then(alive);
 
   async function run() {
-    at(0); say('按住牌，看你的身分');
-    await holdToSee('mine', 'card', '按住看你的牌'); say('你可以看穿一個人');
+    at(0); say('按住牌，看你是誰');
+    await holdToSee('mine', 'card', '按住看你的牌', `你是${ROLES.seer.name}：${ROLES.seer.line}`);
     await to('met', 1, 700);
 
-    at(1); say('夜晚，點一個人');
+    at(1); say('夜晚到了，點一個人');
     st.seen = st.wolf = await pick('pick', ['a', 'b']);
-    say('按住看他的牌');
-    await holdToSee('xray', 'seen', '按住看他的牌'); say('他拿著狼人牌');
+    say('按住，看他是誰');
+    await holdToSee('xray', 'seen', '按住看他的牌', '他是狼人');
 
     at(2); await to('xray', 1, 350); await wait(300);
-    say('有人把兩張牌對調了，現在狼人是另一個人');
+    say('牌被換了，狼人變成別人');
     await swapCards(); await wait(600); await to('xray', 0, 350);
 
     at(3); root.classList.add('day'); await to('day', 1, 900);
     for (let first = true; ; first = false) {
-      say('投票，點出現在的狼人');
+      say('天亮投票，點出狼人');
       const id = await pick('vote', first ? ['a', 'b'] : st.wolf, true);
       st.fallen = id; await to('fall', 1, 450); await to('show', 1, 450); await wait(700);
       if (id === st.wolf) break;
-      say('他已經不是狼人了，再看一次對調'); await wait(700);
+      say('不是他，再看一次換牌'); await wait(700);
       st.fallen = null; st.fall = 0; await to('show', 0, 300);
       st.wolf = st.seen; st.swap = 0; await to('xray', 1, 300); await wait(400);
       await swapCards(); await wait(400); await to('xray', 0, 300);
     }
-    say('狼人出局，村民獲勝'); await to('win', 1, 500);
-    await press('play', '開始遊戲');
+    say('抓到狼人，你贏了'); await to('win', 1, 500);
+    await press('play', '開始玩');
     close(true);
   }
   async function swapCards() {

@@ -4,12 +4,15 @@
 // 同桌遊玩：所有角色的光圈、時間、按鈕完全一樣。生效後光圈不會消失，
 // 還可以一直點出漣漪，所以先點完的人看起來仍然在玩。
 import { icon } from './icons.js';
+import { ICON_TEXT } from './labels.js';
 
 const RING = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="halo" cx="50" cy="50" r="46"/><circle class="rim" cx="50" cy="50" r="46"/><circle class="fill" cx="50" cy="50" r="46" pathLength="100"/></svg>';
 const MIN_R = 28;      // 至少 56px，手指才點得準
 export const HOLD_MS = 1000;
 /** 不在場景裡的目標，顯示成下方的大按鈕 */
-const DOCKED = { peace: ['peace', '今天不投任何人'] };
+const DOCKED = new Set(['peace']);
+/** 對所有角色都一樣的一句話。絕對不要放角色專屬的說明，旁人看得到 */
+export const PICK_TEXT = { night: '點一個人或月石', lantern: '送一盞燈給你相信的人', vote: '點你懷疑的人' };
 
 /**
  * @param layer     蓋在遊戲畫面上的元素（需要 position）
@@ -71,10 +74,9 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
     }
     if (since && k >= 1) finish([...picked]);
   };
-  const dockButton = (name, label, onClick) => {
+  const dockButton = (name, onClick) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'ev-btn'; b.innerHTML = icon(name);
-    b.setAttribute('aria-label', label);
+    b.type = 'button'; b.className = 'ev-btn'; b.innerHTML = `${icon(name)}<small>${ICON_TEXT[name][0]}</small>`;
     b.addEventListener('click', onClick);
     return b;
   };
@@ -89,9 +91,10 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
   /**
    * targets 目標代號陣列，labelOf(target) 給螢幕閱讀器的名字，count 要點幾個，
    * canSkip 顯示「睡覺」按鈕，live 用於投票：點了立刻生效，可以一直改，
+   * text 是下方的一句說明，請用 PICK_TEXT，每個人都要相同，
    * decoys 是點不了的目標：光圈長得一樣，點了只有漣漪和輕晃，讓每個人的畫面相同
    */
-  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], decoys = [], labelOf = String }) {
+  function show({ targets, count = 1, canSkip = false, live = false, done = false, selected = [], decoys = [], text = '', labelOf = String }) {
     hide();
     opt = { count, live, done, decoys: new Set(decoys.filter((id) => !targets.includes(id))) };
     picked = [...selected];
@@ -100,8 +103,8 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
     // 固定用代號排序：疊放次序和 Tab 順序也不能看出哪些是真的目標
     for (const id of [...targets, ...opt.decoys].sort()) {
       let b;
-      if (DOCKED[id]) {
-        b = dockButton(...DOCKED[id], () => choose(id));
+      if (DOCKED.has(id)) {
+        b = dockButton(id, () => choose(id));
         dock.append(b);
       } else {
         b = document.createElement('button');
@@ -115,11 +118,16 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
       btns.set(id, b);
     }
     if (canSkip) {
-      const b = dockButton('sleep', '跳過', () => {
+      const b = dockButton('sleep', () => {
         if (opt.done) return;
         picked = []; paint(); b.setAttribute('aria-pressed', 'true'); finish([]);
       });
       dock.append(b);
+    }
+    if (text) {
+      const p = document.createElement('p');
+      p.className = 'ev-say'; p.textContent = text; p.setAttribute('role', 'status');
+      dock.prepend(p);
     }
     if (dock.childElementCount) root.append(dock);
     paint();
@@ -129,11 +137,11 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
    * 每次畫面更新都可以呼叫。turn 是這一輪的代號（例如 `night:1`），換了才會重畫。
    * prompt 直接用引擎的 view.prompt；null 就收起來。
    */
-  function update({ prompt, turn, live = false, labelOf, selected, decoys = [] }) {
+  function update({ prompt, turn, live = false, labelOf, selected, decoys = [], text }) {
     if (!prompt) { if (opt) hide(); return; }
     const next = `${turn}|${prompt.targets.join()}|${decoys.join()}`;
     if (next === key) { if (prompt.done && !live) { opt.done = true; since = 0; } return; }
-    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected, decoys });
+    show({ targets: prompt.targets, count: prompt.max, canSkip: prompt.canSkip, done: !!prompt.done && !live, live, labelOf, selected, decoys, text });
     key = next;
   }
   return { show, update, hide, destroy() { hide(); root.remove(); }, get active() { return !!opt && !opt.done; } };

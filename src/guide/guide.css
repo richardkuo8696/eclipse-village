@@ -18,6 +18,8 @@
 
 /* 角色能力動畫 */
 .ev-demo { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; background: var(--ev-bg); overflow: hidden; }
+.ev-role p { margin: 8px 0 0; text-align: center; font: 500 16px/1.35 var(--ev-font); color: var(--ev-ink); }
+.ev-role b { display: block; font-size: 20px; }
 .ev-demo.discreet { --ev-village: var(--ev-ink); --ev-wolf: var(--ev-ink); --ev-scapegoat: var(--ev-ink); }
 .ev-demo svg { display: block; width: 100%; height: 100%; }
 
@@ -39,12 +41,21 @@
 .ev-target:focus-visible { outline: 3px solid var(--ev-ink); outline-offset: 4px; }
 .ev-target[aria-pressed="true"] .halo { opacity: .42; }
 .ev-target[aria-pressed="true"] .rim { stroke-dasharray: none; stroke-width: 5; }
-.ev-dock { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; gap: 16px; }
+.ev-dock { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; width: max-content; max-width: calc(100% - 32px); }
+/* 一句說明：所有步驟共用 */
+.ev-say { flex: 0 0 100%; width: fit-content; margin: 0 auto; padding: 0; text-align: center; font: 700 20px/1.35 var(--ev-font); color: var(--ev-ink); }
+.ev-say { text-shadow: 0 0 6px var(--ev-bg), 0 0 6px var(--ev-bg), 0 1px 2px var(--ev-bg); }
+.ev-tag { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; padding: 3px 12px; border-radius: 99px; white-space: nowrap; font: 700 16px/1.4 var(--ev-font); color: var(--ev-ink); background: var(--ev-surface); pointer-events: none; }
+.ev-target[aria-pressed="true"] .ev-tag { opacity: 0; }
 .ev-dock .ev-btn[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--ev-accent); }
 
 /* 圓形大按鈕：全遊戲通用 */
 .ev-btn { width: 72px; height: 72px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 34px; pointer-events: auto; cursor: pointer;
   color: var(--ev-ink); background: var(--ev-surface); --ev-cut: var(--ev-surface); touch-action: manipulation; transition: scale .12s; }
+/* 圖示在上、短字在下 */
+.ev-btn small { font: 700 14px/1 var(--ev-font); }
+.ev-btn:has(small) { align-content: center; gap: 4px; width: 80px; height: 80px; font-size: 32px; }
+.ev-btn.primary:has(small) { width: 100px; height: 100px; font-size: 40px; }
 .ev-btn:active { scale: .92; }
 .ev-btn:focus-visible { outline: 3px solid var(--ev-ink); outline-offset: 4px; }
 .ev-btn.primary { width: 92px; height: 92px; font-size: 44px; color: var(--ev-bg); background: var(--ev-accent); --ev-cut: var(--ev-accent); }
@@ -59,11 +70,23 @@
 @keyframes ev-drag { 0%, 100% { transform: translateX(-46px) } 50% { transform: translateX(46px) } }
 @keyframes ev-hold { 0%, 100% { transform: translate(6px, 12px) } 25%, 80% { transform: scale(.86) } }
 
+/* 圖示說明書 */
+.ev-book { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--ev-bg); color: var(--ev-ink); font-family: var(--ev-font); }
+.ev-book .ev-close { position: fixed; z-index: 2; right: 16px; top: max(16px, env(safe-area-inset-top)); width: 48px; height: 48px; font-size: 20px; }
+.ev-book-in { max-width: 1040px; margin: auto; padding: 20px 16px 64px; }
+.ev-book h2 { margin: 36px 0 16px; font-size: 26px; line-height: 1.2; } .ev-book h2:first-child { margin-top: 0; }
+.ev-book ol, .ev-book ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.ev-book li { display: flex; align-items: center; gap: 14px; } .ev-book li svg { flex: none; width: 44px; height: 44px; }
+.ev-book li b { display: block; font-size: 18px; } .ev-book li span { font-size: 16px; }
+.ev-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr)); gap: 24px 12px; }
+
 /* 互動教學 */
 .ev-practice { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: var(--ev-bg); color: var(--ev-ink); font-family: var(--ev-font); transition: background 1s; user-select: none; -webkit-user-select: none; }
 .ev-practice.day { background: var(--ev-day); }
 .ev-practice > svg.stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ev-practice .ev-close { position: absolute; z-index: 2; right: 16px; top: max(16px, env(safe-area-inset-top)); width: 48px; height: 48px; font-size: 20px; }
+.ev-practice .ev-layer { z-index: 3; }
+.ev-practice .ev-dock { z-index: 2; pointer-events: none; }
 .ev-practice .ev-dots { position: absolute; left: 24px; top: max(35px, env(safe-area-inset-top)); display: flex; gap: 8px; }
 .ev-practice .ev-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--ev-ink); opacity: .28; transition: .3s; }
 .ev-practice .ev-dots i.on { opacity: 1; background: var(--ev-accent); width: 26px; border-radius: 5px; }

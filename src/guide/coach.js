@@ -16,7 +16,7 @@ export function createCoach({ layer, anchorOf, idleMs = 6000, storage = safeStor
   const point = () => {
     if (cur.at instanceof Element) {
       const a = cur.at.getBoundingClientRect(), b = layer.getBoundingClientRect();
-      return cur.at.isConnected ? { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 } : null;
+      return cur.at.isConnected ? { x: a.left - b.left + a.width * 0.86, y: a.top - b.top + a.height * 0.6 } /* 靠右下，不擋按鈕上的字 */ : null;
     }
     // 給一串目標時輪流指，才不會暗示該選誰
     const list = [cur.at].flat();
