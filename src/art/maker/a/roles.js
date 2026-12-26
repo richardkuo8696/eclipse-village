@@ -183,15 +183,15 @@ const from=(id,o={})=>{const{base,scale,hair,hairR,eye,top,topR,neck,bottom,shoe
 const CT=(grad,trim,lining,o={})=>({grad,trim,lining,motif:'dia',len:.04,...o});
 export const AVATARS=[
  AV('HairSample_Male',1.08,{hair:['#3a4a7a','#8fa8dc','#f0f6ff'],hairR:[.05,.26],eye:['#5a3a00','#ffb830','#fff4c0'],top:['#0c1430','#2c4078','#6a88c8'],topR:[.35,1],coat:CT(['#26386e','#16234e','#0a1230'],GOLD,'#2f6ad8'),glove:'#141a34',wave:1}),
- from('hushwolf',{coat:{...SPEC.hushwolf.coat,motif:'moon',hemF:undefined,len:.04},skirt:{...SPEC.hushwolf.skirt,motif:'moon'},gem:'#d090ff'}),
+ from('hushwolf',{hair:['#2a2050','#8f7fd0','#e4dcff'],hairR:[.25,1.2],coat:{...SPEC.hushwolf.coat,motif:'moon',hemF:undefined,len:.04},skirt:{...SPEC.hushwolf.skirt,motif:'moon'},gem:'#d090ff'}),
  from('minion',{coat:CT(['#3a3048','#201a30','#100c1c'],'#e06070','#a82a44'),glove:'#1c1626',gem:'#ff7a8a'}),
  AV('HairSample_Female',1.06,{hair:['#1a2a80','#5a78f0','#dce8ff'],hairR:[.05,.26],eye:['#1a2a7a','#5a8aff','#e8f4ff'],top:['#2a4ab0','#7aa0f0','#ffffff'],topR:[.45,1],skirt:{grad:['#3a62d8','#2440a0','#101c5c'],trim:GOLD,motif:'moon',stars:40,hem:.12,lining:'#8fb4ff'},coat:CT(['#ffffff','#d4e0fa','#90acec'],GOLD,'#3a62d8',{motif:'moon',len:-.10,flare:.44})}),
- from('villager',{side:-1,coat:CT(['#fff6e4','#e8dcc0','#b8c890'],GOLD,'#5a9a58',{len:-.22,flare:.40}),gem:'#a8f0a0'}),
+ AV('Sendagaya_Shino',1.05,{side:-1,hair:['#4a1c0c','#b05a2a','#f0b070'],hairR:[.25,1.25],eye:['#1a4a20','#4ab860','#f0ffd0'],top:['#3a5a34','#c8d8a8','#ffffff'],topR:[.05,1],neck:['#3a6a34','#a8d890'],skirt:{grad:['#6fae5a','#4a8a4c','#2c5c3c'],trim:'#ffe6b0',motif:'dia',hem:.16,lining:'#fff0d0',flare:.34},coat:CT(['#fff6e4','#e8dcc0','#b8c890'],GOLD,'#5a9a58',{len:-.10,flare:.42}),gem:'#a8f0a0'}),
  from('thief',{side:-1,glove:'#1a2230',gem:'#8ff0d8'}),
- from('trickster',{wave:1,side:-1,gem:'#ffb0e0',boot:'#4a2a98'}),
+ from('trickster',{hair:['#8a2a5a','#f08ab0','#ffd8e4'],hairR:[.55,1.35],wave:1,side:-1,gem:'#ffb0e0',boot:'#4a2a98'}),
  from('rooster',{wave:1,coat:CT(['#fff8ec','#f0d8b0','#d89058'],'#ffd060','#c03a34'),boot:'#6a3a24',gem:'#ff9a5a'}),
- from('alchemist',{gem:'#7ff0e0'}),
- from('insomniac',{coat:CT(['#4a5cae','#34449a','#1e2a6a'],'#fff0c8','#dfe8ff',{motif:'moon',len:-.06,flare:.42}),belt:GOLD}),
+ from('alchemist',{hair:['#1c4a70','#78bce0','#e8faff'],hairR:[.5,1.4],gem:'#7ff0e0'}),
+ from('insomniac',{hair:['#4a5a88','#9cb4e0','#f4f8ff'],hairR:[.3,1.15],coat:CT(['#4a5cae','#34449a','#1e2a6a'],'#fff0c8','#dfe8ff',{motif:'moon',len:-.06,flare:.42}),belt:GOLD}),
  from('bellringer',{side:-1,gem:'#8ff0e0'}),
  from('mayor',{hair:['#2a2030','#6a5068','#e0c8d8'],eye:['#3a1a5a','#9a5af0','#f0e0ff'],epaulet:1,coat:CT(['#4a3a9a','#2e2270','#181040'],'#ffd46a','#a82a68',{len:.06}),gem:'#c8a0ff'}),
 ];
