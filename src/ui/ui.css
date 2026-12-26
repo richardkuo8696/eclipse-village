@@ -294,7 +294,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
   .ev-ui .why.full, .ev-ui .why:has(.roster) { bottom: 6px; } .win { top: 2px; } .win-face { display: none; } .rays { display: none; } .why.full .pool { display: none; }
   .clock, .clock svg { width: 58px; } .clock svg { height: 58px; } .clock b { top: 13px; font-size: 22px; }
   .ev-ui .ev-dock { left: auto; right: var(--pad); translate: none; } .peek { top: 50%; width: min(560px, 74vw); padding: 12px 16px; gap: 6px; } .me-key { bottom: auto; top: calc(var(--safe-t) + 60px); } .me-key .rb-label { display: block !important; } .peek.card { width: min(640px, 80vw); padding: 12px 20px; gap: 6px; } .card .face.full { width: 96px; height: 134px; } .card h3 { font-size: 22px; } .card .inside { min-height: 0; } .go { min-height: 48px; }
-  .feed { left: calc(var(--pad) + 60px); right: auto; bottom: 84px; max-width: 250px; font-size: 12px !important; } .feed span { -webkit-line-clamp: 1; } [data-phase="day"] .me-key { bottom: auto; } .talk-to { bottom: 8px; } .cine > b { font-size: 60px; }
+  .feed { left: calc(var(--pad) + 60px); right: auto; bottom: 84px; max-width: 250px; min-height: 46px; align-content: center; font-size: 12px !important; } .feed span { -webkit-line-clamp: 1; } [data-phase="day"] .me-key { bottom: auto; } .talk-to { bottom: 8px; } .cine > b { font-size: 60px; }
   .snd { top: var(--safe-t); right: calc(var(--pad) + 58px); }
   .sheet { border-radius: 28px; bottom: 8px; max-height: calc(100% - 16px); }
   .rb.xl { --d: 72px; } .rb.lg, .rb { --d: 60px; } .rb.sm { --d: 44px; } .logo { font-size: 62px; top: var(--safe-t); } .home-foot { gap: 10px; bottom: var(--safe-b); } }
