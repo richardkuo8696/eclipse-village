@@ -1,68 +1,69 @@
-// 美術的唯一替換點。Richard 選定風格後只改這個檔案（或用 mergeTheme 疊一份覆寫）。
-// 場景與角色都從這個物件取色，不在別處寫死顏色。介面的顏色與字體在 src/art/theme.css。
+// 美術的唯一替換點。換風格只改這個檔案（或用 mergeTheme 疊一份覆寫）。
+// 場景與角色都從這個物件取色，不在別處寫死顏色。介面的顏色在 src/ui/ui.css 最上面。
 
 const baseTheme = {
-  id: 'anime',
+  id: 'moonlit', // Richard 選的 A 月夜奇幻：銀藍月光、金邊、飄逸
 
-  accent: '#ffb63d', // 被選中、正在說話的光
+  accent: '#ffd67a', // 被選中、正在說話的光
 
   // 材質：cuts 是 [位置, 亮度]，soft 越小明暗越分明；outline 是墨線粗細，0 就不畫
-  material: { cuts: [[0, 0.3], [0.5, 0.66], [0.62, 1]], soft: 0.012, rim: 0.5, mottle: 0.035, outline: 0.0021, ink: '#2a1838' },
+  material: { cuts: [[0, 0.36], [0.48, 0.68], [0.62, 1]], soft: 0.014, rim: 0.85, mottle: 0.03, outline: 0.0016, ink: '#121539' },
 
-  post: { bloom: 0.34, bloomThreshold: 0.92, bloomRadius: 0.7, exposure: 1.0 },
+  post: { bloom: 0.26, bloomThreshold: 0.96, bloomRadius: 0.6, exposure: 1.0 },
 
-  // 每個階段的天空與燈光。sun 是主光方向，夜晚時是月光
+  // 每個階段的天空與燈光。sun 是主光方向，夜晚時是月光。四個時段都留著月亮，只換冷暖與明暗
   phases: {
     dusk: {
-      top: '#3b3a86', horizon: '#ff9d7a', fog: '#c9808f', fogNear: 20, fogFar: 74,
-      sun: '#ffd0a0', sunPower: 2.1, sunDir: [-0.55, 0.5, 0.35],
-      sky: '#b3a6f0', ground: '#8a6a6a', ambient: 1.55,
-      stars: 0.35, moon: '#fff0cf', eclipse: 0.0, glow: 1.0, fire: 0.8, fireCool: 0,
+      top: '#0f1758', horizon: '#6c78d8', fog: '#4552a8', fogNear: 20, fogFar: 76,
+      sun: '#c9d6ff', sunPower: 2.1, sunDir: [0.5, 0.62, 0.45],
+      sky: '#7f95f5', ground: '#4a4688', ambient: 1.4,
+      stars: 0.9, moon: '#ffe9b4', eclipse: 0.72, glow: 1.15, fire: 0.85, fireCool: 0,
     },
     night: {
-      top: '#0d1036', horizon: '#3d4a97', fog: '#2c3777', fogNear: 14, fogFar: 62,
-      sun: '#9db8ff', sunPower: 1.5, sunDir: [0.45, 0.75, 0.3],
-      sky: '#5a6ce0', ground: '#3a2a66', ambient: 1.15,
-      stars: 1.0, moon: '#fff4d6', eclipse: 0.62, glow: 1.25, fire: 0.62, fireCool: 1,
+      top: '#080d38', horizon: '#2c419c', fog: '#22327c', fogNear: 14, fogFar: 62,
+      sun: '#9cbcff', sunPower: 1.7, sunDir: [0.45, 0.75, 0.3],
+      sky: '#5672ec', ground: '#2c2a6a', ambient: 1.2,
+      stars: 1.0, moon: '#ffe9b0', eclipse: 0.78, glow: 1.3, fire: 0.62, fireCool: 1,
     },
     dawn: {
-      top: '#6f9fe6', horizon: '#ffd3a1', fog: '#ffcfae', fogNear: 22, fogFar: 82,
-      sun: '#ffd9a0', sunPower: 2.6, sunDir: [-0.7, 0.42, 0.3],
-      sky: '#b9ccff', ground: '#a8806a', ambient: 1.45,
-      stars: 0.0, moon: '#fff7e2', eclipse: 0.0, glow: 0.35, fire: 0.8, fireCool: 0,
+      top: '#5a7fe0', horizon: '#ffdcb4', fog: '#c3c4ee', fogNear: 22, fogFar: 84,
+      sun: '#ffe2b0', sunPower: 2.4, sunDir: [-0.7, 0.45, 0.35],
+      sky: '#b4c6ff', ground: '#7d78a8', ambient: 1.5,
+      stars: 0.15, moon: '#fff6dc', eclipse: 0.0, glow: 0.6, fire: 0.8, fireCool: 0,
     },
     day: {
-      top: '#4fa3ee', horizon: '#d5f0ff', fog: '#cfeaf6', fogNear: 28, fogFar: 96,
-      sun: '#fff0cc', sunPower: 2.35, sunDir: [-0.45, 0.85, 0.4],
-      sky: '#cfe4ff', ground: '#9aa06a', ambient: 1.5,
-      stars: 0.0, moon: '#ffffff', eclipse: 0.0, glow: 0.1, fire: 0.85, fireCool: 0,
+      top: '#3568d6', horizon: '#c6dcff', fog: '#a9c4f2', fogNear: 26, fogFar: 92,
+      sun: '#fff0cf', sunPower: 2.25, sunDir: [-0.45, 0.85, 0.4],
+      sky: '#bcd0ff', ground: '#7480b0', ambient: 1.55,
+      stars: 0.0, moon: '#ffffff', eclipse: 0.0, glow: 0.45, fire: 0.85, fireCool: 0,
     },
     vote: {
-      top: '#4a3478', horizon: '#ff9a72', fog: '#a5648a', fogNear: 18, fogFar: 70,
-      sun: '#ffc79a', sunPower: 2.0, sunDir: [-0.6, 0.42, 0.45],
-      sky: '#a793ea', ground: '#7a5a78', ambient: 1.5,
-      stars: 0.35, moon: '#ffd7a8', eclipse: 0.3, glow: 1.0, fire: 0.8, fireCool: 0,
+      top: '#231a62', horizon: '#c07ab8', fog: '#6f5aa6', fogNear: 18, fogFar: 72,
+      sun: '#e6c8ff', sunPower: 2.0, sunDir: [-0.55, 0.5, 0.45],
+      sky: '#9385f0', ground: '#594a86', ambient: 1.55,
+      stars: 0.7, moon: '#ffd79a', eclipse: 0.4, glow: 1.15, fire: 0.9, fireCool: 0,
     },
   },
 
   colors: {
-    grass: ['#5f9a4c', '#86bd58', '#a6cf6a'], path: ['#c79a68', '#e2bd87'],
-    cobble: ['#b5a596', '#cdbdaa', '#9f93a0'], hill: ['#5c8f63', '#4c7a70'],
-    plaster: ['#fff0d2', '#ffe0bd', '#f6e6e0', '#e9efd9'],
-    wood: ['#8a5636', '#a66b42', '#6f432e'], roof: ['#d8604a', '#4f86a8', '#8a66b0', '#d9913f', '#5f9a7c'],
-    stone: ['#a79fae', '#c0b7c0'], leaf: ['#4f9455', '#77b556', '#e0993f', '#d8733f'],
-    pine: ['#2f7a63', '#4fa076'], glass: '#ffd27a', flower: ['#ff8fa3', '#ffd45e', '#ffffff', '#a98bff'],
-    pumpkin: '#f08a35', cream: '#fff6e4',
+    grass: ['#2f6f76', '#46938a', '#6fb5a0'], path: ['#7f86b8', '#a2a9d4'],
+    cobble: ['#8a93c4', '#a3abd8', '#7780b4'], hill: ['#35589a', '#2c4a8a'],
+    plaster: ['#ffe9c9', '#f6dcc0', '#eee2ea', '#e2e4f2'],
+    wood: ['#6a4238', '#87553f', '#4f3036'], roof: ['#b5483f', '#3f5fae', '#6d4bb0', '#4a5fc0', '#8a4a8e'],
+    stone: ['#8f97c2', '#abb3da'], leaf: ['#2f7f78', '#4a9d84', '#c98548', '#3c6fa0'],
+    pine: ['#1f5a72', '#357f8c'], glass: '#ffdf86', flower: ['#ff9dbc', '#ffe08a', '#ffffff', '#9db4ff'],
+    pumpkin: '#e88a3e', cream: '#fff3da', gold: '#ffd67a', mote: '#a8dcff',
+    door: ['#3f5fae', '#a83f45', '#4a7f88', '#7a4a3c'], mushroom: ['#c04a58', '#5a74d0', '#8a5cc0'], water: '#4f86e8',
   },
 
-  fire: { outer: '#ff6a24', mid: '#ffab2e', core: '#fff2b0', coolOuter: '#4a63ff', coolMid: '#7fc0ff', coolCore: '#f0fbff', light: '#ffb070', coolLight: '#86aaff' },
+  fire: { outer: '#ff7a34', mid: '#ffb63e', core: '#fff2b8', coolOuter: '#3f62ff', coolMid: '#7fc4ff', coolCore: '#f0fbff', light: '#ffbe7a', coolLight: '#86aaff' },
 
   // 每個座位一種代表色，最多 12 人
   players: ['#e8604c', '#3f8fd6', '#f2b33d', '#57ab66', '#9a6bd0', '#ef8a3c', '#35aba6', '#e678a8', '#7b8f3a', '#6a7fe0', '#b86a4a', '#8d93a5'],
   skin: ['#ffd9b8', '#f3bd93', '#d99a6c', '#a86f4b', '#ffe3cb', '#c9865a'],
 
-  // 有角色模型時填入 (roleId) => THREE.Group，身分揭曉時會換上；沒有就用內建造型
-  buildRole: null,
+  // 角色模型的資料夾，裡面的 manifest.json 列出有哪些檔案；沒有列到的用程式內建的村民
+  models: './assets/models/',
   roleImage: (id) => `./assets/roles/${id}.webp`,
   roleFace: (id) => `./assets/roles/${id}-face.webp`,
   roleIcon: (id) => `./assets/icons/${id}.svg`,

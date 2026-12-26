@@ -5,6 +5,7 @@ import '../guide/guide.css';
 import { createUI } from '../ui/index.js';
 import { startPractice } from '../guide/index.js';
 import * as net from '../net/index.js';
+import { watchForUpdate } from './update.js';
 import { createStore } from '../shared/emitter.js';
 import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS } from '../engine/index.js';
 import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
@@ -255,5 +256,7 @@ function practiceOnce() {
   dispatch({ type: 'guide' });
 }
 if (!params.has('debug')) practiceOnce();
+
+watchForUpdate({ idle: () => !room && !solo && store.get().net.status !== 'connecting' });
 
 if (params.has('debug')) window.__game = { store, dispatch, get host() { return host; } };

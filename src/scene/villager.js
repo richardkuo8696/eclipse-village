@@ -213,12 +213,14 @@ function common() {
   return shared;
 }
 
-export function createVillager(theme, makeMaterial, seat, ink = null) {
+export function createVillager(theme, makeMaterial, seat, ink = null, models = null) {
   const p = parts(theme, seat);
   const f = common();
   const mat = makeMaterial();
   const root = new THREE.Group();
   const bodyG = new THREE.Group();
+  const chibi = new THREE.Group(); // 內建造型，角色模型載好後就讓位
+  bodyG.add(chibi);
   root.add(bodyG);
   const mesh = (g, parent, solid = true) => {
     const m = new THREE.Mesh(g, mat);
@@ -228,10 +230,10 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
     parent.add(m);
     return m;
   };
-  mesh(p.body, bodyG);
+  mesh(p.body, chibi);
   const headG = new THREE.Group();
   headG.position.y = 1.38;
-  bodyG.add(headG);
+  chibi.add(headG);
   mesh(p.head, headG);
   const open = mesh(p.eyes, headG, false);
   const shut = mesh(f.shut, headG, false);
@@ -245,28 +247,52 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
   mesh(p.armL, armL);
   armR.position.set(0.2, 0.9, 0.04);
   armL.position.set(-0.2, 0.9, 0.04);
-  bodyG.add(armR, armL);
+  chibi.add(armR, armL);
 
   const s = { sleep: 0, talk: 0, pop: 0, join: 0, walk: 0, raise: 0, out: 0, blink: 1 + seat * 0.6 };
   const goal = { sleep: 0, talk: 0, pop: 0, raise: 0, out: 0 };
   let special = null;
   let look = null;
 
+  let avatar = null; // 揭曉前的模型
+  let role = null; // 揭曉後的模型
+  let roleNow = null;
+  let gone = false;
+  let ry = 0;
+  let turnTo = 0;
+  const show = () => {
+    chibi.visible = !avatar && !role;
+    if (avatar) avatar.root.visible = !role;
+  };
+  models?.avatar(seat, p.color).then((m) => {
+    if (!m) return;
+    if (gone) return m.dispose();
+    avatar = m;
+    bodyG.add(m.root);
+    show();
+  });
+
   return {
     root, color: p.color, state: s, goal,
+    get height() { return (role ?? avatar)?.height ?? 1.98; },
     lookAt(v) { look = v; },
     setRole(roleId, team) {
-      if (special) { special.forEach((m) => m.parent.remove(m)); special = null; }
-      bodyG.visible = true;
+      if ((roleId ?? null) === roleNow) return;
+      roleNow = roleId ?? null;
+      special?.forEach((m) => m.removeFromParent());
+      special = null;
+      role?.dispose();
+      role = null;
+      show();
       if (!roleId) return;
-      const model = theme.buildRole?.(roleId);
-      if (model) {
-        bodyG.visible = false;
-        root.add(model);
-        special = [model];
-      } else if (team === 'wolf') {
-        special = [mesh(f.wolfHead, headG), mesh(f.tail, bodyG)];
-      }
+      if (team === 'wolf') special = [mesh(f.wolfHead, headG), mesh(f.tail, chibi)];
+      models?.role(roleId, p.color, seat).then((m) => {
+        if (!m) return;
+        if (gone || roleNow !== roleId) return m.dispose();
+        role = m;
+        bodyG.add(m.root);
+        show();
+      });
     },
     update(t, dt) {
       for (const k in goal) s[k] += (goal[k] - s[k]) * Math.min(1, dt * (k === 'talk' ? 16 : 5));
@@ -284,7 +310,7 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
       // 出局時往旁邊躺下，不會倒向鏡頭
       bodyG.rotation.x = s.walk * 0.1;
       bodyG.position.y += s.out * 0.3;
-      let ry = Math.sin(t * 0.5 + o * 2) * 0.22;
+      ry = Math.sin(t * 0.5 + o * 2) * 0.22;
       if (look) {
         const a = Math.atan2(look.x - root.position.x, look.z - root.position.z) - root.rotation.y;
         ry = THREE.MathUtils.clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1, 1);
@@ -295,6 +321,8 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
       s.blink -= dt;
       if (s.blink < -0.13) s.blink = 2 + ((seat * 7 + Math.floor(t * 10)) % 30) / 10;
       const closed = s.sleep > 0.5 || s.blink < 0 || s.out > 0.5;
+      const model = role ?? avatar;
+      if (model) { turnTo += (ry * (1 - s.sleep) - turnTo) * Math.min(1, dt * 4); model.update(t, s, turnTo, closed); model.setPop(s.pop); return; }
       open.visible = !closed;
       shut.visible = closed;
       const m = 0.24 + s.talk * (0.9 + 0.7 * Math.sin(t * 21 + o));
@@ -305,6 +333,6 @@ export function createVillager(theme, makeMaterial, seat, ink = null) {
       armL.rotation.x = -Math.sin(t * 9) * 0.5 * s.walk;
       mat.userData.uPop.value = s.pop;
     },
-    dispose() { mat.dispose(); root.removeFromParent(); },
+    dispose() { gone = true; avatar?.dispose(); role?.dispose(); mat.dispose(); root.removeFromParent(); },
   };
 }
