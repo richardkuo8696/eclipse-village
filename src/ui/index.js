@@ -4,6 +4,7 @@ import { createScene } from '../scene/index.js';
 import { createPicker, createPeek, createCoach, stepFor, trackPick } from '../guide/index.js';
 import { ROLES } from '../shared/roles.js';
 import { KILL, killPlan, longPlan, revealTimes } from '../shared/reveal.js';
+import { cleanEffect, MOMENTS } from '../shared/effects.js';
 import { theme } from '../scene/theme.js';
 import { html } from './dom.js';
 import { App, useRoster } from './app.js';
@@ -73,6 +74,40 @@ export function createUI({ root, dispatch }) {
   /** 擊殺演出：3D 動作加上畫面特效。list 來自公開的結果，所有人看到的一樣 */
   let killing = null;
   let killTimers = [];
+  const effectOf = (id) => cleanEffect(state?.room?.players.find((p) => p.id === id)?.fx ?? (id === 'me' ? state?.profile?.fx : null));
+  /** 個人特效。時機只看公開的事：進場、投完票、出局、贏了 */
+  const flair = (id, moment, wait) => scene.fx(id, moment, effectOf(id), wait);
+
+  /** 挑特效的畫面：讓自己的人物站出來，挑一個就演一次 */
+  let dressing = false;
+  let trial = null; // 正在試演的時刻
+  let trialTimer = 0;
+  function dress(on) {
+    if (dressing === on) return;
+    dressing = on;
+    endTrial();
+    if (!state?.room) {
+      scene.setPlayers(on ? [{ id: 'me' }] : [], on ? 'me' : null);
+      scene.setShot(on ? 'ring' : 'home', { cut: true });
+    }
+    root.classList.toggle('dressing', on);
+    sync();
+    if (on) tryFx('arrive');
+  }
+  function endTrial() {
+    clearTimeout(trialTimer);
+    if (trial) scene.setPerson(trial.id, { out: 0, raise: 0 });
+    trial = null;
+  }
+  function tryFx(moment) {
+    endTrial();
+    const id = state.room?.me ?? 'me';
+    trial = { id, moment };
+    if (moment === 'down') scene.kill(id, 'vote', { camera: false });
+    if (moment === 'win' || moment === 'vote') scene.setPerson(id, { raise: 1 });
+    flair(id, moment, moment === 'down' ? KILL.ground - 0.2 : 0);
+    trialTimer = setTimeout(endTrial, (moment === 'down' ? KILL.ground + 2.4 : MOMENTS[moment].sec) * 1000);
+  }
   function kills(list) {
     stopKills();
     list.forEach((k, i) => {
@@ -80,6 +115,7 @@ export function createUI({ root, dispatch }) {
       killTimers.push(setTimeout(() => {
         scene.kill(k.id, k.kind, { camera: alone });
         dying.add(k.id);
+        flair(k.id, 'down', KILL.ground - 0.2);
         if (alone) { killing = { ...k, n: (killing?.n ?? 0) + 1, ids: list.filter((o) => o.at === k.at).map((o) => o.id) }; draw(); }
       }, k.at * 1000));
     });
@@ -187,12 +223,13 @@ export function createUI({ root, dispatch }) {
     for (const p of list) {
       const talk = levels[p.id] ?? (talking() === p.id ? 0.7 : 0);
       const gone = down(p);
+      const act1 = trial?.id === p.id ? trial.moment : null;
       scene.setPerson(p.id, {
         sleep: asleep && !gone && !picked.includes(`p:${p.id}`) ? 1 : 0,
         talk: talk > 0.08 ? Math.min(1, talk * 1.5) : 0,
         pop: picked.includes(`p:${p.id}`) ? 1 : talk > 0.12 ? 0.45 : 0,
-        raise: gone ? 0 : p.point || (v?.phase === 'vote' && p.voted) || (v?.phase === 'result' && act >= 3 && won(p.id)) ? 1 : 0,
-        out: gone || (v?.result && !v.long && (dying.has(p.id) || (act >= 2 && v.result.out.includes(p.id)))) ? 1 : 0,
+        raise: gone ? 0 : ['win', 'vote'].includes(act1) || p.point || (v?.phase === 'vote' && p.voted) || (v?.phase === 'result' && act >= 3 && won(p.id)) ? 1 : 0,
+        out: gone || act1 === 'down' || (v?.result && !v.long && (dying.has(p.id) || (act >= 2 && v.result.out.includes(p.id)))) ? 1 : 0,
       });
       scene.lookAt(p.id, p.point ?? (speaker !== p.id ? speaker : null));
     }
@@ -212,7 +249,7 @@ export function createUI({ root, dispatch }) {
     actTimers = [];
     act = 0;
     const times = revealTimes(v.result);
-    const at = (s, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) sync(); if (n === 3) { scene.setStones(false); play('win'); } people(); draw(); }, s * 1000));
+    const at = (s, n) => actTimers.push(setTimeout(() => { act = n; if (n === 2) sync(); if (n === 3) { scene.setStones(false); play('win'); for (const p of v.players) if (won(p.id)) flair(p.id, 'win', 0.3); } people(); draw(); }, s * 1000));
     // 大家同時走到自己投的人身邊，之前不會看到誰投誰
     if (!v.long) visit(v.result.votes);
     actTimers.push(setTimeout(() => visit({}), (times.out - 0.5) * 1000)); // 動手前先散開
@@ -241,6 +278,11 @@ export function createUI({ root, dispatch }) {
     if (card !== prev.card) { looked = false; peeking = false; if (phase === 'deal') closed = null; }
     if (room) scene.setPlayers(list, v?.me.id ?? room.me);
     if (stage !== prev.stage) { stopKills(); stopShow(); }
+    const voted = phase === 'vote' ? list.filter((p) => p.voted).map((p) => p.id) : [];
+    if (phase === 'vote' && prev.phase === 'vote') for (const id of voted) if (!prev.voted.includes(id)) flair(id, 'vote');
+    if (phase === 'lobby' && prev.phase === 'lobby') for (const p of list) if (!prev.ids.includes(p.id)) flair(p.id, 'arrive', 0.2);
+    if (phase === 'lobby' && changed && joining) flair(room.me, 'arrive', 3.4); // 走進村子的運鏡結束後
+    if (phase === 'deal' && changed) list.forEach((p, i) => flair(p.id, 'arrive', 0.5 + i * 0.08));
     if (changed) {
       // 先載好這副牌的頭像，揭曉時才不會空一格。整副牌是公開的
       if (phase === 'deal') for (const id of new Set(v.deck)) new Image().src = theme.roleFace(id);
@@ -270,7 +312,8 @@ export function createUI({ root, dispatch }) {
     let foot = flat ? (phase === 'result' ? 150 : 74) : tiny ? 128 : phase === 'night' || phase === 'vote' ? (short ? 104 : 126)  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
     // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
     if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);
-    scene.setInset({ top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
+    scene.setShift(dressing && flat ? 0.24 : 0);
+    scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: top / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(!v?.long && (phase === 'night' || (phase === 'result' && act < 3)));
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
@@ -292,12 +335,12 @@ export function createUI({ root, dispatch }) {
     else coach.clear();
     root.dataset.phase = phase;
     root.classList.toggle('has-card', cardOpen());
-    prev = { phase, stage, step: turn, card };
+    prev = { phase, stage, step: turn, card, voted, ids: list.map((p) => p.id) };
   }
 
   function draw() {
     if (!state) return;
-    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} killing=${killing} show=${show} down=${down} skip=${show ? null : endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
+    mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} killing=${killing} show=${show} down=${down} skip=${show ? null : endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} dress=${dress} tryFx=${tryFx} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
     // 白天指著下一步：先「告訴大家」，說過了指「去投票」
     const v = state.view;
     const me = v?.players.find((p) => p.id === v.me.id);
@@ -317,7 +360,7 @@ export function createUI({ root, dispatch }) {
       clearInterval(beat);
       clearTimeout(cineTimer);
       actTimers.forEach(clearTimeout);
-      stopKills(); stopShow();
+      stopKills(); stopShow(); clearTimeout(trialTimer);
       picker.destroy(); peek.destroy(); coach.destroy(); guide.destroy();
       mount(null, hud);
       scene.destroy();

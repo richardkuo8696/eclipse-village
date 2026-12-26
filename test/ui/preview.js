@@ -49,8 +49,9 @@ export function longSample(name, table) {
 
 const q = new URLSearchParams(location.search);
 const events = [];
-const ui = createUI({ root: document.getElementById('ui'), dispatch: (e) => { events.push(e); console.info('dispatch', JSON.stringify(e)); } });
-const show = (phase, patch, n = +(q.get('n') ?? 8)) => ui.render(sample(phase, n, patch));
+let now = null;
+const ui = createUI({ root: document.getElementById('ui'), dispatch: (e) => { events.push(e); if (e.type === 'effect' && now) ui.render(now = { ...now, profile: { ...now.profile, fx: e.id }, room: now.room && { ...now.room, players: now.room.players.map((p) => (p.id === now.room.me ? { ...p, fx: e.id } : p)) } }); console.info('dispatch', JSON.stringify(e)); } });
+const show = (phase, patch, n = +(q.get('n') ?? 8)) => ui.render(now = sample(phase, n, patch));
 if (q.has('long')) {
   if (q.has('from')) ui.render(longSample(q.get('from'), q.has('table')));
   ui.render(longSample(q.get('long'), q.has('table')));

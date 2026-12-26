@@ -10,6 +10,7 @@ import { watchForUpdate } from './update.js';
 import { createStore } from '../shared/emitter.js';
 import { DEFAULT_MODE, MAX_PLAYERS, MIN_PLAYERS, MODES, suggestedSize } from '../engine/index.js';
 import { cleanRoleNames, setRoleNames } from '../shared/roles.js';
+import { botEffect, cleanEffect } from '../shared/effects.js';
 import { createHost, commsFrom } from './host.js';
 
 const SOLO_MINUTES = [3, 5]; // 自己玩可選的討論時間，預設 5 分鐘
@@ -60,6 +61,7 @@ function saveProfile(patch) {
   store.set({ profile });
 }
 
+const myEffect = () => cleanEffect(store.get().profile.fx);
 const errorText = (error) => net.ERROR_TEXT?.[error?.code ?? error] ?? String(error?.message ?? error);
 const fail = (error) => store.set((s) => ({ net: { status: room ? s.net.status : 'idle', error: errorText(error), at: Date.now() } }));
 const roster = () => solo ?? room?.players ?? [];
@@ -72,7 +74,7 @@ function describeRoom() {
     code: room.code,
     me: room.id, // 剛加入時玩家名單還沒到，room.me 可能是 null
     hostId: room.players.find((p) => p.isHost)?.id,
-    players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: p.online, camera: !!p.camera })),
+    players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: p.online, camera: !!p.camera, fx: cleanEffect(p.profile?.fx) })),
     invite: net.inviteLink(room.code),
     ...setup,
     ...room.settings,
@@ -142,8 +144,8 @@ function soloMode() {
 function startSolo() {
   leave();
   const name = store.get().profile.name || '你';
-  solo = [{ id: 'me', name, isBot: false }];
-  for (let i = 1; i < suggestedSize(1, soloMode()); i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true });
+  solo = [{ id: 'me', name, isBot: false, fx: myEffect() }];
+  for (let i = 1; i < suggestedSize(1, soloMode()); i++) solo.push({ id: `bot${i}`, name: nextBotName(), isBot: true, fx: botEffect(i) });
   makeHost(() => Date.now());
   refreshRoom();
   begin();
@@ -248,13 +250,13 @@ const handlers = {
     if (Object.hasOwn(MODES, mode ?? '')) saveProfile({ mode });
     startSolo();
   },
-  create: ({ name }) => enter(() => net.createRoom({ name, peerOptions }), name),
-  join: ({ name, code }) => enter(() => net.joinRoom({ name, code, peerOptions }), name),
+  create: ({ name }) => enter(() => net.createRoom({ name, profile: { fx: myEffect() }, peerOptions }), name),
+  join: ({ name, code }) => enter(() => net.joinRoom({ name, code, profile: { fx: myEffect() }, peerOptions }), name),
   leave,
   retry: () => room?.retry(),
   addBot() {
     if (roster().length >= MAX_PLAYERS) return;
-    room?.addBot({ name: nextBotName() });
+    room?.addBot({ name: nextBotName(), profile: { fx: botEffect(roster().length) } });
   },
   removeBot: ({ id }) => room?.removePlayer(id),
   settings({ type, ...patch }) {
@@ -267,6 +269,14 @@ const handlers = {
     const roleNames = cleanRoleNames(names);
     saveProfile({ roleNames });
     handlers.settings({ roleNames });
+  },
+  // 個人特效：記在這台裝置，房間裡的人馬上看得到
+  effect({ id }) {
+    const fx = cleanEffect(id);
+    saveProfile({ fx });
+    if (solo) solo[0].fx = fx;
+    room?.setProfile({ profile: { fx } });
+    refreshRoom();
   },
   start: begin,
   again: () => {
