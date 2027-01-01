@@ -420,8 +420,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
   .console { left: auto; top: 0; width: 272px; margin: 0; border-width: 0 0 0 2px; border-radius: 20px 0 0 20px; padding: 10px calc(env(safe-area-inset-right) + 12px) 12px 12px; align-content: space-between; } .console.has-skip { padding-bottom: 76px; align-content: center; } .feed .said > span:not(:last-child) { display: block; }
   .skips .ev-dock { left: auto; right: calc(env(safe-area-inset-right) + 12px); translate: 0; width: 248px; }
   .head { right: 272px; border-radius: 0 0 20px 0; border-right-width: 2px; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 3px 10px 4px calc(env(safe-area-inset-left) + 10px); } .bar { gap: 10px; }
+  .bar { grid-template-columns: auto 1fr auto; gap: 6px; } .chip-me { gap: 6px; } .chip-me small { display: none; } .chip-me .face { width: 36px; height: 36px; } .chip-me b { overflow: visible; }
   .head { grid-template-columns: 1fr auto; } .fact.wide .more, .fact.wide span { display: none; } .fact { padding: 0 10px !important; }
   .head.lobby { grid-template-columns: 1fr; } .room-head { flex-wrap: nowrap; }
   .win { left: calc(50% - 136px); } .roster { gap: 4px 2px !important; } .console:has(.roster) { width: 330px; }
   .snd { top: var(--safe-t); right: calc(var(--pad) + 58px); }
 }
+/* 橫放的小手機：先收掉月亮，再收掉文字，身分名稱一定看得到 */
+@media (max-height: 500px) and (max-width: 820px) and (orientation: landscape) { .clock > svg { display: none; } .clock small { font-size: 12px; } }
+@media (max-height: 500px) and (max-width: 700px) and (orientation: landscape) { .fact[data-guide="order"] b { display: none; } }
+@media (max-height: 500px) and (max-width: 600px) and (orientation: landscape) { .chip-me .face { display: none; } .console { width: 240px; } .head { right: 240px; gap: 6px; } .skips .ev-dock { width: 216px; } .win { left: calc(50% - 120px); } }

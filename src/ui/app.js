@@ -484,7 +484,7 @@ function Game(p) {
         <${Btn} name="menu" label="選單" show size="tab" guide="menu" onClick=${() => setSheet('menu')} />
       </div>
       ${counting && html`<div class="facts"><${DeckPill} v=${v} open=${() => setSheet('deck')} />
-        <button type="button" class="fact" data-guide="order" onClick=${() => setSheet('order')}><${Icon} name="sleep" /><b>夜晚順序</b></button></div>`}
+        <button type="button" class="fact" aria-label="夜晚順序" data-guide="order" onClick=${() => setSheet('order')}><${Icon} name="sleep" /><b>夜晚順序</b></button></div>`}
     </header>`}
     ${p.votes && html`<${Console}><${Line} text=${['大家投給誰？', '每個人都走到自己投的人身邊']} /></${Console}>`}
     ${live && html`<${Console} skip=${skip}>
