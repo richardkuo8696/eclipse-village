@@ -28,7 +28,7 @@ export function App(p) {
     ${p.killing && html`<${Kill} key=${p.killing.n} ...${p.killing} text=${p.killing.text ?? killLine(p.killing, state.view, p.nameOf)} />`}
     ${sheet === 'chat' && html`<${Chat} ...${x} />`}
     ${sheet === 'fx' && html`<${Effects} ...${x} close=${() => setSheet(null)} />`}
-    ${state.sound && !p.card && !p.cine && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
+    ${state.sound && phase === 'home' && html`<${Btn} name=${state.sound.on ? 'sound' : 'soundOff'} label="聲音" show size="sm" class="snd" onClick=${() => setSheet('sound')} />`}
     ${sheet === 'help' && html`<${Help} ...${x} close=${() => setSheet(null)} />`}
     ${sheet === 'sound' && html`<${Sound} ...${x} close=${() => setSheet(null)} />`}
     ${state.net?.error && html`<${Toast} text=${state.net.error} at=${state.net.at} />`}
@@ -163,39 +163,42 @@ function Lobby({ state, dispatch, sheet, setSheet, scene, kick, setKick }) {
     setSheet('invite');
   };
   return html`
-    <div class="top">
-      <${Btn} name="close" label="離開" show size="sm" onClick=${() => dispatch({ type: 'leave' })} />
+    <header class="head lobby"><div class="bar">
+      <${Btn} name="close" label="離開" show size="tab" onClick=${() => dispatch({ type: 'leave' })} />
       <div class="room-head">
         ${room.code && html`<button type="button" class="code" onClick=${() => setSheet('invite')} aria-label=${`房號 ${room.code}，開啟邀請`}>${room.code}</button>`}
         ${host
           ? html`<button type="button" class="mode-now" aria-label=${`玩法：${mode.name}，點一下更換`} onClick=${() => setSheet('mode')}><span>玩法</span><b>${mode.name}</b><em>更換</em></button>`
           : html`<p class="mode-now"><span>玩法</span><b>${mode.name}</b></p>`}
       </div>
-      ${host ? html`<${Btn} name="gear" label="設定" show size="sm" onClick=${() => setSheet('setup')} />` : html`<span class="gap"></span>`}
-    </div>
-    <${Line} text=${lobbyLine(room)} />
-    ${bot && html`<div class="talk-to" role="group" aria-label=${`電腦玩家${bot.name}`}>
-      <p><b>${bot.name}</b>是電腦玩家</p>
-      <button type="button" class="go" onClick=${() => { dispatch({ type: 'removeBot', id: bot.id }); setKick(null); }}>移除</button>
-      <button type="button" class="go plain" onClick=${() => setKick(null)}>留下</button>
-    </div>`}
-    <div class="dock">
-      <${Btn} name="invite" label="邀請" show guide="invite" onClick=${invite} />
-      ${host
-        ? enough
-          ? html`<${Btn} name="play" label="開始" show size="xl" class="main pulse" guide="start" onClick=${() => dispatch({ type: 'start' })} />`
-          : html`<${Btn} name="bot" label="加電腦" show size="xl" class="main" onClick=${() => dispatch({ type: 'addBot' })} />`
-        : html`<${Btn} name="chat" label="說話" show size="xl" guide="chat" onClick=${() => setSheet('chat')} />`}
-      ${host && enough
-        ? html`<${Btn} name="bot" label="加電腦" show onClick=${() => dispatch({ type: 'addBot' })} />`
-        : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
-    </div>
-    <div class=${`side ${bot ? 'away' : ''}`}>
-      ${host && html`<${Btn} name="chat" label="文字聊天" show size="sm" guide="chat" onClick=${() => setSheet('chat')} />`}
-      ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="sm" show />`}
-      <${Btn} name="star" label="特效" show size="sm" onClick=${() => setSheet('fx')} />
-      <${Cam} state=${state} dispatch=${dispatch} />
-    </div>
+      ${host ? html`<${Btn} name="gear" label="設定" show size="tab" onClick=${() => setSheet('setup')} />` : html`<span></span>`}
+    </div></header>
+    <${Console}>
+      ${bot
+        ? html`<${Line} text=${[bot.name, '這是電腦玩家']} /><div class="acts">
+            <${Btn} name="check" label="留下" show onClick=${() => setKick(null)} />
+            <${Btn} name="close" label="移除" show class="main" onClick=${() => { dispatch({ type: 'removeBot', id: bot.id }); setKick(null); }} />
+          </div>`
+        : html`<div class="tabs">
+            ${host && html`<${Btn} name="chat" label="聊天" show size="tab" guide="chat" onClick=${() => setSheet('chat')} />`}
+            ${host && enough && html`<${Mic} state=${state} dispatch=${dispatch} size="tab" show />`}
+            <${Cam} state=${state} dispatch=${dispatch} />
+            <${Btn} name="star" label="特效" show size="tab" onClick=${() => setSheet('fx')} />
+            <${Btn} name=${state.sound?.on ? 'sound' : 'soundOff'} label="聲音" show size="tab" onClick=${() => setSheet('sound')} />
+          </div>
+          <${Line} text=${lobbyLine(room)} />
+          <div class="acts">
+            <${Btn} name="invite" label="邀請" show guide="invite" onClick=${invite} />
+            ${host
+              ? enough
+                ? html`<${Btn} name="play" label="開始" show class="main pulse" guide="start" onClick=${() => dispatch({ type: 'start' })} />`
+                : html`<${Btn} name="bot" label="加電腦" show class="main" onClick=${() => dispatch({ type: 'addBot' })} />`
+              : html`<${Btn} name="chat" label="說話" show class="main" guide="chat" onClick=${() => setSheet('chat')} />`}
+            ${host && enough
+              ? html`<${Btn} name="bot" label="加電腦" show onClick=${() => dispatch({ type: 'addBot' })} />`
+              : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
+          </div>`}
+    </${Console}>
     ${sheet === 'invite' && html`<${Invite} room=${room} close=${() => setSheet(null)} />`}
     ${sheet === 'mode' && host && html`<${Sheet} label="選玩法" close=${() => setSheet(null)} class="setup modes">
       <h3>選玩法<small>點一個就換好</small></h3>
@@ -212,8 +215,8 @@ function Mic({ state, dispatch, size = '', show, off }) {
 function Cam({ state, dispatch }) {
   const v = state.video;
   if (!v || !state.room?.code) return null;
-  return html`<${Btn} name=${v.active ? 'camera' : 'cameraOff'} label="鏡頭" show size="sm" on=${v.active} class=${v.denied ? 'denied' : ''} guide="camera" onClick=${() => dispatch({ type: 'camera', on: !v.active })} />
-    ${v.active && matchMedia('(pointer: coarse)').matches && html`<${Btn} name="flip" label="切換前後鏡頭" show size="sm" onClick=${() => dispatch({ type: 'flipCamera' })} />`}`;
+  return html`<${Btn} name=${v.active ? 'camera' : 'cameraOff'} label="鏡頭" show size="tab" on=${v.active} class=${v.denied ? 'denied' : ''} guide="camera" onClick=${() => dispatch({ type: 'camera', on: !v.active })} />
+    ${v.active && matchMedia('(pointer: coarse)').matches && html`<${Btn} name="flip" label="翻轉" show size="tab" onClick=${() => dispatch({ type: 'flipCamera' })} />`}`;
 }
 
 function Sheet({ label, close, children, class: cls = '' }) {
@@ -332,18 +335,31 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
   const box = useRef();
   useLayoutEffect(() => {
     const place = () => {
+      const all = [];
       for (const el of box.current?.children ?? []) {
         const a = scene.headOf(el.dataset.id);
         el.style.visibility = a && !scene.flying ? 'visible' : 'hidden';
         if (!a) continue;
-        const s = Math.max(0.72, Math.min(1.15, a.r / 30));
-        const half = (el.firstElementChild.offsetWidth / 2) * s + 4;
-        const x = Math.max(half, Math.min(innerWidth - half, a.x));
-        // 泡泡再高也不會跑出畫面上緣
-        const y = Math.max(a.y, el.firstElementChild.offsetHeight * s + 4);
-        el.style.transform = `translate(${x}px, ${y}px)`;
-        el.style.zIndex = Math.round(a.y) + (el.classList.contains('heal') ? 2000 : el.classList.contains('gone') ? 0 : 1000);
-        el.style.setProperty('--s', s);
+        const s = Math.max(0.8, Math.min(1.1, a.r / 30));
+        const box = el.firstElementChild;
+        all.push({ el, s, x: a.x, y: a.y, w: box.offsetWidth * s, h: box.offsetHeight * s, gone: el.classList.contains('gone') });
+      }
+      // 站在前面的人先放好，後面的人名牌被擋到就往上讓一點。出局的人排最後
+      all.sort((p, q) => p.gone - q.gone || q.y - p.y);
+      const put = [];
+      for (const t of all) {
+        const half = t.w / 2 + 4;
+        t.x = Math.max(half, Math.min(innerWidth - half, t.x));
+        t.y = Math.max(t.y, t.h + 4); // 不會跑出畫面上緣
+        const from = t.y;
+        for (const o of put) {
+          const hit = Math.abs(t.x - o.x) < (t.w + o.w) / 2 + 2 && t.y > o.y - o.h - 2 && t.y - t.h < o.y + 2;
+          if (hit && from - (o.y - o.h - 3) < 54) t.y = Math.max(t.h + 4, o.y - o.h - 3);
+        }
+        put.push(t);
+        t.el.style.transform = `translate(${t.x}px, ${t.y}px)`;
+        t.el.style.zIndex = Math.round(from) + (t.el.classList.contains('heal') ? 2000 : t.gone ? 0 : 1000);
+        t.el.style.setProperty('--s', t.s);
       }
     };
     place();
@@ -353,11 +369,12 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
   const audience = v?.comms?.audience;
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const crowd = innerWidth < 700 || innerHeight <= 500 ? 1 : 3; // 同時最多幾個泡泡，小螢幕只留最新的
   const faces = useFaces(v, act);
   const roster = phase === 'result' && act >= 2 && useRoster(list.length);
   return html`<div class=${`tags ${roster ? 'away' : ''}`} ref=${box}>${list.map((p) => {
     const last = log.findLast?.((l) => l.from === p.id && ['say', 'clip', 'claim', undefined].includes(l.kind));
-    const fresh = last && performance.now() - (seen.get(last.id) ?? 0) < 4200 + (last.text?.length ?? 12) * 90;
+    const fresh = last && log.filter((l) => l.from).slice(-crowd).includes(last) && performance.now() - (seen.get(last.id) ?? 0) < 4200 + (last.text?.length ?? 12) * 90;
     const stream = p.id === me ? state.video?.self : state.video?.streams?.[p.id];
     const far = audience && p.id !== me && phase === 'day' && !audience.includes(p.id);
     const talk = (state.voice.levels[p.id] ?? 0) > 0.12;
@@ -367,18 +384,16 @@ function Tags({ state, scene, act, phase, seen, down, votes }) {
     const potion = q && (q.heal && q.victim === `p:${p.id}` ? 'heal' : 'poison');
     // 查過的人、同伴，或出局後看到的身分。同桌時旁人看得到畫面，所以不寫，改在「我是誰」裡看
     const secret = !gone && p.id !== me && !state.room.together && (v?.me.out && p.known ? roleName(p.known) : p.side ? (p.side === 'wolf' ? '狼人' : '好人') : p.known && ROLES[p.known]?.team === 'wolf' ? '同伴' : null);
+    const note = gone ? `出局・${roleName(p.out.role)}` : secret ?? (p.claim && phase !== 'night' ? `自稱${roleName(p.claim)}` : null);
     return html`<div class=${`tag ${p.id === me ? 'me' : ''} ${far ? 'far' : ''} ${talk ? 'talk' : ''} ${p.connected === false ? 'lost' : ''} ${gone ? 'gone' : ''} ${potion ?? ''}`} data-id=${p.id} key=${p.id}>
       <div class="stack">
-        ${fresh && phase !== 'result' && phase !== 'night' && html`<div class="bub"><b style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}</b>${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
+        ${fresh && !['result', 'night', ...(crowd < 2 ? ['vote'] : [])].includes(phase) && html`<div class="bub"><b style=${`--c:${scene.colorOf(p.id)}`}>${p.id === me ? '你' : p.name}</b>${last.kind === 'clip' ? html`<${Icon} name="mic" />` : lineText(last, list)}</div>`}
         ${stream && phase !== 'night' && html`<${Cast} stream=${stream} />`}
         ${phase === 'result' && act >= 2 && html`<div class="fate"><${Face} role=${faces[p.id]} key=${faces[p.id]} class=${act >= 3 ? `team-${ROLES[faces[p.id]]?.team}` : ''} />${faces[p.id] && html`<i class="cap">${roleName(faces[p.id])}</i>`}${act >= 3 && v.result.scores?.[p.id] ? html`<em><${Icon} name="star" />${v.result.scores[p.id]}</em>` : null}</div>`}
-        ${phase !== 'result' && (gone || secret) ? html`<div class="marks"><span class=${`mark ${gone ? 'dead' : 'know'}`}>${gone ? `出局・${roleName(p.out.role)}` : secret}</span></div>` : null}
-        ${phase !== 'result' && !gone && (p.claim || p.lanterns > 0 || p.silenced) ? html`<div class="marks">
-          ${p.claim && html`<span class="mark claim">${list.length > 8 ? `「${roleName(p.claim)}」` : `${p.id === me ? '你說' : '他說'}：${roleName(p.claim)}`}</span>`}
-          ${p.lanterns > 0 && html`<span class="mark lamp"><${Icon} name="lantern" />${p.lanterns}</span>`}
-          ${p.silenced && html`<span class="mark"><${Icon} name="micOff" /></span>`}
-        </div>` : null}
-        <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>${potion && html`<${Icon} name=${potion} />`}${potion === 'heal' ? `救${p.name}` : p.id === me ? '你' : p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</div>
+        <div class="nm" style=${`--c:${scene.colorOf(p.id)}`}>
+          <span>${potion && html`<${Icon} name=${potion} />`}${potion === 'heal' ? `救${p.name}` : p.id === me ? '你' : p.name}${p.id === host && phase === 'lobby' ? html`<${Icon} name="fire" />` : null}${!gone && phase !== 'result' && p.silenced ? html`<${Icon} name="micOff" />` : null}${!gone && phase !== 'result' && p.lanterns > 0 ? html`<em><${Icon} name="lantern" />${p.lanterns}</em>` : null}${(phase === 'vote' && p.voted) || (phase === 'day' && p.ready) ? html`<${Icon} name="check" />` : null}</span>
+          ${phase !== 'result' && note && html`<small class=${gone ? 'dead' : secret ? 'know' : ''}>${note}</small>`}
+        </div>
       </div>
     </div>`;
   })}</div>
@@ -452,37 +467,33 @@ function Game(p) {
   const ghost = !!v.me.out && !(p.show?.news.has(v.me.id)); // 出局後繼續看
   const live = phase !== 'result' && !quiet;
   const counting = live && ['night', 'day', 'vote'].includes(phase); // 公布票數時不顯示，免得數字先洩漏結果
-  const pill = html`<${DeckPill} v=${v} open=${() => setSheet('deck')} />`;
-  const busy = v.prompt?.targets.length > 0; // 畫面下方正在用，出局的人的按鈕縮到旁邊
+  const busy = v.prompt?.targets.length > 0; // 正在選人，出局的人的按鈕縮小
   const rush = ghost && v.long.canRush && v.prompt?.ability !== 'shoot';
-  if (v.long?.rush && phase !== 'result') return html`<${Line} text=${['快轉到結局', '馬上就好']} />`;
+  if (v.long?.rush && phase !== 'result') return html`<${Console}><${Line} text=${['快轉到結局', '馬上就好']} /></${Console}>`;
+  const skip = phase === 'vote' ? !ghost && v.prompt?.targets.includes('peace') : phase !== 'day' && v.prompt?.canSkip && v.prompt.ability !== 'look';
+  const talking = (phase === 'day' || ghost) && live;
   return html`
-    ${p.votes && html`<${Line} text=${['大家投給誰？', '每個人都走到自己投的人身邊']} />`}
-    <div class=${`top ${p.killing ? 'away' : ''}`}>
-      <${Btn} name="close" label="離開" show size="sm" onClick=${() => { if (phase === 'result' || confirmLeave()) dispatch({ type: 'leave' }); }} />
-      ${phase !== 'result' && html`<${Clock} v=${v} />`}
-      <${Btn} name="help" label="說明" show size="sm" onClick=${() => setSheet("roles")} />
-    </div>
-    ${phase !== 'result' && !quiet && (p.waiting ? html`<${Line} extra=${pill} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} extra=${pill} />`)}
-    ${counting && html`<div class="deck-float">${pill}</div>`}
-    ${phase !== 'result' && !quiet && !p.talkTo && html`<div class="me-key">${together
-      ? html`<${Who} hold=${p.hold} />`
-      : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}</div>`}
+    ${phase !== 'result' && html`<header class=${`head ${p.killing ? 'away' : ''}`}>
+      <div class="bar">
+        ${quiet ? html`<span></span>` : together
+          ? html`<${Who} hold=${p.hold} />`
+          : html`<button type="button" class="chip-me" aria-label=${`你是${roleName(v.me.role)}，點一下看說明`} onClick=${() => p.hold(!peeking)}><${Face} role=${v.me.role} /><span><small>你是</small><b>${roleName(v.me.role)}</b></span></button>`}
+        <${Clock} v=${v} />
+        <${Btn} name="menu" label="選單" show size="tab" guide="menu" onClick=${() => setSheet('menu')} />
+      </div>
+      ${counting && html`<div class="facts"><${DeckPill} v=${v} open=${() => setSheet('deck')} />
+        <button type="button" class="fact" data-guide="order" onClick=${() => setSheet('order')}><${Icon} name="sleep" /><b>夜晚順序</b></button></div>`}
+    </header>`}
+    ${p.votes && html`<${Console}><${Line} text=${['大家投給誰？', '每個人都走到自己投的人身邊']} /></${Console}>`}
+    ${live && html`<${Console} skip=${skip}>
+      ${phase === 'day' && p.talkTo ? html`<${TalkTo} ...${p} v=${v} />` : html`
+        ${talking && html`<${Feed} v=${v} together=${together} open=${() => setSheet('chat')} />`}
+        ${p.waiting ? html`<${Line} text=${['等大家看完', v.next?.waiting ? `還有 ${v.next.waiting} 人` : '等一下會自動繼續']} />` : html`<${Banner} step=${step} together=${together} />`}
+        ${phase === 'day' && !ghost && html`<${DayDock} ...${p} v=${v} me=${me} hush=${hush} say=${together ? null : step.say} />`}
+        ${rush && html`<div class="acts"><${Btn} name="play" label="看結局" sub=${busy ? null : '不等了，直接看誰贏'} show class=${busy ? '' : 'main'} guide="rush" onClick=${() => send({ type: 'rush' })} /></div>`}`}
+    </${Console}>`}
     ${p.card && p.deckFirst && html`<${DeckCard} v=${v} next=${p.seeDeck} />`}
     ${p.card && !p.deckFirst && html`<${Card} ...${p} v=${v} step=${step} together=${together} />`}
-    ${phase === 'day' && !quiet && p.talkTo && html`<${TalkTo} ...${p} v=${v} />`}
-    ${(phase === 'day' || (ghost && !busy)) && live && !p.talkTo && html`<${Feed} v=${v} together=${together} solo=${!state.room.code} open=${() => setSheet('chat')} />`}
-    ${ghost && live && html`<div class=${busy ? 'side ghost' : 'dock'}>
-      ${!together && html`<${Btn} name="chat" label="打字" sub=${busy ? null : '出局的人才看得到'} show size=${busy ? 'sm' : rush ? '' : 'xl'} guide="chat" disabled=${!v.comms.canText} onClick=${() => setSheet('chat')} />`}
-      ${rush && html`<${Btn} name="play" label="看結局" sub=${busy ? null : '不等了，直接看誰贏'} show size=${busy ? 'sm' : 'xl'} class=${busy ? '' : 'main'} guide="rush" onClick=${() => send({ type: 'rush' })} />`}
-    </div>`}
-    ${phase === 'day' && live && !ghost && html`<${DayDock} ...${p} v=${v} me=${me} hush=${hush} say=${together ? null : step.say} />
-    <div class=${`side ${p.talkTo ? 'away' : ''}`}>
-      ${state.room.code && html`<${Btn} name="chat" label="打字" show size="sm" guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />
-        <${Hold} state=${state} dispatch=${dispatch} size="sm" show off=${hush} />`}
-      <${Cam} state=${state} dispatch=${dispatch} />
-    </div>`}
-    ${(phase === 'day' || phase === 'vote') && !quiet && html`<${Btn} name="sleep" label="夜晚順序" show size="sm" class="order-btn" guide="order" onClick=${() => setSheet('order')} />`}
     ${phase === 'result' && html`<${Result} ...${p} />`}
     ${peeking && !p.card && html`${!together && html`<div class="shade" onClick=${() => p.hold(false)}></div>`}<div class="peek info" onClick=${() => !together && p.hold(false)}>
       <${Identity} v=${v} />
@@ -491,53 +502,56 @@ function Game(p) {
     ${p.sheet === 'deck' && html`<${Sheet} label="這局的角色" close=${() => setSheet(null)} class="setup deck">
       <h3>這局的角色</h3>${deckLines(v).map((t) => html`<p class="tip">${t}</p>`)}<${DeckList} v=${v} />
     </${Sheet}>`}
+    ${p.sheet === 'menu' && html`<${Menu} ...${p} together=${together} close=${() => setSheet(null)} />`}
     ${p.sheet === 'order' && html`<${Order} v=${v} close=${() => setSheet(null)} />`}
     ${p.sheet === 'roles' && html`<${Book} v=${v} over=${p.over} scene=${scene} close=${() => setSheet(null)} />`}`;
 }
-/** 上方的說明：第一行要做什麼，第二行補充 */
-const Line = ({ text, over, mine, extra }) => html`<p class="guide-line" role="status">${over && html`<i>${over}</i>`}<b>${text[0]}</b>${text[1] && html`<small>${text[1]}</small>`}${mine?.length > 0 && html`<small class="mine">${mine.join('。')}</small>`}${extra}</p>`;
+/** 下面的操作區：說明在上，按鈕在下。skip 是「跳過」「不投人」的位置，按鈕本身由 picker 放 */
+const Console = ({ children, skip }) => html`<section class=${`console ${skip ? 'has-skip' : ''}`}>${children}</section>`;
+/** 第一行要做什麼，第二行補充。own 是只和自己有關的內容，用金色 */
+const Line = ({ text, own }) => html`<p class="guide-line" role="status"><b>${text[0]}</b>${text[1] && html`<small class=${own ? 'mine' : ''}>${text[1]}</small>`}</p>`;
 
 /** 進行中的一句話。自己玩和遠端直接寫出自己的任務；同桌時只寫公開的部分 */
-function Banner({ step, together, extra }) {
+function Banner({ step, together }) {
   const { secret } = step;
-  if (step.headline === 'secret' && secret) return together ? html`<${Line} text=${[step.title, '按住「我是誰」，看你要做什麼']} extra=${extra} />` : html`<${Line} over=${step.title} text=${[secret.title, secret.lines[0]]} extra=${extra} />`;
-  return html`<${Line} text=${[step.title, step.lines[0]]} mine=${!together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2) : []} extra=${extra} />`;
+  const title = step.title.replace(/^(討論|投票)：/, ''); // 階段名稱上面已經有了
+  if (step.headline === 'secret' && secret) return html`<${Line} text=${together ? [title, '按住「我是誰」，看你要做什麼'] : [secret.title, secret.lines[0]]} />`;
+  const own = !together && secret ? (secret.lines.length ? secret.lines : [secret.title]).slice(0, 2).join('。') : '';
+  return html`<${Line} text=${[title, own || step.lines[0]]} own=${!!own} />`;
 }
 
 /** 白天最大的按鈕永遠是下一步：先「告訴大家」，說過了就「去投票」 */
-function DayDock({ state, dispatch, send, setSheet, v, me, hush, say }) {
+function DayDock({ state, dispatch, send, v, me, hush, say }) {
   const ready = v.players.filter((q) => q.ready).length;
   const all = v.players.filter((q) => !q.out).length;
-  const vote = html`<${Btn} key="vote" name="check" label=${me.ready ? `等大家 ${ready}/${all}` : '去投票'} show on=${!!me.ready} size=${say ? '' : 'xl'} class=${say ? 'yes' : 'main'} guide="ready" onClick=${() => send({ type: 'ready' })} />`;
-  return html`<div class="dock">
-    ${state.room.code
-      ? html`<${Mic} state=${state} dispatch=${dispatch} show off=${hush} />`
-      : html`<${Btn} name="chat" label="打字" show guide="chat" disabled=${v.comms && !v.comms.canText} onClick=${() => setSheet('chat')} />`}
-    ${say && html`<${Btn} key="tell" name="voice" label="告訴大家" sub=${`「${say.text.replace(/。$/, '')}」`} show size="xl" class="main tell" guide="tell" onClick=${() => send(say.action)} />`}
-    ${vote}
-    ${!say && html`<span class="gap"></span>`}
+  return html`<div class="acts">
+    ${state.room.code && html`<${Mic} state=${state} dispatch=${dispatch} show off=${hush} />`}
+    ${say && html`<${Btn} key="tell" name="voice" label="告訴大家" sub=${`「${say.text.replace(/。$/, '')}」`} show class="main tell pulse" guide="tell" onClick=${() => send(say.action)} />`}
+    <${Btn} key="vote" name="check" label=${me.ready ? `等大家 ${ready}/${all}` : '去投票'} show on=${!!me.ready} class=${say ? 'yes' : me.ready ? 'main' : 'main pulse'} guide="ready" onClick=${() => send({ type: 'ready' })} />
   </div>`;
 }
 
 /** 走到一個人身邊後可以做的事 */
 function TalkTo({ v, talkTo, talk, send, setSheet, nameOf, setTo }) {
   const name = nameOf(talkTo);
-  return html`<div class="talk-to" role="group" aria-label=${`你走到${name}身邊`}>
-    <p>你走到<b>${name}</b>身邊</p>
-    <button type="button" class="go" disabled=${v.comms && !v.comms.canText} onClick=${() => { send({ type: 'say', text: `${name}，你是什麼身分？` }); talk(null); }}>問他是誰</button>
-    ${v.comms?.whispersLeft > 0 && (v.comms.audience ?? []).includes(talkTo) && html`<button type="button" class="go plain" onClick=${() => { setTo(talkTo); setSheet('chat'); talk(null); }}>說悄悄話</button>`}
-    <button type="button" class="mini x" aria-label="關閉" onClick=${() => talk(null)}><${Icon} name="close" /></button>
+  return html`<${Line} text=${[`你走到${name}身邊`, '想對他說什麼？']} /><div class="acts">
+    <${Btn} name="close" label="先不要" show onClick=${() => talk(null)} />
+    ${v.comms?.whispersLeft > 0 && (v.comms.audience ?? []).includes(talkTo) && html`<${Btn} name="whisper" label="說悄悄話" show onClick=${() => { setTo(talkTo); setSheet('chat'); talk(null); }} />`}
+    <${Btn} name="chat" label="問他是誰" show class="main" disabled=${v.comms && !v.comms.canText} onClick=${() => { send({ type: 'say', text: `${name}，你是什麼身分？` }); talk(null); }} />
   </div>`;
 }
 
-let leaveAt = 0;
-/** 連點兩下才離開，避免誤觸，也不用跳出文字對話框 */
-function confirmLeave() {
-  const now = Date.now();
-  const ok = now - leaveAt < 2500;
-  leaveAt = now;
-  if (!ok) { const b = document.querySelector('.ev-ui .top .rb'); b?.classList.add('sure'); setTimeout(() => b?.classList.remove('sure'), 2500); }
-  return ok;
+/** 不常用的東西都收在這裡，遊戲畫面才不會擠 */
+function Menu({ state, dispatch, setSheet, close }) {
+  const [sure, setSure] = useState(false);
+  const cam = state.room.code && state.video;
+  return html`<${Sheet} label="選單" close=${close} class="setup menu"><h3>選單</h3><div class="tiles">
+    <button type="button" class="tile" data-guide="roles" onClick=${() => setSheet('roles')}><${Icon} name="help" /><b>說明</b><small>角色和按鈕的意思</small></button>
+    <button type="button" class="tile" data-guide="sound" onClick=${() => setSheet('sound')}><${Icon} name=${state.sound?.on ? 'sound' : 'soundOff'} /><b>聲音</b><small>音樂、音效、旁白</small></button>
+    ${cam && html`<button type="button" class=${`tile ${cam.active ? 'on' : ''}`} aria-pressed=${!!cam.active} data-guide="camera" onClick=${() => dispatch({ type: 'camera', on: !cam.active })}><${Icon} name=${cam.active ? 'camera' : 'cameraOff'} /><b>鏡頭</b><small>${cam.denied ? '鏡頭被擋住了' : cam.active ? '開著，點一下關掉' : '讓大家看到你'}</small></button>`}
+    ${cam?.active && matchMedia('(pointer: coarse)').matches && html`<button type="button" class="tile" onClick=${() => dispatch({ type: 'flipCamera' })}><${Icon} name="flip" /><b>翻轉鏡頭</b><small>換成前面或後面</small></button>`}
+    <button type="button" class=${`tile ${sure ? 'sure' : ''}`} data-guide="leave" onClick=${() => (sure ? dispatch({ type: 'leave' }) : setSure(true))}><${Icon} name="door" /><b>${sure ? '確定離開' : '離開'}</b><small>${sure ? '再點一次就離開' : '回到首頁'}</small></button>
+  </div></${Sheet}>`;
 }
 
 /** 月亮一點一點被吃掉，吃完就換下一個階段 */
@@ -552,13 +566,13 @@ function Clock({ v }) {
   const left = v.endsAt ? Math.max(0, v.endsAt - v.now - (performance.now() - ref.current.at)) : 0;
   const k = v.endsAt ? Math.max(0, Math.min(1, left / ref.current.total)) : 1;
   const s = Math.ceil(left / 1000);
-  const mark = { deal: 'eye', night: 'sleep', dawn: 'sun', day: 'chat', vote: 'tap', verdict: 'person' }[v.phase];
   return html`<div class=${`clock ${v.endsAt && v.phase === 'day' && s <= 10 ? 'soon' : ''}`} role=${v.endsAt ? 'timer' : 'presentation'} aria-label=${v.endsAt ? `剩下 ${s} 秒` : STAGE[v.phase]}>
     <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="ev-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
       <circle cx="32" cy="32" r="30" class="edge" /><circle cx="32" cy="32" r="27" class="lit" />
       <g clip-path="url(#ev-disc)"><circle cx=${32 + 56 * k} cy=${32 - 10 * k} r="28.5" class="dark" /></g></svg>
-    ${v.endsAt && html`<b class=${s >= 100 ? 'long' : ''}>${s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s}</b>`}
-    ${v.phase === 'night' && v.step ? html`<span class="steps"><small>${v.long ? `第 ${v.long.round} 夜` : `${STAGE.night} ${v.step.index + 1}/${v.step.total}`}</small>${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>` : html`<span class="now"><${Icon} name=${mark} /><small>${v.long && v.phase !== 'deal' ? `第 ${v.long.round} 天・${STAGE[v.phase]}` : STAGE[v.phase]}</small>${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</span>`}
+    <div class="when">${v.endsAt && html`<b>${s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s}</b>`}
+      <small>${v.phase === 'night' && v.step ? (v.long ? `第 ${v.long.round} 夜` : STAGE.night) : v.long && v.phase !== 'deal' ? `第 ${v.long.round} 天・${STAGE[v.phase]}` : STAGE[v.phase]}${v.moon && v.moon !== 'calm' && MOONS[v.moon] ? html`<${Icon} name=${v.moon} />` : null}</small>
+      ${v.phase === 'night' && v.step?.total > 1 && html`<span class="steps" aria-label=${`第 ${v.step.index + 1} 次，共 ${v.step.total} 次`}>${Array.from({ length: v.step.total }, (_, i) => html`<i class=${i < v.step.index || (i === v.step.index && v.step.kind !== 'open') ? 'on' : ''}></i>`)}</span>`}</div>
   </div>`;
 }
 
@@ -613,7 +627,7 @@ function Who({ hold, big, seen }) {
     return () => { removeEventListener('blur', off); document.removeEventListener('visibilitychange', off); off(); };
   }, []);
   const key = (e) => e.key === ' ' || e.key === 'Enter';
-  return html`<${Btn} name="eye" label=${big ? (seen ? '按住再看' : '按住看') : '我是誰'} show size=${big ? 'lg' : 'sm'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
+  return html`<${Btn} name="eye" label=${big ? (seen ? '按住再看' : '按住看') : '我是誰'} show size=${big ? 'lg' : 'tab'} class=${`who-am ${big && !seen ? 'main pulse' : ''}`} guide="who"
     onPointerDown=${(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); set(true); }} onPointerUp=${() => set(false)} onPointerCancel=${() => set(false)} onLostPointerCapture=${() => set(false)}
     onKeyDown=${(e) => { if (key(e)) { e.preventDefault(); set(true); } }} onKeyUp=${(e) => key(e) && set(false)} onContextMenu=${(e) => e.preventDefault()} />`;
 }
@@ -621,8 +635,8 @@ function Who({ hold, big, seen }) {
 /** 一直看得到的一行：還有幾個狼人。點一下看完整清單 */
 function DeckPill({ v, open }) {
   const { wolves, others, hidden } = deckInfo(v);
-  return html`<button type="button" class="deck-pill" data-guide="deck" aria-label=${`這局有 ${wolves} 個狼人，看所有角色`} onClick=${open}>
-    <${Icon} name="werewolf" /><b>狼人 ×${wolves}</b><span class="others">其他 ×${others}</span>${hidden > 0 && html`<span>中間蓋 ${hidden} 張</span>`}<em>看角色</em></button>`;
+  return html`<button type="button" class="fact wide" data-guide="deck" aria-label=${`這局有 ${wolves} 個狼人，看所有角色`} onClick=${open}>
+    <${Icon} name="werewolf" /><b>狼人 ×${wolves}</b><span>${hidden > 0 ? `中間蓋 ${hidden} 張` : `其他 ×${others}`}</span><i class="more">看角色</i></button>`;
 }
 /** 這局每個角色有幾個、會做什麼；多夜玩法劃掉已經出局的 */
 function DeckList({ v, short }) {
@@ -698,36 +712,42 @@ function Result({ state, dispatch, act, nameOf, killing }) {
   if (act < 3) {
     if (killing) return null; // 演出時不要有字擋住
     const s = swaps[step - 1];
-    return html`${roster && html`<div class="why"><${Roster} v=${state.view} act=${act} /></div>`}<${Line} text=${r.history ? ['看看大家的身分', whyLine(r, nameOf)] : act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
-      : s ? ['夜裡身分被換過', swapLine(s, nameOf, r.initial)] : ['翻開大家一開始的身分', swaps.length ? '接著看夜裡換了什麼' : '夜裡沒有人被換過']} />`;
+    return html`<${Console}>${roster && html`<${Roster} v=${state.view} act=${act} />`}<${Line} text=${r.history ? ['看看大家的身分', whyLine(r, nameOf)] : act === 0 ? ['大家投給誰？', '每個人都走到自己投的人身邊'] : act === 1 ? outLine(r, nameOf)
+      : s ? ['夜裡身分被換過', swapLine(s, nameOf, r.initial)] : ['翻開大家一開始的身分', swaps.length ? '接著看夜裡換了什麼' : '夜裡沒有人被換過']} /></${Console}>`;
   }
   return html`<div class=${`win team-${teams[0] ?? 'none'}`} role="status">
       <span class="win-face"><${Icon} name=${{ village: 'villager', wolf: 'werewolf', scapegoat: 'scapegoat' }[teams[0]] ?? 'peace'} /></span>
       <b>${teams.length ? `${teams.map((t) => (t === 'scapegoat' ? roleName(t) : TEAMS[t].name)).join('、')}贏了` : '沒有人贏'}</b>
       ${won && html`<i class="rays" aria-hidden="true"></i>`}
     </div>
-    <div class=${`why ${roster ? 'full' : ''}`}>${roster && html`<${Roster} v=${state.view} act=${act} />`}<b>${whyLine(r, nameOf)}</b><small>${mineLine(r, state.view.me.id)}</small>${r.pool?.length > 0 && html`<small class="pool">沒人拿到的牌：${r.pool.map(roleName).join('、')}</small>`}</div>
-    <div class="dock">${host
-      ? html`<${Btn} name="replay" label="再玩一次" show size="xl" class="main pulse" guide="again" onClick=${() => dispatch({ type: 'again' })} />`
-      : html`<${Mic} state=${state} dispatch=${dispatch} show size="xl" />`}</div>`;
+    <${Console}>
+      ${roster && html`<${Roster} v=${state.view} act=${act} />`}
+      <div class="why"><b>${whyLine(r, nameOf)}</b><small>${mineLine(r, state.view.me.id)}</small>${r.pool?.length > 0 && html`<small class="pool">沒人拿到的牌：${r.pool.map(roleName).join('、')}</small>`}</div>
+      <div class="acts">
+        <${Btn} name="door" label="離開" show onClick=${() => dispatch({ type: 'leave' })} />
+        ${host
+          ? html`<${Btn} name="replay" label="再玩一次" show class="main pulse" guide="again" onClick=${() => dispatch({ type: 'again' })} />`
+          : html`<${Mic} state=${state} dispatch=${dispatch} show />`}
+      </div>
+    </${Console}>`;
 }
 
 // ── 對話 ───────────────────────────────────────────
 /** 一則對話的文字 */
 const lineText = (l, players) => l.text ?? (l.kind === 'claim' ? claimText(l, players) : '');
 
-/** 討論時固定看得到最近兩句，錯過泡泡也沒關係。點一下看全部 */
-function Feed({ v, together, solo, open }) {
+/** 討論時固定看得到最近說的話，錯過泡泡也沒關係。點一下看全部、打字 */
+function Feed({ v, together, open }) {
   const name = (id) => (id === v.me.id ? '你' : v.players.find((p) => p.id === id)?.name ?? '');
   const mine = v.players.find((p) => p.id === v.me.id)?.name;
   const list = v.log.filter((l) => l.from).slice(-2);
-  if (!list.length) return null;
-  return html`<button type="button" class=${`feed ${solo ? 'solo' : ''}`} aria-label="看全部對話" onClick=${open}>
-    ${list.map((l) => {
+  return html`<button type="button" class="feed" data-guide="chat" aria-label="看全部對話，也可以打字" onClick=${open}>
+    <span class="said">${list.length ? list.map((l) => {
       const text = l.kind === 'whisper' ? `悄悄告訴${name(l.to)}${l.text && !together ? `：${l.text}` : ''}` : l.kind === 'clip' ? '傳了一段錄音' : lineText(l, v.players);
       const asks = l.from !== v.me.id && mine && text.includes(mine) && /[？?]/.test(text);
-      return html`<span key=${l.id} class=${asks ? 'asks' : ''}><b>${name(l.from)}</b>${text}${asks && html`<em>點這裡回答</em>`}</span>`;
-    })}
+      return html`<span key=${l.id} class=${asks ? 'asks' : ''}><b>${name(l.from)}</b>${text}</span>`;
+    }) : html`<span>還沒有人說話</span>`}</span>
+    <i class="more"><${Icon} name="chat" />打字</i>
   </button>`;
 }
 
@@ -766,6 +786,7 @@ function Chat({ state, dispatch, send, setSheet, scene, to, setTo }) {
     </div>`}
     ${v && v.phase === 'day' && v.comms?.whispersLeft > 0 && html`<p class="tip">悄悄話：選一個人，${v.long ? '一天' : '一局'}只能說一次</p><div class="tos" role="group" aria-label="說悄悄話"><${Icon} name="whisper" />
       ${list.filter((p) => p.id !== me && !p.out).map((p) => html`<button type="button" class=${`who ${to === p.id ? 'on' : ''}`} aria-pressed=${to === p.id} style=${`--c:${scene.colorOf(p.id)}`} onClick=${() => setTo(to === p.id ? null : p.id)}>${p.name}</button>`)}</div>`}
+    ${v?.phase === 'day' && state.room.code && !v.me.out && !state.room.together && html`<${Hold} state=${state} dispatch=${dispatch} size="tab" show off=${v.comms && !v.comms.canVoice} />`}
     <form class="say-in" onSubmit=${say}><input value=${text} onInput=${(e) => setText(e.target.value)} maxlength="120" aria-label="訊息" placeholder=${to ? `悄悄告訴${name(to)}` : v?.comms?.ghost ? '打給出局的人' : '打字給大家'} enterkeyhint="send" autocomplete="off" />
       <button class="mini go" aria-label="送出"><${Icon} name="send" /></button></form>
   </${Sheet}>`;

@@ -177,21 +177,21 @@ export function createScene({ canvas, theme = defaultTheme, quality = 'auto', lo
     const pitch = portrait ? 0.55 : 0.47;
     const pts = [];
     for (const id of order) for (const s of new Set([people.get(id).seat, people.get(id).goTo])) { for (const dx of [-0.6, 0.6]) pts.push(V(s.x + dx, 0, s.z), V(s.x + dx, 2.3, s.z)); }
-    if (!pts.length) pts.push(V(-2, 0, 0), V(2, 2, 0));
+    pts.push(V(-1, 0, 0), V(1, 1.4, 0)); // 營火也要看得到，只有一個人時鏡頭才不會貼太近
     const top = 1 - inset.top * 2;
     const bot = -1 + inset.bottom * 2;
     const v = V();
     // 從所有人都在鏡頭前面的距離開始找
-    for (let d = 3 + Math.max(...pts.map((p) => p.z)) / Math.cos(pitch); d < 40; d += 0.25) {
+    for (let d = Math.max(10, 3 + Math.max(...pts.map((p) => p.z)) / Math.cos(pitch)); d < 40; d += 0.25) {
       let ty = 0.6;
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 8; k++) {
         probe.position.set(0, ty + Math.sin(pitch) * d, Math.cos(pitch) * d);
         probe.lookAt(0, ty, 0);
         probe.updateMatrixWorld();
         let lo = 9; let hi = -9; let side = 0;
         for (const p of pts) { v.copy(p).project(probe); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); side = Math.max(side, Math.abs(v.x)); }
         const off = (lo + hi) / 2 - (top + bot) / 2;
-        if (k === 4 && side < 1 - (inset.side ?? 0.05) && hi - lo <= top - bot) {
+        if (k === 7 && Math.abs(off) < 0.04 && side < 1 - (inset.side ?? 0.05) && hi - lo <= top - bot) {
           ringCam = { pos: probe.position.clone(), look: V(0, ty, 0) };
           return;
         }

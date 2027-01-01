@@ -17,13 +17,15 @@ export const PICK_TEXT = { night: '點一個人或月石', lantern: '送一盞�
 /**
  * @param layer     蓋在遊戲畫面上的元素（需要 position）
  * @param anchorOf  (target) => {x, y, r} | null，相對於 layer 的 CSS 像素
+ * @param dockLayer 下方大按鈕要放的元素，不給就和光圈放一起
  * @param onCommit  (targets) => void，生效時呼叫一次；跳過時是 []
  * @param onChange  (targets) => void，選取改變時呼叫，可用來讓 3D 人物發光
  */
-export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} }) {
+export function createPicker({ layer, dockLayer = null, anchorOf, onCommit, onChange = () => {} }) {
   const root = document.createElement('div');
   root.className = 'ev-layer';
   layer.append(root);
+  let dock = null;
   let btns = new Map(), picked = [], opt = null, raf = 0, since = 0, key = null;
 
   const paint = () => {
@@ -86,6 +88,7 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
     const had = picked.length;
     raf = since = 0; opt = key = null; picked = []; btns = new Map();
     root.replaceChildren();
+    dock?.remove(); dock = null;
     if (had) onChange([]);
   }
   /**
@@ -98,7 +101,7 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
     hide();
     opt = { count, live, done, decoys: new Set(decoys.filter((id) => !targets.includes(id))) };
     picked = [...selected];
-    const dock = document.createElement('div');
+    dock = document.createElement('div');
     dock.className = 'ev-dock';
     // 固定用代號排序：疊放次序和 Tab 順序也不能看出哪些是真的目標
     for (const id of [...targets, ...opt.decoys].sort()) {
@@ -129,7 +132,7 @@ export function createPicker({ layer, anchorOf, onCommit, onChange = () => {} })
       p.className = 'ev-say'; p.textContent = text; p.setAttribute('role', 'status');
       dock.prepend(p);
     }
-    if (dock.childElementCount) root.append(dock);
+    if (dock.childElementCount) (dockLayer ?? root).append(dock);
     paint();
     raf = requestAnimationFrame(frame);
   }

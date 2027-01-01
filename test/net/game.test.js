@@ -31,7 +31,7 @@ async function enter(p, code, name) {
   await p.goto(`${h.gameUrl}#${code}`);
   await p.fill('[aria-label="你的名字"]', name);
   await press(p, 'join');
-  await p.waitForSelector('.dock [data-guide=mic], .side [data-guide=mic]');
+  await p.waitForSelector('.acts [data-guide=mic], .tabs [data-guide=mic]');
 }
 /** 等到聽到的剛好是這些人。expect 是座位編號。 */
 async function hears(p, expect, what) {
@@ -126,7 +126,7 @@ test('被噤聲狼選中：真的停送，40 秒後恢復', async () => {
     __game.host.restore({ ...saved, game: JSON.stringify(game) });
   }, b);
   await Promise.all([receives(a, [2], '噤聲後停送'), receives(pages[2], [0], '噤聲後停送'), hears(pages[1], [0, 2])]);
-  assert.equal(await pages[1].isDisabled('.dock [data-guide=mic]'), true);
+  assert.equal(await pages[1].isDisabled('.acts [data-guide=mic]'), true);
   await a.evaluate(() => { __skip += 41000; });
   await Promise.all([hears(a, [1, 2]), hears(pages[2], [0, 1])]);
   await Promise.all(pages.map((p) => p.context().close()));
@@ -191,6 +191,7 @@ test('大廳文字、遊戲中的悄悄話與語音訊息', async () => {
   assert.equal(await a.evaluate(() => document.body.textContent.includes('只有你知道')), false, '別人看不到悄悄話');
   await Promise.all(pages.map((p) => p.click('.sheet [aria-label="關閉"]')));
 
+  await press(b, 'chat'); // 錄音收在對話面板裡
   const rec = await b.waitForSelector('[data-guide=clip]');
   await rec.dispatchEvent('pointerdown', { pointerId: 1 });
   await until(b, () => __game.store.get().recording);

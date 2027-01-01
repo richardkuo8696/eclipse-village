@@ -21,8 +21,8 @@ const introsSeen = () => { try { return JSON.parse(localStorage.getItem(INTRO_KE
 
 export function createUI({ root, dispatch: emit }) {
   root.classList.add('ev-ui');
-  root.innerHTML = '<div class="hud"></div><div class="touch"></div><div class="over"></div>';
-  const [hud, touch, over] = root.children;
+  root.innerHTML = '<div class="hud"></div><div class="touch"></div><div class="skips"></div><div class="over"></div>';
+  const [hud, touch, skips, over] = root.children;
   const canvas = document.getElementById('scene') ?? document.body.insertBefore(document.createElement('canvas'), root);
   const params = new URLSearchParams(location.search);
   const scene = createScene({ canvas, quality: params.get('quality') ?? 'auto' });
@@ -38,7 +38,6 @@ export function createUI({ root, dispatch: emit }) {
   const sfx = (name) => dispatch({ type: 'sfx', name });
   hud.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b?.dataset.guide === 'tell' || b?.dataset.guide === 'ready') guide.done(b.dataset.guide);
     if (b) sfx(b.matches('.x, .shade') ? 'cancel' : b.matches('.go, .main, .yes') ? 'confirm' : 'click');
   });
   // 人多時光圈會疊在一起：手指點到哪裡，就選中心離手指最近的那個
@@ -104,6 +103,7 @@ export function createUI({ root, dispatch: emit }) {
     }
     root.classList.toggle('dressing', on);
     sync();
+    frameRing();
     if (on) tryFx('arrive');
   }
   function endTrial() {
@@ -198,19 +198,15 @@ export function createUI({ root, dispatch: emit }) {
 
   let kick = null; // 大廳裡房主點到的電腦玩家
   const setKick = (id) => { kick = id; draw(); };
-  let covered = false; // 有面板蓋著畫面
   let talkTo = null; // 討論時走去找誰
-  const onSheet = (on) => {
-    if (covered === on) return;
-    covered = on;
-    if (on) guide.clear(); else setTimeout(draw); // 等這次繪製結束再畫
-  };
+  /** 有面板蓋著畫面時，「跳過」要收起來，不能浮在面板上 */
+  const onSheet = (on) => root.classList.toggle('covered', on);
   const talk = (id) => { talkTo = id; draw(); };
 
   const send = (action) => dispatch({ type: 'act', action });
   const anchorOf = (t) => scene.anchorOf(t);
   const picker = createPicker({
-    layer: touch, anchorOf,
+    layer: touch, dockLayer: skips, anchorOf,
     onCommit(targets) {
       coach.done('pick');
       sfx('confirm');
@@ -242,7 +238,6 @@ export function createUI({ root, dispatch: emit }) {
     onClose: closeCard,
   });
   const coach = createCoach({ layer: touch, anchorOf });
-  const guide = createCoach({ layer: over, anchorOf }); // 指著按鈕的手，要畫在按鈕上面
 
   const nameOf = (t) => {
     if (t === 'peace') return '今天不投任何人';
@@ -359,20 +354,7 @@ export function createUI({ root, dispatch: emit }) {
       closed = card;
       setTimeout(() => send({ type: 'next' }));
     }
-    // 鏡頭要避開上下的按鈕。用像素算，所以每種螢幕都剛好
     if (phase === 'day') visit(Object.fromEntries(list.map((p) => [p.id, p.point])));
-    const H = innerHeight;
-    const wide = innerWidth > H;
-    const flat = H <= 500 && wide; // 橫拿手機時按鈕在兩側
-    const tiny = H <= 560 && !wide; // 直式又很矮，例如鍵盤打開時
-    const short = H <= 700 && !wide;
-    const top = flat ? (phase === 'result' ? 100 : list.length > 8 || phase === 'lobby' ? 92 : 44) : tiny ? (phase === 'result' ? 190 : 150) : phase === 'result' ? (H <= 760 ? 236 : 290) : phase === 'lobby' ? 208 : phase === 'day' ? (wide ? 290 : short ? 226 : 292) : wide ? 262 : short ? (phase === 'night' ? 238 : 214) : 228;
-    let foot = flat ? (phase === 'result' ? 150 : 74) : tiny ? 128 : phase === 'night' || phase === 'vote' ? (short ? 104 : 126)  : phase === 'result' ? (short ? 206 : 250) : short ? 204 : phase === 'day' && !wide ? 270 : 196;
-    // 揭曉的名單在下方，人物往上讓；太擠時至少留一條給他們
-    if (phase === 'result' && act >= 2 && useRoster(list.length)) foot = Math.min(foot + 130, H - top - 130);
-    const pill = v && phase !== 'result' && !flat ? 38 : 0; // 說明下面多一行「狼人 ×2」
-    scene.setShift(dressing && flat ? 0.24 : 0);
-    if (intro) frameIntro(); else scene.setInset(dressing ? { top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : tiny ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 } : { top: (top + pill) / H, bottom: foot / H, side: flat ? 0.24 : 0.05 });
     scene.setStones(!v?.long && (phase === 'night' || (phase === 'result' && act < 3)));
 
     // 點選：夜晚點一下，投票可一直改。其他階段的操作由大按鈕處理
@@ -387,24 +369,54 @@ export function createUI({ root, dispatch: emit }) {
     const self = v && `p:${v.me.id}`;
     if (v && !cine && room?.together && phase !== 'result' && !cardOpen() && !(prompt?.targets ?? []).includes(self)) peek.show(self, '按住看自己的身分'); else peek.hide();
     // 卡片開著時不留任何可以點的光圈
-    touch.hidden = cardOpen();
+    touch.hidden = skips.hidden = cardOpen();
 
     if (cine || cardOpen()) coach.clear();
     else if (prompt && !prompt.done) coach.hint('pick', (prompt.heal && !room.together ? [prompt.victim] : [...prompt.targets, ...decoys]).filter((t) => t !== 'peace').sort(), 'tap');
     else coach.clear();
     root.dataset.phase = phase;
     root.classList.toggle('has-card', cardOpen());
+    root.classList.toggle('peeking', peeking);
     prev = { phase, stage, view: !!v, step: turn, card, voted, ids: list.map((p) => p.id) };
   }
+
+  /**
+   * 鏡頭避開上面的資訊和下面的操作區。直接量畫面上的元素，所以每種螢幕、每種字數都剛好。
+   * 過場、卡片和演出時這些元素會收起來，鏡頭維持原樣，不會晃。
+   */
+  let space = { top: 110, bottom: 200, side: 0 };
+  function frameRing() {
+    if (intro || !(state.room || dressing)) return;
+    const W = innerWidth;
+    const H = innerHeight;
+    const flat = H <= 500 && W > H; // 橫拿手機時操作區在右邊
+    const phase = root.dataset.phase;
+    if (dressing) {
+      scene.setShift(flat ? 0.24 : 0);
+      scene.setInset({ top: (flat ? 60 : 110) / H, bottom: flat ? 0.12 : H <= 560 && W < H ? 0.64 : 0.56, side: flat ? 0.27 : 0.05 });
+      return;
+    }
+    const box = hud.querySelector('.console')?.getBoundingClientRect();
+    if (box) {
+      const head = hud.querySelector('.head, .win')?.getBoundingClientRect().bottom ?? 0;
+      const faces = phase === 'result' && !useRoster(state.view.players.length); // 頭上要放得下揭曉的頭像
+      space = {
+        top: Math.max(head, flat ? 0 : 50) + (faces ? 96 : phase === 'night' ? 26 : 40),
+        bottom: flat ? 16 : H - box.top + 10,
+        side: flat ? box.width : 0,
+      };
+      space.bottom = Math.min(space.bottom, H - space.top - 120); // 再擠也留一條給人物
+    }
+    scene.setShift(flat ? space.side / 2 / W : 0);
+    scene.setInset({ top: space.top / H, bottom: space.bottom / H, side: flat ? space.side / W + 0.03 : 0.05 });
+  }
+  const resized = () => { if (state) { if (intro) frameIntro(); else frameRing(); } };
+  addEventListener('resize', resized);
 
   function draw() {
     if (!state) return;
     mount(html`<${App} state=${state} dispatch=${dispatch} send=${send} scene=${scene} act=${act} peeking=${peeking} nameOf=${nameOf} seen=${seen} over=${over} hold=${hold} cine=${cine} killing=${killing} show=${show} down=${down} skip=${show ? null : endCine} talkTo=${talkTo} talk=${talk} onSheet=${onSheet} dress=${dress} tryFx=${tryFx} kick=${kick} setKick=${setKick} looked=${looked} card=${cardOpen()} deckFirst=${deckFirst()} seeDeck=${seeDeck} step=${stepNow()} waiting=${!!stepNow() && closed === stepNow().key} next=${next} />`, hud);
-    // 白天指著下一步：先「告訴大家」，說過了指「去投票」
-    const v = state.view;
-    const me = v?.players.find((p) => p.id === v.me.id);
-    const b = v?.phase === 'day' && !v.me.out && !me?.ready && !talkTo && !covered && (hud.querySelector('[data-guide=tell]') ?? hud.querySelector('[data-guide=ready]'));
-    if (b) guide.hint(b.dataset.guide, b.querySelector('.aim')); else guide.clear();
+    frameRing();
   }
 
   // 文字說完後嘴巴要停，定時補一次
@@ -424,11 +436,12 @@ export function createUI({ root, dispatch: emit }) {
     scene,
     destroy() {
       clearInterval(beat);
+      removeEventListener('resize', resized);
       clearTimeout(cineTimer);
       actTimers.forEach(clearTimeout);
       stopKills(); stopShow(); clearTimeout(trialTimer);
       intro?.close();
-      picker.destroy(); peek.destroy(); coach.destroy(); guide.destroy();
+      picker.destroy(); peek.destroy(); coach.destroy();
       mount(null, hud);
       scene.destroy();
     },
