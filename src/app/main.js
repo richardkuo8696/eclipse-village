@@ -161,10 +161,21 @@ async function enter(connect, name) {
   if (!room) { store.set({ net: { status: 'idle' } }); return; }
   wireRoom();
   store.set({ net: { status: 'connected' } });
+  if (room.isHost) forgetInvite();
   refreshRoom();
   if (room.view) store.set({ view: room.view });
   listen();
 }
+
+// 自己開了房，網址上朋友的舊房號就拿掉，免得之後又被帶去加入那個房間
+function forgetInvite() {
+  const url = new URL(location.href);
+  url.hash = '';
+  url.searchParams.delete('room');
+  window.history.replaceState(null, '', url);
+  store.set({ inviteCode: null });
+}
+addEventListener('hashchange', () => store.set({ inviteCode: net.codeFromUrl() }));
 
 // 沒開麥克風的人也要聽得到別人。同桌時大家就在旁邊，不需要。
 function listen() {

@@ -100,6 +100,9 @@ function Home({ state, dispatch, setSheet }) {
   const who = name.trim() || '旅人';
   const first = firstTime();
   const go = (c) => c && dispatch({ type: 'join', name: who, code: c.trim().toUpperCase() });
+  const create = () => dispatch({ type: 'create', name: who });
+  // 第一次玩直接開始教學局，之後先選玩法
+  const playSolo = () => (first ? dispatch({ type: 'solo', name: name.trim(), minutes: 5 }) : setSolo(true));
   return html`<div class="home">
     <h1 class="logo" aria-label="月蝕村">${[...'月蝕村'].map((c, i) => html`<span style=${`--i:${i}`}>${c}</span>`)}</h1>
     <p class="tagline">找出藏在村裡的狼人</p>
@@ -113,12 +116,15 @@ function Home({ state, dispatch, setSheet }) {
         : html`<label class="name-in"><${Icon} name="person" /><input value=${name} onInput=${(e) => setName(e.target.value)} placeholder="你的名字" aria-label="你的名字" maxlength="8" autocomplete="nickname" /></label>
           <div class="row">
             ${invited
-              ? html`<${Btn} name="door" label="進村" sub="朋友在等你" show size="xl" class="main" guide="join" onClick=${() => go(invited)} />`
-              : html`${!first && html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${() => setSolo(true)} />`}
-                <${Btn} name="fire" label="開房間" sub="找朋友來玩" show size=${first ? 'lg' : 'xl'} class=${first ? '' : 'main'} guide="create" onClick=${() => dispatch({ type: 'create', name: who })} />
-                ${first && html`<${Btn} name="play" label="自己玩" sub="第一次玩，從這裡開始" show size="xl" class="main pulse" guide="solo" onClick=${() => dispatch({ type: 'solo', name: name.trim(), minutes: 5 })} />`}
+              ? html`<${Btn} name="fire" label="開房間" sub="自己當房主" show size="lg" guide="create" onClick=${create} />
+                <${Btn} name="door" label="加入" sub=${`朋友的房間 ${invited}`} show size="xl" class="main" guide="join" onClick=${() => go(invited)} />
+                <${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${playSolo} />`
+              : html`${!first && html`<${Btn} name="play" label="自己玩" sub="和電腦玩" show size="lg" guide="solo" onClick=${playSolo} />`}
+                <${Btn} name="fire" label="開房間" sub="找朋友來玩" show size=${first ? 'lg' : 'xl'} class=${first ? '' : 'main'} guide="create" onClick=${create} />
+                ${first && html`<${Btn} name="play" label="自己玩" sub="第一次玩，從這裡開始" show size="xl" class="main pulse" guide="solo" onClick=${playSolo} />`}
                 <${Btn} name="door" label="加入" sub="輸入房號" show size="lg" guide="join" onClick=${() => setJoining(true)} />`}
-          </div>`}
+          </div>
+          ${invited && html`<button type="button" class="other-code" onClick=${() => setJoining(true)}>輸入別的房號</button>`}`}
     </div>
     <${Btn} name="help" label="怎麼玩" show class="corner" size="sm" guide="guide" onClick=${() => setSheet('help')} />
     ${!first && html`<${Btn} name="star" label="特效" show class="corner left" size="sm" onClick=${() => setSheet('fx')} />`}

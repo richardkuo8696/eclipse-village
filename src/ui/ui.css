@@ -71,6 +71,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; backgrou
 .logo::after { content: ""; position: absolute; left: 50%; top: calc(100% + .1em); width: 3.1em; height: 3px; translate: -50% 0; background: linear-gradient(90deg, transparent, var(--ev-line) 18% 82%, transparent); box-shadow: 0 6px 0 -1px rgb(240 203 124 / .5); }
 @keyframes ev-drop { from { translate: 0 -60vh; } }
 .home-foot { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 18px); display: grid; justify-items: center; gap: 22px; }
+.other-code { pointer-events: auto; min-height: 44px; margin: -12px 0 -8px; padding: 0 16px; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 3px var(--ev-deep), 0 0 8px var(--ev-deep); cursor: pointer; }
 .row, .dock { display: flex; justify-content: center; align-items: flex-end; gap: clamp(20px, 7vw, 40px); }
 .name-in, .code-in { display: flex; align-items: center; gap: 4px; background: var(--ev-paper); border-radius: 999px; padding: 6px; border: 2.5px solid var(--ev-line); box-shadow: 0 4px 0 var(--ev-deep); pointer-events: auto; }
 .name-in { padding: 4px 20px 4px 16px; font-size: 20px; --ev-cut: var(--ev-paper); }
