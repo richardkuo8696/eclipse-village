@@ -216,7 +216,7 @@ export class HostRoom extends Room {
       const id = hostPeerId(this.code);
       this.signal = new Signal(() => id, peerOptions);
       try { await this.signal.open(); break; } catch (err) {
-        const again = err.code === 'code-taken' && (saved ? Date.now() < deadline : tries < 5);
+        const again = err.code === 'code-taken' && (saved ? Date.now() < deadline : tries < 9);
         if (!again) throw err;
         if (saved) await sleep(1500);
       }
