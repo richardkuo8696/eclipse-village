@@ -10,14 +10,14 @@ const closeAll = (...pages) => Promise.all(pages.map((p) => p.context().close())
 test('開房、加入、名單、重名與錯誤房號', async () => {
   const [a, b, c] = await Promise.all([h.device(), h.device(), h.device()]);
   const code = await host(a, h.opts, '小明');
-  assert.match(code, /^[A-Z2-9]{5}$/);
+  assert.match(code, /^\d{4}$/);
   const id = await join(b, h.opts, ` ${code.toLowerCase()} `, '小明');
   await until(a, () => room.players.length === 2);
   assert.deepEqual(await a.evaluate(() => room.players.map((p) => p.name)), ['小明', '小明2']);
   await until(b, () => room.players.length === 2);
   assert.equal(await b.evaluate(() => room.me.id), id);
   assert.equal(await b.evaluate(() => room.hostId), await a.evaluate(() => room.id));
-  assert.deepEqual(await join(c, h.opts, 'ZZZZZ'), { error: 'room-not-found' });
+  assert.deepEqual(await join(c, h.opts, '0000'), { error: 'room-not-found' });
   assert.deepEqual(await join(c, h.opts, 'abc'), { error: 'room-not-found' });
   await b.evaluate(() => room.leave());
   await until(a, () => room.players.length === 1);

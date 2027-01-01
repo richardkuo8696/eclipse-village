@@ -64,10 +64,6 @@ export class NetError extends Error {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** 去掉 0/O、1/I/L，房號用唸的也不會弄錯。 */
-export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const CODE_LENGTH = 5;
-
 export function randomString(length, alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789') {
   let out = '';
   while (out.length < length) {
@@ -79,11 +75,12 @@ export function randomString(length, alphabet = 'abcdefghijklmnopqrstuvwxyz01234
   return out;
 }
 
-export const newCode = () => randomString(CODE_LENGTH, CODE_ALPHABET);
+/** 房號是 4 位數字，第一位不會是 0。 */
+export const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
 
 export function normalizeCode(input) {
-  const code = String(input ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c)) ? code : null;
+  const code = String(input ?? '').trim();
+  return /^\d{4}$/.test(code) ? code : null;
 }
 
 export function cleanName(input) {

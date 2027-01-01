@@ -99,7 +99,9 @@ function Home({ state, dispatch, setSheet }) {
   const [solo, setSolo] = useState(false);
   const who = name.trim() || '旅人';
   const first = firstTime();
-  const go = (c) => c && dispatch({ type: 'join', name: who, code: c.trim().toUpperCase() });
+  const go = (c) => c && dispatch({ type: 'join', name: who, code: c });
+  /** 只留數字，打滿 4 位就直接進去 */
+  const typed = (e) => { const c = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); setCode(c); if (c.length === 4) go(c); };
   const create = () => dispatch({ type: 'create', name: who });
   // 第一次玩直接開始教學局，之後先選玩法
   const playSolo = () => (first ? dispatch({ type: 'solo', name: name.trim(), minutes: 5 }) : setSolo(true));
@@ -110,7 +112,7 @@ function Home({ state, dispatch, setSheet }) {
       ${joining
         ? html`<form class="code-in" onSubmit=${(e) => { e.preventDefault(); go(code); }}>
             <button type="button" class="mini" aria-label="返回" onClick=${() => setJoining(false)}><${Icon} name="close" /></button>
-            <input autofocus value=${code} onInput=${(e) => setCode(e.target.value)} placeholder="房號" aria-label="房號" autocapitalize="characters" autocomplete="off" spellcheck=${false} maxlength="12" />
+            <input autofocus value=${code} onInput=${typed} inputmode="numeric" placeholder="4 位數字" aria-label="4 位數房號" autocomplete="off" maxlength="4" />
             <button class="mini go" aria-label="進村"><${Icon} name="door" /></button>
           </form>`
         : html`<label class="name-in"><${Icon} name="person" /><input value=${name} onInput=${(e) => setName(e.target.value)} placeholder="你的名字" aria-label="你的名字" maxlength="8" autocomplete="nickname" /></label>

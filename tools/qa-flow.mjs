@@ -33,11 +33,11 @@ await run('join', async (lab) => {
   await named(byLink); await button(byLink, '進村'); await count(byLink, 2);
   check('用連結加入', true);
   const typed = await lab.player('房號');
-  await join(typed, code.toLowerCase()); await count(typed, 3);
+  await join(typed, code); await count(typed, 3);
   check('用小寫房號加入', true);
 
   const wrong = await lab.player('打錯');
-  await join(wrong, code === 'ZZZZZ' ? 'YYYYY' : 'ZZZZZ');
+  await join(wrong, code === '9999' ? '9998' : '9999');
   let msg = await toast(wrong); check('房號不存在的提示', msg.includes('找不到'), msg);
   await shot(wrong, `${dir}/wrong.png`);
   const short = await lab.player('太短');
